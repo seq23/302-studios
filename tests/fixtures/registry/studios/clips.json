@@ -45,7 +45,7 @@
     "postsPerAccountPerDay": 3
   },
   "aiBudget": 2000,
-  "hostStorageGb": 1,
+  "hostStorageGb": 0,
   "upgrades": {
     "pausePosting": true,
     "bulkCalendar": true,

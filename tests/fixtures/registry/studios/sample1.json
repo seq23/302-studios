@@ -84,7 +84,7 @@
   },
   "sponsorKind": "event",
   "aiBudget": 3500,
-  "hostStorageGb": 1.5,
+  "hostStorageGb": 0,
   "upgrades": {
     "pausePosting": true,
     "bulkCalendar": true,
