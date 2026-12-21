@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+test-results/
+.live-auth/
+.live-results/
+playwright-report/
+playwright-report-open/
+jobs/.venv/
+jobs/work/
+__pycache__/
+*.pyc
+.DS_Store
+.sample-media/
+
+# content engine (engine/README.md): rendered output and pictures copied from the Mac
+engine/out/
+engine/public/in/
+engine/public/music/

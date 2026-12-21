@@ -1,0 +1,158 @@
+/* Setup (app/pages/Setup.tsx). Tokens only (validator design-tokens). */
+.free-ai-note {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--radius);
+  background: var(--gold-faint);
+}
+.free-ai-line {
+  font-weight: 600;
+}
+.free-ai-sub {
+  margin-top: var(--space-2xs);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.free-ai-steps {
+  margin: var(--space-xs) 0 0;
+  padding-left: 1.4em;
+}
+.free-ai-steps li + li {
+  margin-top: var(--space-2xs);
+}
+.free-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-xs);
+  margin-top: var(--space-xs);
+}
+.setup-progress {
+  margin: 0 0 var(--space-sm);
+  color: var(--text-muted);
+}
+.setup-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* minmax(0, 1fr), not the implicit auto track: an auto track grows to its longest unbroken
+     line (a studio's redirect address), pushing every card past a 390 px phone screen. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+.setup-url {
+  overflow-wrap: anywhere;
+}
+.setup-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+  margin-bottom: var(--space-2xs);
+}
+.setup-step-head .card-title {
+  margin: 0;
+  flex: 1 1 auto;
+}
+.setup-n {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--gold-line);
+  font-family: var(--font-display);
+  color: var(--gold-ink);
+}
+.setup-where {
+  margin: var(--space-2xs) 0 var(--space-xs);
+}
+.setup-where summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  list-style: none;
+}
+.setup-where summary::-webkit-details-marker {
+  display: none;
+}
+/* The chevron says it opens: down when closed, up when open. */
+.setup-where summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease-out;
+}
+.setup-where[open] summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+.setup-where ol {
+  margin: 0 0 var(--space-xs);
+  padding-left: var(--space-md);
+  color: var(--text-soft);
+}
+.setup-form {
+  display: grid;
+  gap: var(--space-xs);
+}
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+.setup-secret {
+  word-break: break-all;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  color: inherit;
+}
+.wordmark-mark {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+.wordmark-text {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: var(--lh-tight);
+}
+.wordmark-name {
+  color: var(--wordmark-color);
+  font-family: var(--font-wordmark);
+  font-size: var(--text-wordmark);
+  letter-spacing: var(--wordmark-tracking);
+  white-space: nowrap;
+}
+.wordmark-tag {
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--blush);
+}
+.wordmark-lg .wordmark-name {
+  font-size: var(--text-wordmark-lg);
+}
+.wordmark-lg .wordmark-mark {
+  font-size: var(--text-xl);
+}
+.login-card .wordmark-tag {
+  color: var(--rose);
+}
+.login-title .script {
+  margin-top: var(--space-2xs);
+}

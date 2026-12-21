@@ -1,0 +1,79 @@
+# Cut a dump into clips (section 8). The `run` job is started ONLY by the Worker (repository_dispatch with a signed
+# payload); it fetches its spec and inputs from the Worker, works in the runner, writes clips back through the Worker, calls back.
+# Logs show step names, counts and pass/fail only (section 13).
+#
+# The pipeline's self-test on synthetic footage lives in selftest-cut.yml (pull requests, no secrets):
+# a workflow a pull request can start never reads a key (scripts/validators/keys-stay-on-main.mjs).
+name: job-cut
+
+on:
+  repository_dispatch:
+    types: [cut]
+
+concurrency:
+  group: job-cut-${{ github.event.client_payload.job_id || github.ref }}
+  cancel-in-progress: false
+
+env:
+  JOB_HEAVY: "1"          # cut.py installs faster-whisper (and MediaPipe if it installs within a minute)
+  WHISPER_MODEL: base
+  GLOG_minloglevel: "2"   # MediaPipe's native logging: errors only
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+
+jobs:
+  run:
+    environment: reviewed-main
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'repository_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            jobs/requirements.txt
+            jobs/cut.py
+      - name: Whisper model cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-${{ env.WHISPER_MODEL }}-v1
+      - name: "Local vision model cache (jobs/ai.py, the $0 backup when the free quota is used up)"
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/vlm
+          key: vlm-qwen2-vl-2b-instruct-v1
+      - name: System tools
+        # tesseract: the watermark check (whose video is this?). libgles2 + libegl1: MediaPipe's Linux wheel loads GLES/EGL even for CPU face detection
+        run: bash .github/scripts/ffmpeg-static.sh && bash .github/scripts/apt-install.sh libgles2 libegl1 tesseract-ocr tesseract-ocr-eng
+      - run: pip install -q -r jobs/requirements.txt pillow pillow-heif  # pillow-heif: iPhone HEIC photos (the static ffmpeg has no HEIF reader; jobs/cut.py heif_as_jpeg)
+      - name: "Local vision model's packages, before anything imports the Hugging Face hub (jobs/ai.py)"
+        # 23 Oct 2026: installed mid-job after faster-whisper had loaded an older huggingface_hub, the
+        # local model failed with ImportError; installed here, everything resolves together.
+        run: |
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "transformers>=4.45,<5" accelerate pillow
+      - name: Run
+        run: python3 jobs/cut.py
+        env:
+          JOB_ID: ${{ github.event.client_payload.job_id }}
+          JOB_NONCE: ${{ github.event.client_payload.nonce }}
+          JOB_TS: ${{ github.event.client_payload.ts }}
+          JOB_SIG: ${{ github.event.client_payload.sig }}
+          WORKER_URL: ${{ github.event.client_payload.worker_url }}
+          RUN_ID: ${{ github.run_id }}
+          # Which studio started this job: it picks that studio's shared secret (JOB_SHARED_SECRET_<SLUG>, or
+          # JOB_SHARED_SECRET in a studio's own job repository). Storage and keys come through that Worker's signed spec.
+          JOB_STUDIO: ${{ github.event.client_payload.studio }}
+          # The shot sheet's backup (jobs/see.py): a local CPU zero-shot model, installed only when no free vision model answers.
+          VISION_LOCAL: "1"
+          JOB_SHARED_SECRET: ${{ secrets[format('JOB_SHARED_SECRET_{0}', github.event.client_payload.studio)] || secrets.JOB_SHARED_SECRET }}
+      - name: "Keep the local vision model for the next run"
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/vlm
+          key: vlm-qwen2-vl-2b-instruct-v1
+        continue-on-error: true

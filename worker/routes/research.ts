@@ -1,0 +1,96 @@
+// Research Brief (BUILD_PLAN.md section 6).
+//   GET   /api/research            newest brief (truth rules applied) + versions + uploads + job
+//   POST  /api/research/refresh    start the research job (needs a locked Brand Profile)
+//   PATCH /api/research            edit the newest draft's sections (truth rules re-applied)
+//   DELETE /api/research/uploads/:id  remove an outside report
+// Outside reports upload through /api/uploads with kind "research_upload".
+// Nothing waits for an approval (owner, 13 Nov 2026): a new brief is put to use the moment it is
+// written (lib/setupWait.ts selfSetup); she reads or changes the one in use here.
+import { Hono } from "hono";
+import type { Env, Vars } from "../env";
+import { requireUser } from "../lib/auth";
+import { getConnectionSecret } from "../lib/connections";
+import { parseJson, recordEvent } from "../lib/db";
+import { fail, readJson } from "../lib/http";
+import { ensureFirstResearch, selfSetup, startResearch } from "../lib/setupWait";
+import type { BriefBody, BriefSource, BriefView } from "@shared/types";
+import { briefCounts, enforceTruth, shapeProblems, WEB_SKIPPED_SOURCE_ID } from "../domain/brief";
+import { PROFILE_IN_USE } from "../lib/profileInUse";
+
+export const research = new Hono<{ Bindings: Env; Variables: Vars }>();
+research.use("*", requireUser);
+
+interface BriefDb {
+  version: number;
+  body: string;
+  sources: string;
+  status: BriefView["status"];
+  approved_at: string | null;
+  created_at: string;
+}
+
+/** Every brief leaves the Worker with the truth rules applied: uncited → uncertain. */
+function toView(r: BriefDb): BriefView {
+  const sources = parseJson<BriefSource[]>(r.sources, []);
+  const body = enforceTruth(parseJson<BriefBody>(r.body, { audience: [], themes: [], hooks: [], cut_styles: [], best_times: { tiktok: [], instagram: [], youtube: [] }, comparable_creators: [], shot_list: [] }), sources);
+  return { version: r.version, body, sources, status: r.status, approved_at: r.approved_at, created_at: r.created_at };
+}
+
+const COLS = "version, body, sources, status, approved_at, created_at";
+
+research.get("/", async (c) => {
+  await ensureFirstResearch(c.env, c.get("user").email);
+  // A brief written before 13 Nov 2026 and never approved is put to use now: nothing waits for her.
+  await selfSetup(c.env, { lockProfile: false });
+  const row = await c.env.DB.prepare(`SELECT ${COLS} FROM research_briefs WHERE status != 'superseded' ORDER BY version DESC LIMIT 1`).first<BriefDb>();
+  // Day 358: old briefs are archived (a tap, or the tidy rules at 90 days); "Show archived" lists them.
+  const archived = c.req.query("archived") === "1";
+  const { results: versions } = await c.env.DB.prepare(`SELECT version, status, approved_at, created_at, archived_at FROM research_briefs WHERE ${archived ? "archived_at IS NOT NULL" : "archived_at IS NULL"} ORDER BY version DESC LIMIT 50`).all();
+  const archivedTotal = (await c.env.DB.prepare("SELECT COUNT(*) AS n FROM research_briefs WHERE archived_at IS NOT NULL").first<{ n: number }>())?.n ?? 0;
+  const { results: uploads } = await c.env.DB.prepare("SELECT id, file_name, uploaded_at FROM research_uploads ORDER BY uploaded_at DESC").all();
+  const job = await c.env.DB.prepare("SELECT id, status, safe_error, created_at, finished_at FROM jobs WHERE type = 'research' ORDER BY created_at DESC LIMIT 1").first();
+  const approved = await c.env.DB.prepare("SELECT version, approved_at FROM research_briefs WHERE status = 'approved' ORDER BY version DESC LIMIT 1").first<{ version: number; approved_at: string }>();
+  const profileLocked = !!(await c.env.DB.prepare(`SELECT version FROM brand_profile ${PROFILE_IN_USE}`).first());
+  const brief = row ? toView(row) : null;
+  return c.json({
+    brief,
+    counts: brief ? briefCounts(brief.body, brief.sources) : null,
+    webSkipped: brief ? brief.sources.some((s) => s.id === WEB_SKIPPED_SOURCE_ID) : false,
+    approved: approved ?? null,
+    versions,
+    archivedVersions: archivedTotal,
+    uploads,
+    job,
+    profileLocked,
+    firecrawlConnected: !!(await getConnectionSecret(c.env, "firecrawl")),
+  });
+});
+
+research.post("/refresh", async (c) => {
+  const r = await startResearch(c.env, c.get("fake"), c.get("user").email);
+  if (!r.ok) return fail(c, r.status, r.error, r.fix_guide);
+  return c.json(r.already ? { ok: true, jobId: r.jobId, already: true } : { ok: true, jobId: r.jobId });
+});
+
+research.patch("/", async (c) => {
+  const body = await readJson<{ body?: unknown }>(c);
+  // She can change the brief in use at any time; her change is used from the next upload on.
+  await selfSetup(c.env, { lockProfile: false });
+  const draft = await c.env.DB.prepare(`SELECT ${COLS} FROM research_briefs WHERE status = 'approved' ORDER BY version DESC LIMIT 1`).first<BriefDb>();
+  if (!draft) return fail(c, 409, "There is no brief to change yet. It is being written for you.", "approve-research-brief");
+  const problems = shapeProblems(body?.body);
+  if (problems.length) return fail(c, 422, "That edit could not be saved; reload the page and try again.");
+  const sources = parseJson<BriefSource[]>(draft.sources, []);
+  const next = enforceTruth(body!.body as BriefBody, sources);
+  await c.env.DB.prepare("UPDATE research_briefs SET body = ? WHERE version = ?").bind(JSON.stringify(next), draft.version).run();
+  await recordEvent(c.env.DB, "brief.edited", String(draft.version), {}, c.get("user").email);
+  return c.json({ ok: true, brief: toView({ ...draft, body: JSON.stringify(next) }) });
+});
+
+research.delete("/uploads/:id", async (c) => {
+  const row = await c.env.DB.prepare("SELECT r2_key FROM research_uploads WHERE id = ?").bind(c.req.param("id")).first<{ r2_key: string }>();
+  if (!row) return fail(c, 404, "That report is no longer here.");
+  await c.env.FILES.delete(row.r2_key);
+  await c.env.DB.prepare("DELETE FROM research_uploads WHERE id = ?").bind(c.req.param("id")).run();
+  return c.json({ ok: true });
+});

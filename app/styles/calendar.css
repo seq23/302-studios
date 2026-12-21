@@ -1,0 +1,686 @@
+/* Hallmark · design-system: docs/design/DESIGN.md · designed-as-app
+   Calendar screen. Tokens only (tokens.css). Phone first: days stack under 900 px. A platform is
+   shown by a small coloured dot before its name (never a side stripe) and always by its name. */
+.cal {
+  --tt: var(--text);
+  --ig: var(--rose);
+  --yt: var(--terracotta);
+}
+.cal-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--tt);
+}
+.cal-dot.instagram {
+  background: var(--ig);
+}
+.cal-dot.youtube {
+  background: var(--yt);
+}
+
+.cal-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+.cal-bar .row {
+  gap: var(--space-2xs);
+}
+.cal-title {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  min-width: 9ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cal-toggle {
+  display: inline-flex;
+  border: 1px solid var(--gold-soft);
+  border-radius: var(--pill);
+  overflow: hidden;
+}
+.cal-toggle button {
+  min-height: var(--touch);
+  padding: 0 var(--space-sm);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+}
+.cal-toggle button.on {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+/* The weekly limits, in words, under the posts (never a score at the top). */
+.cal-caps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+.cal-cap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--text-sm);
+  color: var(--text-soft);
+}
+.cal-cap.over {
+  color: var(--danger);
+}
+.cal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: var(--space-md);
+  align-items: start;
+}
+.cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2xs);
+}
+.cal-day {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-2xs);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-height: 140px;
+  min-width: 0;
+}
+.cal-day.today {
+  border-color: var(--gold);
+}
+.cal-day.over {
+  background: var(--gold-faint);
+  border-color: var(--gold);
+}
+.cal-day-skel {
+  min-height: 140px;
+  border-radius: var(--radius);
+}
+.cal-post-skel {
+  min-height: var(--touch);
+}
+.cal-day-name {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin: 0;
+}
+.cal-none {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.cal-post {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.cal-post.failed {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+.cal-post.posted {
+  opacity: 0.8;
+}
+.cal-post[draggable="true"] {
+  cursor: grab;
+}
+.cal-post-main {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: flex-start;
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--space-2xs);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.cal-post-main:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: -2px;
+}
+.cal-post-main img,
+.cal-cover {
+  width: 28px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  background: var(--gold-faint);
+  flex-shrink: 0;
+}
+.cal-post-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cal-post-top {
+  display: flex;
+  gap: var(--space-3xs) var(--space-2xs);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cal-time {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cal-plat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  color: var(--text-soft);
+}
+.cal-hook {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+.cal-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+.cal-status.posted {
+  color: var(--success);
+  font-weight: 700;
+}
+.cal-status.failed {
+  color: var(--danger);
+  font-weight: 700;
+}
+.cal-status.in_buffer {
+  color: var(--warning-ink);
+}
+/* "How to fix" / "See it" under a post: a tap target of its own */
+.cal-fix {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--space-2xs);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.cal-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-3xs);
+}
+.cal-month-head {
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+  padding: var(--space-3xs) 0;
+}
+.cal-month-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-height: 84px;
+  padding: var(--space-2xs);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+.cal-month-day:hover {
+  border-color: var(--gold);
+}
+.cal-month-day.outside {
+  opacity: 0.45;
+}
+.cal-month-day.today {
+  border-color: var(--gold);
+}
+.cal-month-day .num {
+  font-weight: 700;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.cal-mini {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  font-size: var(--text-2xs);
+  min-width: 0;
+}
+.cal-mini.failed {
+  color: var(--danger);
+}
+.cal-more {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+.cal-pool {
+  gap: var(--space-2xs);
+}
+.cal-pool h2 {
+  font-size: var(--text-md);
+}
+.cal-pool-item {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: center;
+  padding: var(--space-2xs) 0;
+  border-top: 1px solid var(--line);
+  cursor: grab;
+}
+.cal-pool-item .grow {
+  flex: 1;
+  min-width: 0;
+}
+.cal-pool-item .title {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.cal-pool-item .meta {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* the day and "swap with" pickers in a post's actions */
+.cal-select {
+  flex: 1 1 180px;
+  width: auto;
+  min-width: 0;
+}
+
+/* Desktop week: a day column is ~90 px beside the pool, too narrow for a cover and text side by
+   side (the hook wrapped one letter per line, Phase 0 live test 26 Sep 2026). Stack them and keep
+   the hook to three lines. The phone layout (one day per row) keeps the side-by-side card. */
+@media (min-width: 901px) {
+  .cal-week .cal-post-main {
+    flex-direction: column;
+  }
+  .cal-week .cal-post-main img,
+  .cal-week .cal-cover {
+    width: 100%;
+    height: 48px;
+  }
+  .cal-week .cal-post-text {
+    width: 100%;
+  }
+  .cal-week .cal-hook {
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* The pool sits beside the week only when the week still gets ~130 px a day; below that it goes
+   under the week (at 1280 px it squeezed each day to ~70 px). */
+@media (max-width: 1400px) {
+  .cal-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .cal-week {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cal-day {
+    min-height: 0;
+  }
+  .cal-day-skel {
+    min-height: 88px;
+  }
+  .cal-post-main img,
+  .cal-cover {
+    width: 36px;
+    height: 60px;
+  }
+  .cal-hook {
+    font-size: var(--text-sm);
+  }
+  .cal-month-day {
+    min-height: 56px;
+    padding: var(--space-3xs);
+  }
+  /* phone month cells are narrow: the text truncates, the dot stays */
+  .cal-mini {
+    gap: 2px;
+  }
+}
+
+/* Day 358: History (everything that already happened) */
+.cal-history-cover {
+  width: var(--space-xl);
+  height: var(--space-xl);
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  flex: none;
+}
+
+/* ---------- The one Posts list (13 Nov 2026): phone first, one column, 44 px targets. */
+.posts-line {
+  font-size: var(--text-md);
+  margin: 0;
+}
+.posts-line strong {
+  display: block;
+}
+.posts-add {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.posts-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.posts-day,
+.posts-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+.posts-day-name {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.post-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-2xs);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.post-row.failed {
+  border-color: var(--danger);
+}
+.post-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.post-thumb {
+  width: 52px;
+  height: 68px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--surface-sunk);
+}
+.post-thumb-none {
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+}
+.post-row-top,
+.post-when {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  flex-wrap: wrap;
+}
+.post-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--pill);
+  padding: 0 var(--space-2xs);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  background: var(--gold-faint);
+  color: var(--text);
+  white-space: nowrap;
+}
+.post-row-headline {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.post-row-caption {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.post-row .post-open {
+  width: auto;
+  flex-shrink: 0;
+  min-height: var(--touch);
+  white-space: nowrap;
+}
+.posts-group {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-xs);
+}
+.posts-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  flex-wrap: wrap;
+}
+.posts-group-head .btn,
+.bin-actions .btn {
+  min-height: var(--touch);
+}
+.posts-fold > summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.posts-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.posts-bin-link {
+  margin: 0;
+}
+
+/* Open a post: the sheet. */
+.post-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.post-media {
+  width: 100%;
+  max-height: 46dvh;
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+  object-fit: contain;
+}
+.post-media-none {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.post-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2xs);
+}
+.post-photos.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.post-photos img {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunk);
+}
+.post-headline {
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.post-caption {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.post-words {
+  width: 100%;
+  min-height: 140px;
+}
+
+/* The Rejected bin. */
+.bin-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.bin-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+.bin-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+.bin-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding: var(--space-sm);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.bin-ask .link-btn {
+  align-self: center;
+}
+.bin-empty {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cal .danger-text,
+.cal .danger-text:hover {
+  color: var(--danger);
+}
+
+/* New posts waiting for her yes (the old Review tab), one row above the list. */
+.posts-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  align-items: center;
+  min-height: 44px;
+  padding: 12px 14px;
+  margin: 0 0 var(--space-3, 12px);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold);
+  border-radius: var(--radius, 10px);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+.posts-waiting span {
+  color: var(--gold-ink);
+}
+
+/* "More like this" / "Less like this" in the opened post: two equal buttons side by side, 44 px tall. */
+.taste-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2xs);
+}
+.taste-row .btn {
+  min-height: 44px;
+}
+.taste-row .btn.on {
+  border-color: var(--success);
+  background: var(--success-soft);
+  font-weight: 600;
+}
+
+/* Select mode (phase 1, switch bulkCalendar): quick picks, a tick on each row, the action bar. */
+.cal-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.post-row .post-pick {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.post-row.picked {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: -2px;
+}
+.cal-bulk {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line, #ddd);
+  background: var(--bg, #fff);
+}

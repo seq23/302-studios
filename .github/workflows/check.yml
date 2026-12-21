@@ -1,0 +1,50 @@
+# Merge gate: under 5 minutes. Typecheck, unit tests, validators, build, and the shipped-bundle scan
+# (no host identifier in what every studio serves). The long suites (Playwright e2e) run post-merge
+# (e2e.yml, nightly). deploy.yml calls this same workflow (workflow_call) on a push to main and deploys
+# every studio only when it passes. Reads no key: pull requests start it.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # by hand, on any branch
+  workflow_call: # deploy.yml's gate
+
+concurrency:
+  # github.workflow is the caller's name inside deploy.yml, so main's own check run and deploy's never cancel each other
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Content engine typecheck (engine/ has its own Remotion install and never ships to a studio)
+        run: npm ci --prefix engine --no-audit --no-fund && npm run typecheck --prefix engine
+      - run: npm test
+      - run: npm run validate
+      - run: npm run build
+      - name: Shipped bundle carries no host identifier (guard a)
+        run: node scripts/bundle-scan.mjs
+      - name: Python job syntax
+        run: python3 -m py_compile jobs/*.py
+      - name: ffmpeg (the full-video job's tests run it on synthetic footage)
+        # A static ffmpeg from GitHub releases, not apt: 7 Oct 2026 the runners' apt mirror hung for 8
+        # minutes, then refused twice with timeouts, and the gate went red with no code at fault.
+        # 22 Oct 2026: FedericoCarboni/setup-ffmpeg@v3 broke upstream ("Failed to read version from
+        # readme") and turned the gate red with no code at fault. Now: the static BtbN build from
+        # GitHub releases (no apt), falling back to the bounded apt installer if that download fails.
+        timeout-minutes: 6
+        run: bash .github/scripts/ffmpeg-static.sh
+      - name: Python job tests (web search + page reading, keyless and Firecrawl; the voice batch; the full video kept whole; photo motion fallback)
+        # pillow: the photo maker's motion tests build a test photo (jobs/tests/test_photopack_motion.py).
+        run: python3 -m pip install -q --user --break-system-packages pillow pillow-heif && python3 -m unittest discover -s jobs/tests -v
