@@ -1,0 +1,15 @@
+// The public front page at my302studio.com, on 302's own Cloudflare account.
+// No account_id on purpose: deploy with CLOUDFLARE_ACCOUNT_ID set to 302's account, never the developer's.
+{
+  "name": "my302studio-site",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": true },
+  "routes": [
+    { "pattern": "my302studio.com", "custom_domain": true },
+    { "pattern": "www.my302studio.com", "custom_domain": true }
+  ]
+}

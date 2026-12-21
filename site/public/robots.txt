@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://my302studio.com/sitemap.xml
