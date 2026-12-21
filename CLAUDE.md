@@ -2,6 +2,9 @@
 
 Operational gotchas (free AI limits, hostnames) are in [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
+**302 work follows [`docs/302/PLAN.md`](docs/302/PLAN.md), in order.** Costs and accounts live only in
+[`docs/302/COSTS-AND-SIGNUPS.md`](docs/302/COSTS-AND-SIGNUPS.md); a changed price or service is edited there the same day.
+
 Read `README.md` first (what this is, the studios, adding one, deploy). `RUNBOOK.md` is the
 operational reference ("runbook creator-studios" opens it).
 
