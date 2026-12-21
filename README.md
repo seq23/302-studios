@@ -5,6 +5,9 @@ Copied from `seq23/creator-studios` at `baff7771f5eee64e7819979425f1306411345293
 history, its studios, their data or any key. The original stays the master engine: tested engine fixes come
 from it to here, one way. Nothing 302 or client-specific goes back.
 
+**Start here:** [`docs/302/PLAN.md`](docs/302/PLAN.md) (the approved plan, in order) and
+[`docs/302/COSTS-AND-SIGNUPS.md`](docs/302/COSTS-AND-SIGNUPS.md) (what 302 pays, and what 302 and customers sign up for).
+
 **Not deployable yet.** No studio is registered, no Cloudflare account is set and GitHub Actions is off, on
 purpose, until the 302 build says otherwise. Text below this line still describes the original.
 
