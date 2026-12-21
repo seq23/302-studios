@@ -33,7 +33,7 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
    pause for non-payment, full download, and clean delete within 30 days of a client leaving.
 5. **Less setup:** 302 supplies email, AI, storage and cutting. A client connects Buffer and their channels.
 6. **Logins:** a 302 team login, and clients are told who can see their files.
-7. **Clipping** uses only the client's own uploads or footage a campaign supplies. The button stays.
+7. **No campaign Clipping in 302** (owner, 21 Dec 2026: "clipping is aobut clipping other people's content and making moneny off of it; the studio itself creates clips fo the user's content"). 302 clients get clips cut from their own uploads, which the studio already does. The Clipping tab, its campaign jobs and auto-posting are switched off in every 302 studio's config; the code stays, retired, never deleted.
 8. **YouTube sign-in** approved by Google under 302's name. Until then, clients post through Buffer or
    download the full video.
 
