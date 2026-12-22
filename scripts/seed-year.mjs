@@ -343,12 +343,15 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
   for (const c of approvedPool) {
     const x = r();
     const ageDays = (T - c.at) / DAY;
-    if (ageDays < 4) continue; // the newest approved clips are the runway
+    // The newest approved clips are the runway; the sample studio puts them on the coming week instead, so a
+    // visitor's Posts page shows what is going out next.
+    const fresh = ageDays < 4;
+    if (fresh && !sample) continue;
     if (x < 0.14) continue; // approved, never scheduled: runway
     const count = x > 0.78 ? 2 : 1;
     for (let p = 0; p < count; p++) {
       const plat = PLAT[(p + Math.floor(r() * 3)) % 3];
-      const at = c.at + between(1, 6) * DAY + 19 * 3600_000;
+      const at = (fresh ? T : c.at) + between(1, 6) * DAY + 19 * 3600_000;
       const pid = `yr_post_${c.id}_${p}`;
       const y = r();
       // The sample shows no failed posts: three red "posts did not go out" lights read as broken to a visitor.
