@@ -15,7 +15,7 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
    must-fixes join this list.
 3. **Private repo** with no other studio's data, keys or history. Tested engine fixes flow one way, from the
    original to here.
-4. **Fix the eight gaps below**, add 302's logo and colors, and rewrite every screen, email and help page for
+4. **Fix the gaps below**, add 302's logo and colors, and rewrite every screen, email and help page for
    any client. Remove what the README, CLAUDE.md and RUNBOOK still say about the original's own studios
    **before** anyone at 302 gets access to this repo.
 5. **Prove studio1 end to end:** invite, login, a 10-minute and a 45-minute video, clips, a digest, pause,
