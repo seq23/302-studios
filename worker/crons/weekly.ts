@@ -16,7 +16,6 @@ import { instagramReminderLine, refreshPublicStats } from "../lib/publicStats";
 import { PROFILE_IN_USE } from "../lib/profileInUse";
 
 export async function weekly(env: Env): Promise<void> {
-  const s = await readSettings(env);
   const profileLocked = await env.DB.prepare(`SELECT version FROM brand_profile ${PROFILE_IN_USE}`).first();
 
   // No-login stats: always, before anything else (the recap below reads them).
@@ -30,7 +29,19 @@ export async function weekly(env: Env): Promise<void> {
     await dispatchJob(env, "brand_finder", "full");
   }
 
-  if (!s.features.weekly_recap) return;
+  await weeklyRecap(env);
+}
+
+export type RecapResult = { sent: boolean; reason?: "switched_off" | "nothing_happened"; ok?: boolean; lines?: number };
+
+/**
+ * The recap email alone (the Monday lane calls it after the stats; the 302 team can run it on demand
+ * through POST /api/team/weekly-recap to prove a studio's email). It goes only to the studio's own
+ * notify list, as on Monday.
+ */
+export async function weeklyRecap(env: Env): Promise<RecapResult> {
+  const s = await readSettings(env);
+  if (!s.features.weekly_recap) return { sent: false, reason: "switched_off" };
   const { start, end } = weekBounds(new Date(), s.audience_timezone, -1);
   const top = await env.DB.prepare(
     "SELECT c.hook_text, MAX(m.views) AS views FROM posts p JOIN clips c ON c.id = p.clip_id LEFT JOIN metrics m ON m.post_id = p.id WHERE p.status = 'posted' AND p.posted_at >= ? AND p.posted_at < ? GROUP BY c.id ORDER BY views DESC LIMIT 1",
@@ -60,9 +71,10 @@ export async function weekly(env: Env): Promise<void> {
   // and no reminder she asked for. (The reminder is read first: reading it is what marks it sent.)
   if (!postedN && !plannedN && !approved && !top && !followups && !igReminder) {
     log.info("weekly.recap_skipped", { reason: "nothing happened" });
-    return;
+    return { sent: false, reason: "nothing_happened" };
   }
   const { html, text } = emailFrame("Your week at a glance", lines, { label: "Open the dashboard", url: env.PUBLIC_BASE_URL });
-  await sendEmail(env, { kind: "weekly_recap", to: s.notify_emails, subject: "Weekly recap", html, text });
+  const r = await sendEmail(env, { kind: "weekly_recap", to: s.notify_emails, subject: "Weekly recap", html, text });
   log.info("weekly.recap", { posted: postedN, planned: plannedN, followups_due: due.length });
+  return { sent: true, ok: r.ok, lines: lines.length };
 }
