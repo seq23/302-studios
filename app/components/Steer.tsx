@@ -202,7 +202,7 @@ export function UnderstoodNote({ understood, compact, onFix, fixed }: { understo
   if (!understood) return null;
   const leftover = understood.leftover ?? [];
   const clashes = understood.clashes ?? [];
-  if (compact && !understood.said.length && !understood.not_followed.length && !leftover.length) return null;
+  if (compact && !understood.said?.length && !understood.not_followed?.length && !leftover.length) return null;
   return (
     <div className={`understood${compact ? " compact" : ""}`} data-understood>
       {!compact && understood.plan ? (
@@ -210,7 +210,7 @@ export function UnderstoodNote({ understood, compact, onFix, fixed }: { understo
           {understood.plan}
         </p>
       ) : null}
-      {compact && understood.said.length ? (
+      {compact && understood.said?.length ? (
         <ul>
           {understood.said.map((s) => (
             <li key={s}>{s}</li>
@@ -244,8 +244,8 @@ export function UnderstoodNote({ understood, compact, onFix, fixed }: { understo
   );
 }
 
-export function NotFollowedList({ items, before }: { items: NotFollowed[]; before?: boolean }) {
-  if (!items.length) return null;
+export function NotFollowedList({ items, before }: { items?: NotFollowed[]; before?: boolean }) {
+  if (!items?.length) return null;
   return (
     <div className="not-followed" data-not-followed>
       <div className="label">{before ? "I can’t do this as asked" : "What I couldn’t do"}</div>

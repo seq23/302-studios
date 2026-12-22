@@ -212,7 +212,8 @@ export function Dump() {
     const prev = saidRef.current;
     try {
       const r = await post<SaidBack>("/api/dumps/understand", { text, steer: chips, dump_id: id ?? undefined, fixed: change?.fixed ?? prev?.fixed, prev_note: prev?.note_controls, fix: change?.fix });
-      if (seq === readSeq.current) setUnderstood(r);
+      // A sample studio answers every write with a plain "not saved" note, not a read-back: keep the last one.
+      if (seq === readSeq.current && Array.isArray(r?.said)) setUnderstood(r);
     } catch {
       /* the note is still read when she presses the button */
     }
