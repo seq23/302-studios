@@ -212,6 +212,10 @@ describe("the logo is checked on its real bytes", () => {
     expect(huge.status).toBe(413);
     expect(rows()).toHaveLength(0);
   });
+  it("the 2 MB edge: exactly 2 MB is accepted, one byte more is refused", () => {
+    expect(sniffLogo(png(LOGO_MAX - PNG.length)).ok).toBe(true);
+    expect(sniffLogo(png(LOGO_MAX - PNG.length + 1))).toEqual({ ok: false, why: "too_big" });
+  });
   it("refuses a form with no content-length", async () => {
     const cookie = await login();
     const r = await team("POST", "/team/new", { multi: formOf({}), cookie, len: null });
