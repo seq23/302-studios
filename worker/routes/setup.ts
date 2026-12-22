@@ -17,6 +17,7 @@ import { CHECKS, writeServiceHealth } from "./connections";
 import { getFacebook } from "../services/facebook";
 import { getPinterest } from "../services/pinterest";
 import { SETUP_STEPS, setupStep, type SetupServiceId, type SetupStatus, type SetupView } from "@shared/setup";
+import { googleRedirectUri } from "../lib/googleReturn";
 
 export const setup = new Hono<{ Bindings: Env; Variables: Vars }>();
 setup.use("*", requireUser);
@@ -93,7 +94,7 @@ export async function setupView(env: Env, isOwner: boolean): Promise<SetupView> 
   const github = steps.find((s) => s.id === "github");
   return {
     steps,
-    redirects: { google: `${env.PUBLIC_BASE_URL}/api/oauth/google/callback`, meta: `${env.PUBLIC_BASE_URL}/api/oauth/meta/callback` },
+    redirects: { google: googleRedirectUri(env), meta: `${env.PUBLIC_BASE_URL}/api/oauth/meta/callback` },
     // The job repository's JOB_SHARED_SECRET: only the owner sees it, and only when she runs her own job repository.
     job_secret: isOwner && github && github.state !== "provided" ? env.JOB_SHARED_SECRET : null,
   };

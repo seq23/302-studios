@@ -36,6 +36,9 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
 7. **No campaign Clipping in 302** (owner, 21 Dec 2026: "clipping is aobut clipping other people's content and making moneny off of it; the studio itself creates clips fo the user's content"). 302 clients get clips cut from their own uploads, which the studio already does. The Clipping tab, its campaign jobs and auto-posting are switched off in every 302 studio's config; the code stays, retired, never deleted.
 8. **YouTube sign-in** approved by Google under 302's name. Until then, clients post through Buffer or
    download the full video.
+   Every 302 studio signs in through ONE return address, `https://my302studio.com/api/oauth/google/callback`,
+   which the site hands to the right studio (`site/src/oauthRelay.ts`), so the Google app lists that one address
+   and a new studio never needs a change in Google's console.
 9. **Each client's own branding** (owner, 21 Dec 2026: "each customer will want their own branding"). 302 Digital's
    brand is on my302studio.com and login emails; inside a studio the client's own logo and colors are one theme in
    `studios/themes.json`, drafted by Claude with the brand skill from what 302 hands over. Steps: `BRAND.md`.

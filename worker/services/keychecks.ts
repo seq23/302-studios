@@ -9,6 +9,7 @@ import { planMeta } from "../lib/premiumVoice";
 import { editorClient } from "./editors";
 import { editorDef, type ApiEditorId } from "../domain/editors";
 import { vendorStatusError } from "../lib/vendorStatus";
+import { googleRedirectUri } from "../lib/googleReturn";
 
 export { vendorStatusError };
 
@@ -147,7 +148,7 @@ export async function checkGoogleApp(env: Env, clientId: string, clientSecret: s
   if (fakeServices(env)) return fakeCheck(clientSecret, "Google", { client_id: clientId });
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
-    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: "authorization_code", code: "setup-probe", redirect_uri: `${env.PUBLIC_BASE_URL}/api/oauth/google/callback` }),
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: "authorization_code", code: "setup-probe", redirect_uri: googleRedirectUri(env) }),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (data.error === "invalid_grant" || data.error === "redirect_uri_mismatch") return { ok: true, error: null, meta: { client_id: clientId } };
