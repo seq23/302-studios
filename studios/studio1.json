@@ -53,7 +53,9 @@
     "pinnedModels": true
   },
   "hostSecrets": {
-    "GITHUB_DISPATCH_TOKEN": "file:GITHUB_DISPATCH_TOKEN"
+    "GITHUB_DISPATCH_TOKEN": "file:GITHUB_DISPATCH_TOKEN",
+    "GOOGLE_CLIENT_ID": "file:GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET": "file:GOOGLE_CLIENT_SECRET"
   },
   "jobSecretOnHostRepo": true
 }

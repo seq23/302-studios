@@ -24,7 +24,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, 
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { OWNER_KEY_NAMES } from "./lib/owner-identifiers.mjs";
+import { refusedHostKeys } from "./lib/owner-identifiers.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "SET_302_ACCOUNT_ID";
@@ -579,11 +579,9 @@ function secretNames(slug) {
 export const HOST_FALLBACK_SECRETS = ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"];
 
 /** The secrets a studio carries, by name → where the value comes from. Pure (no values). Refuses a client studio a host fallback key. */
-/** Guard (a), live: the host keys a client studio's Worker holds. 302 runs every client's jobs on its own repository
- * with an Actions-only key (HOST_REPO), so GITHUB_DISPATCH_TOKEN is the one host key a *.my302studio.com client binds. */
+/** Guard (a), live: the host keys a client studio's Worker holds that it may not (scripts/lib/owner-identifiers.mjs KEYS_ON_302_CLIENT names what a *.my302studio.com client may carry). */
 export function hostKeysBound(s, names) {
-  const on302 = String(s.hostname ?? "").endsWith(".my302studio.com");
-  return [...names].filter((n) => OWNER_KEY_NAMES.includes(n) && !(on302 && n === "GITHUB_DISPATCH_TOKEN"));
+  return refusedHostKeys(s, names);
 }
 
 export function secretPlan(s) {
