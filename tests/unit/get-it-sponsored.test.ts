@@ -89,7 +89,7 @@ describe("the gate on the job's result", () => {
     expect(JOB_HANDLERS.sponsor).toBe(sponsorJob);
     const y = readFileSync(path.join(ROOT, ".github/workflows/job-sponsor.yml"), "utf8");
     expect(y).toContain("types: [sponsor]");
-    expect(y).toContain("secrets[format('JOB_SHARED_SECRET_{0}', github.event.client_payload.studio)]");
+    expect(y).toContain("secrets[format('JOB_SHARED_SECRET_{0}', (github.event.client_payload.studio || inputs.studio))]");
     expect(y).not.toMatch(/OPENROUTER_API_KEY: \$\{\{ secrets\./);
     const out = execFileSync("python3", [path.join(ROOT, "jobs", "sponsor.py"), "--selftest"], { encoding: "utf8" });
     expect(out).toContain('"sponsor.selftest", "ok": true');
