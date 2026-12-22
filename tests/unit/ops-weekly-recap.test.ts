@@ -50,6 +50,17 @@ describe("signed weekly recap", () => {
     expect(sent().n).toBe(1);
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'weekly.ops_recap'").get()).toEqual({ n: 1 });
   });
+  it("a claimed studio with no OWNER_EMAIL secret sends to the claimed owner (was [undefined]: a 500)", async () => {
+    env = { ...env, OWNER_EMAIL: undefined, UPGRADES: JSON.stringify({ emailDigest: true }) } as unknown as Env;
+    await setSetting(env.DB, "owner_email", "claimed@example.com");
+    db.raw.exec(`INSERT INTO dumps (id, door, notes, status) VALUES ('dmp_c', 'new', '', 'ready');
+      INSERT INTO assets (id, dump_id, file_name, mime_type, r2_key, upload_status) VALUES ('ast_c', 'dmp_c', 'TEST-c.mp4', 'video/mp4', 'raw/dmp_c/a', 'uploaded');
+      INSERT INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, r2_key, status) VALUES ('clp_c', 'ast_c', 'dmp_c', 0, 5, 'montage', 'clips/dmp_c/k.mp4', 'approved');`);
+    const r = await post(sign("{}"));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ ok: true, sent: true });
+    expect(db.raw.prepare("SELECT to_email FROM emails_sent WHERE kind = 'weekly_recap'").all()).toEqual([{ to_email: "claimed@example.com" }]);
+  });
   it("a studio with the recap switched off sends nothing", async () => {
     await setSetting(env.DB, "features", { voice: true, deeper_research: false, weekly_recap: false, help_ask: false });
     expect(await (await post(sign("{}"))).json()).toMatchObject({ sent: false, reason: "switched_off" });
