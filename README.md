@@ -20,7 +20,7 @@ she dumps footage, it cuts vertical clips, she approves them, they post through 
 Instagram and YouTube on a researched schedule, and Deals finds brands and drafts pitches she sends
 herself. Nothing posts unless she approves it.
 
-Copied from `sheila-creator-dashboard` at `9b3841492a0dbf85b62ea959b9b6a5660d9b1ecb` (code only, no
+Copied from the original single-studio repo at `9b3841492a0dbf85b62ea959b9b6a5660d9b1ecb` (code only, no
 git history). That repo and its deployments are never changed from here.
 
 ## The studios
@@ -30,14 +30,14 @@ entry in the registry, `studios/<slug>.json`. `wrangler.jsonc` is generated from
 
 | Studio | Slug | URL | Kind | Owner login |
 | --- | --- | --- | --- | --- |
-| Hadiyah Studio | `hadiyah` | https://hadiyah-studio.spryexecutiveos.com | host-accounts | deploy-time `OWNER_EMAIL` (see "Owner email") |
-| Porch & Party Studio (was Sample 1) | `sample1` | https://pnpstudio.spryexecutiveos.com (old sample1-studio address 301s here) | client | deploy-time `OWNER_EMAIL` (see "Owner email") |
-| Ashly Studio (was Sample 2) | `ashly` | https://ashly-studio.spryexecutiveos.com (old sample2-studio address 301s here) | host-accounts (like Hadiyah, owner decision 2 Nov 2026) | deploy-time `OWNER_EMAIL` + a first-login link |
-| Sample 3 Studio | `sample3` | https://sample3-studio.spryexecutiveos.com | client | claimed with its first-login link |
-| Clips Studio (the host's own clipping studio) | `clips` | https://clips-studio.spryexecutiveos.com (once `npm run studio:create clips` has run) | host-accounts (AI writing, studio email, job runner) | deploy-time `OWNER_EMAIL` (see "Owner email") |
+| Host-run studio | `<slug>` | https://<host-studio hostname> | host-accounts | deploy-time `OWNER_EMAIL` (see "Owner email") |
+| Porch & Party Studio (was Sample 1) | `sample1` | https://<client-studio-1 hostname> (old sample1-studio address 301s here) | client | deploy-time `OWNER_EMAIL` (see "Owner email") |
+| Second host-run studio (was Sample 2) | `<slug>` | https://<second host-run studio hostname> (old sample2-studio address 301s here) | host-accounts (like the first host-run studio, owner decision 2 Nov 2026) | deploy-time `OWNER_EMAIL` + a first-login link |
+| Sample 3 Studio | `sample3` | https://<client-studio-3 hostname> | client | claimed with its first-login link |
+| Clips Studio (the host's own clipping studio) | `clips` | https://<clips-studio hostname> (once `npm run studio:create clips` has run) | host-accounts (AI writing, studio email, job runner) | deploy-time `OWNER_EMAIL` (see "Owner email") |
 
 **Domains.** Each studio answers on its own `hostname` (a field in its registry entry), attached to
-its Worker as a **Workers Custom Domain** on the host's Cloudflare zone `spryexecutiveos.com`
+its Worker as a **Workers Custom Domain** on the host's Cloudflare zone `<host zone>`
 (generated `routes: [{ pattern, custom_domain: true }]`; Cloudflare makes the DNS record and the
 certificate). `PUBLIC_BASE_URL` (links in emails, the session cookie's host, every OAuth redirect URI)
 is `https://<hostname>`, derived, never typed. The old `https://<worker>.seq-taylor.workers.dev`
@@ -45,10 +45,10 @@ addresses stay on and **301 to the hostname** for every page (`worker/lib/canoni
 address means one login cookie and one OAuth redirect URI); `/api/*` on the old address is still
 answered, never redirected, so a job dispatched before a move still calls back. `studio:deploy`'s
 smoke proves the 301. Nothing else on the zone is touched (the apex site and the
-`mail.spryexecutiveos.com` email records belong to other things).
+`mail.<host zone>` email records belong to other things).
 
-- **Hadiyah Studio** has exactly Sheila Studio's features, on exactly Sheila's split of accounts
-  (next section), with her own theme ("hadiyah" in `studios/themes.json`: malachite green and
+- **A host-run studio** has exactly the original studio's features, on exactly its split of accounts
+  (next section), with its own theme (a named theme in `studios/themes.json`: malachite green and
   saffron on bone, Young Serif headings and wordmark, Hanken Grotesk text).
   **Owner email:** never in this public repo; see "Owner email" below.
 - **Sample 1/2/3** carry **none of the host's software**: no host API keys, data, emails or links.
@@ -57,39 +57,39 @@ smoke proves the 301. Nothing else on the zone is touched (the apex site and the
   theme `porchandparty` matched to porchandparty901.com, its owner set from
   `<secrets dir>/sample1/OWNER_EMAIL`, practice mode until she connects her own accounts on Setup.
 
-**Ashly Studio** (slug `ashly`, 2 Nov 2026) took over Sample 2's Worker, D1 and R2 (their sample2 names
-kept, so nothing is orphaned) and runs exactly Hadiyah's split: the host's OpenRouter, Resend, Firecrawl,
+**The second host-run studio** (2 Nov 2026) took over Sample 2's Worker, D1 and R2 (their sample2 names
+kept, so nothing is orphaned) and runs exactly the host-run studio's split: the host's OpenRouter, Resend, Firecrawl,
 Hunter and job runner, everything else her own on Setup. Free: a favour, no revenue.
 
-## Hadiyah: whose account runs what
+## A host-run studio: whose account runs what
 
-Set up like Sheila Studio: **only** the services where the host gave Sheila the HOST's own
+Set up like the original studio: **only** the services where the host gave the original owner the HOST's own
 account are the host's here, plus the four the owner moved to the host's personal accounts on
 7 Oct 2026 (studio email, OpenRouter, Firecrawl, Hunter: Worker secrets read by
 `worker/lib/hostKeys.ts` on a host-accounts studio only; a client studio never reads them, validator
-`host-keys-host-only`). Setup shows those four as "Provided by your studio host". Everything Sheila connected or holds in her own name is Hadiyah's own,
+`host-keys-host-only`). Setup shows those four as "Provided by your studio host". Everything the original owner connected or holds in her own name is the host-run studio's own,
 through the same Setup screen the samples use (stored encrypted, practice mode until connected).
-Evidence was read from the Sheila repo's docs, the secret NAMES bound on the `sheilastudio` Worker
-(`wrangler secret list`, names only) and the services connected in Sheila's app (her D1
+Evidence was read from the original repo's docs, the secret NAMES bound on the original studio's Worker
+(`wrangler secret list`, names only) and the services connected in the original studio's app (her D1
 `connections` table, service and status only).
 
-| Service | Hadiyah | Evidence from Sheila Studio |
+| Service | Host-run studio | Evidence from the original studio |
 | --- | --- | --- |
-| Hosting: Worker, D1 | Host's Cloudflare account | `sheilastudio` runs on the host's account; studio brief: hosted on the owner's Cloudflare |
-| Files | **Her own storage (owner, 21 Nov 2026: "i dont want her stuff stored there")**: registry `hostStorageGb: 0`, so until she adds her own bucket on Settings → Storage → Use your own storage, every upload and new file is refused with a pointer there and nothing is written to the host (`HostReadOnly`, worker/services/s3files.ts). The old bucket `creator-studios-hadiyah-files` on the host's second Cloudflare account (`r2.s3`, keys from the 0600 files `<secrets dir>/hadiyah/FILES_S3_*`) is only read, and the host empties it by hand. | Moved 20 Nov 2026 to the second account; host storage ended 21 Nov 2026 |
-| Job runner: GitHub Actions + `GITHUB_DISPATCH_TOKEN` | Host's | Worker secret on `sheilastudio`; Sheila RUNBOOK: "GITHUB_DISPATCH_TOKEN … is Sequoia's own GitHub token"; jobs run in the host's repo |
-| YouTube numbers key `YOUTUBE_API_KEY` | Host's (Sheila's key, same key; secret file `YOUTUBE_API_KEY`) | Worker secret on `sheilastudio`; Sheila `docs/YOUTUBE.md`: the Google project is "registered under the owner's account … the owner chose to keep it there" |
-| Google sign-in app `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Host's Google project, a web client of Hadiyah's own Worker | Worker secrets on `sheilastudio`; Sheila RUNBOOK: each Worker has its own web client in the owner's project. Not yet created for Hadiyah: a NAMED STOP (RUNBOOK) |
+| Hosting: Worker, D1 | Host's Cloudflare account | the original studio's Worker runs on the host's account; studio brief: hosted on the owner's Cloudflare |
+| Files | **Her own storage (owner, 21 Nov 2026: "i dont want her stuff stored there")**: registry `hostStorageGb: 0`, so until she adds her own bucket on Settings → Storage → Use your own storage, every upload and new file is refused with a pointer there and nothing is written to the host (`HostReadOnly`, worker/services/s3files.ts). The old bucket `creator-studios-<slug>-files` on the host's second Cloudflare account (`r2.s3`, keys from the 0600 files `<secrets dir>/<slug>/FILES_S3_*`) is only read, and the host empties it by hand. | Moved 20 Nov 2026 to the second account; host storage ended 21 Nov 2026 |
+| Job runner: GitHub Actions + `GITHUB_DISPATCH_TOKEN` | Host's | Worker secret on the original studio's Worker; the original RUNBOOK: "GITHUB_DISPATCH_TOKEN … is the host's own GitHub token"; jobs run in the host's repo |
+| YouTube numbers key `YOUTUBE_API_KEY` | Host's (the original studio's key, same key; secret file `YOUTUBE_API_KEY`) | Worker secret on the original studio's Worker; the original repo's `docs/YOUTUBE.md`: the Google project is "registered under the owner's account … the owner chose to keep it there" |
+| Google sign-in app `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Host's Google project, a web client of the host-run studio's own Worker | Worker secrets on the original studio's Worker; the original RUNBOOK: each Worker has its own web client in the owner's project. Not yet created for the host-run studio: a NAMED STOP (RUNBOOK) |
 | Login codes | Platform sender (host's Resend) | Studio brief §4 (the one shared piece) |
-| Studio email (alerts, recaps) `RESEND_API_KEY` + `STUDIO_EMAIL_FROM` | **Host's (owner decision 7 Oct 2026)**: the host's personal Resend, sending-only key restricted to `mail.spryexecutiveos.com`, from the studio sender `Hadiyah Studio` on `mail.spryexecutiveos.com` (the address lives in the 0600 file, not here), replies to the host developer; a key she saves on Setup → Email replaces it | Owner decision 7 Oct 2026 (supersedes Sheila's split: there it was Sheila's own Resend) |
-| Buffer (posting) | **Hadiyah's own** | Connected in Sheila's app (`connections.buffer` ok); Sheila BUILD_PLAN 4b: "She connects everything herself"; named by the host |
-| OpenRouter (AI writing) `OPENROUTER_API_KEY` | **Host's (owner decision 7 Oct 2026)**: the host's personal OpenRouter, key `creator-studios-hadiyah` with a $10 credit limit; a key she saves on Setup replaces it | Owner decision 7 Oct 2026. Jobs get it in their signed spec (`getConnectionSecret` falls back to it on a host-accounts studio only) |
+| Studio email (alerts, recaps) `RESEND_API_KEY` + `STUDIO_EMAIL_FROM` | **Host's (owner decision 7 Oct 2026)**: the host's personal Resend, sending-only key restricted to `mail.<host zone>`, from the studio sender (the host-run studio's name) on `mail.<host zone>` (the address lives in the 0600 file, not here), replies to the host developer; a key she saves on Setup → Email replaces it | Owner decision 7 Oct 2026 (supersedes the original owner's split: there it was the original owner's own Resend) |
+| Buffer (posting) | **Its own** | Connected in the original studio's app (`connections.buffer` ok); the original BUILD_PLAN 4b: "She connects everything herself"; named by the host |
+| OpenRouter (AI writing) `OPENROUTER_API_KEY` | **Host's (owner decision 7 Oct 2026)**: the host's personal OpenRouter, key `creator-studios-<slug>` with a $10 credit limit; a key she saves on Setup replaces it | Owner decision 7 Oct 2026. Jobs get it in their signed spec (`getConnectionSecret` falls back to it on a host-accounts studio only) |
 | OpenRouter, client studios `PLATFORM_OPENROUTER_API_KEY` | **302's**: one secret per client studio (a 0600 file in the secrets dir, set by `studio:create`); a client may instead paste their own Anthropic, OpenAI or Gemini API key on Connect | Reaches a client only through `platformKeyFor` (`worker/lib/hostKeys.ts`); never the demo or a host-accounts studio |
 | Firecrawl (web research) `FIRECRAWL_API_KEY` | **Host's (owner decision 7 Oct 2026)**: the host's personal Firecrawl; a key she saves on Setup replaces it | Owner decision 7 Oct 2026 |
 | Hunter (brand contacts) `HUNTER_API_KEY` | **Host's (owner decision 7 Oct 2026)**: the host's personal Hunter; a key she saves on Setup replaces it | Owner decision 7 Oct 2026 |
-| YouTube channel (Connect YouTube, full videos) | **Hadiyah's own** | Sheila signs in with her own Google account in the app; named by the host |
-| ElevenLabs, connected editors | **Hadiyah's own** | Pasted in Sheila's app (Settings → Connect accounts) |
-| Instagram sign-in app (`META_APP_*`) | Not set (as Sheila); Setup if she wants it | No `META_APP_*` secret on `sheilastudio` |
+| YouTube channel (Connect YouTube, full videos) | **Its own** | the original owner signs in with her own Google account in the app; named by the host |
+| ElevenLabs, connected editors | **Its own** | Pasted in the original studio's app (Settings → Connect accounts) |
+| Instagram sign-in app (`META_APP_*`) | Not set (as the original studio); Setup if she wants it | No `META_APP_*` secret on the original studio's Worker |
 
 ## Storage in 302: 302 supplies it (docs/302/PLAN.md item 5)
 
@@ -119,7 +119,7 @@ which still applies to any studio given a share above 0.
 
 Owner, 21 Nov 2026: "keep my storage way below free max" and "it needs to rotate out often". Each
 registry entry has `hostStorageGb` (var `HOST_STORAGE_GB`): its share of the host's R2, at most 1.5 GB (a 302 client: up to 10 GB of 302's own storage, below),
-all studios together under 4 GB (`tests/unit/host-storage.test.ts`); 0 = none (Hadiyah). On the host's
+all studios together under 4 GB (`tests/unit/host-storage.test.ts`); 0 = none (the host-run studio). On the host's
 storage, originals clear 7 days after their clips are made or 14 days after upload, whichever comes
 first (one heads-up email 3 days before when the studio has email), and an upload past the share is
 refused with a pointer to **Settings → Storage → Use your own storage**. There a creator pastes her
@@ -141,7 +141,7 @@ Code: `worker/domain/tidy.ts` (HOST_STORAGE), `worker/lib/storage.ts`, `worker/l
 
 A new studio has no email service, yet its owner must get her login code. So **login codes, and only
 login codes**, go through the PLATFORM sender: the host's own Resend account, sending from
-**`Studio sign-in <login@mail.spryexecutiveos.com>`** (domain `mail.spryexecutiveos.com`, verified in
+**`Studio sign-in` from `login@mail.<host zone>`** (domain `mail.<host zone>`, verified in
 that Resend account; the name is neutral because every studio, client or not, sends through it;
 `PLATFORM_FROM` in `scripts/studio.mjs`, the one place it is written). Worker secrets
 `PLATFORM_RESEND_API_KEY` + `PLATFORM_EMAIL_FROM` on every studio (`worker/services/email.ts`
@@ -159,7 +159,7 @@ are never rotated, and one with no source here is kept as the Worker has it).
 The owner's login email is **never committed** (this repo is public): it is a deploy-time Worker
 secret `OWNER_EMAIL`, set by `npm run studio:secrets <slug>` from the 0600 file
 `~/.config/302-studios/secrets/<slug>/OWNER_EMAIL` (or the env var `OWNER_EMAIL_<SLUG>`). A
-host-run studio (Hadiyah) needs it: without the file, `studio:secrets`/`studio:create` stop, naming
+host-run studio needs it: without the file, `studio:secrets`/`studio:create` stop, naming
 the file. A client studio normally has none: its owner claims it with the first-login link (the
 claimed address, in its D1, wins over `OWNER_EMAIL`). To change an owner email: write the file, then
 `node scripts/studio.mjs secrets <slug> --refresh`; deleting a client's file and refreshing removes
@@ -290,9 +290,9 @@ A value comes from an environment variable of the same name, else a 0600 file
 one is a NAMED STOP naming the file to create. Generated secrets are made with crypto randomness and
 kept in 0600 files `<secrets dir>/<slug>/<NAME>`. Files: `PLATFORM_RESEND_API_KEY` (all),
 `<slug>/OWNER_EMAIL` (host-run studios; optional for a client), and for
-Hadiyah `YOUTUBE_API_KEY`, `HADIYAH_GOOGLE_CLIENT_ID`, `HADIYAH_GOOGLE_CLIENT_SECRET` (optional) and
-`hadiyah/OPENROUTER_API_KEY`, `hadiyah/RESEND_API_KEY`, `hadiyah/STUDIO_EMAIL_FROM`,
-`hadiyah/FIRECRAWL_API_KEY`, `hadiyah/HUNTER_API_KEY` (the host's personal keys; `secretPlan`
+the host-run studio's `YOUTUBE_API_KEY`, `<SLUG>_GOOGLE_CLIENT_ID`, `<SLUG>_GOOGLE_CLIENT_SECRET` (optional) and
+`<slug>/OPENROUTER_API_KEY`, `<slug>/RESEND_API_KEY`, `<slug>/STUDIO_EMAIL_FROM`,
+`<slug>/FIRECRAWL_API_KEY`, `<slug>/HUNTER_API_KEY` (the host's personal keys; `secretPlan`
 refuses them for a client studio). Per studio: `SESSION_SECRET`, `SECRETS_KEY`, `JOB_SHARED_SECRET`
 (generated), `PLATFORM_RESEND_API_KEY` + `PLATFORM_EMAIL_FROM` (platform sender), `OWNER_EMAIL`, and for
 host-accounts studios the `hostSecrets` in the entry. GitHub: `CLOUDFLARE_API_TOKEN`,
@@ -302,7 +302,7 @@ host-accounts studios the `hostSecrets` in the entry. GitHub: `CLOUDFLARE_API_TO
 
 | Guard | Where | Negative proof |
 | --- | --- | --- |
-| (a) a client studio carries no host identifier (emails, names, the host's former business name, Sheila, the host's channel/account ids, host keys as secrets) | validator `sample-clean`, `scripts/bundle-scan.mjs` (built client + Worker bundle), live secret check in `studio:deploy` | `tests/unit/studios.test.ts` |
+| (a) a client studio carries no host identifier (emails, names, the host's former business name, the original owner, the host's channel/account ids, host keys as secrets) | validator `sample-clean`, `scripts/bundle-scan.mjs` (built client + Worker bundle), live secret check in `studio:deploy` | `tests/unit/studios.test.ts` |
 | (b) studio A's D1/R2 are never studio B's | validator `studio-isolation` | `tests/unit/studios.test.ts` |
 | (c) login is never "open" | validator `login-never-open` | `tests/unit/login.test.ts` |
 | (d) every feature without a key shows practice mode | `tests/unit/practice.test.ts` (an empty real studio through the real Worker: no 5xx, no vendor call) | `tests/unit/practice.test.ts` |

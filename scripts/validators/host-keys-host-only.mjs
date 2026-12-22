@@ -22,7 +22,7 @@ import { parseJsonc } from "./studio-isolation.mjs";
 
 /** Pinned: which host fallback secrets each host-accounts studio carries. Every other studio carries none. */
 export const ALLOWED = Object.freeze({
-  // Owner decisions 7 Oct 2026 (README "Hadiyah: whose account runs what").
+  // Owner decisions 7 Oct 2026 (README "A host-run studio: whose account runs what").
   hadiyah: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
   // Owner's word 22 Oct 2026 ("Yes, same as Hadiyah"): Porch & Party Studio's email and AI writing.
   sample1: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
