@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 // @ts-expect-error plain .mjs without types
 import { FIXTURE_REGISTRY_REL, effectiveWranglerText, hasRealStudios, loadEffectiveRegistry, registryRootOf } from "../../scripts/studio.mjs";
-import { fixtureRegistry } from "./helpers/registry";
 
 const tmpRoot = () => mkdtempSync(path.join(tmpdir(), "registry-fallback-"));
 
