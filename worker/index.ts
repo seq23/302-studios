@@ -54,6 +54,7 @@ import { clipping } from "./routes/clipping";
 import { runCron } from "./crons/index";
 import { team } from "./routes/team";
 import { pausedGate, studioState, wipeIfDue } from "./lib/studioState";
+export { CutBox } from "./containers/cutBox";
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 

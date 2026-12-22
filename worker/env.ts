@@ -96,6 +96,10 @@ export interface Env {
   JOB_SHARED_SECRET: string;
   /** Shared with my302studio.com/team/studios: signs the team's usage, pause, export and delete calls (worker/routes/team.ts). Unset = those routes are 404. */
   TEAM_ADMIN_KEY?: string;
+  /** "containers" = a video job GitHub cannot take goes to the backup cutter (registry cutBackup; worker/services/cutBackup.ts). */
+  CUT_BACKUP?: string;
+  /** The backup cutter's containers (worker/containers/cutBox.ts), bound only when cutBackup is on. */
+  CUT_BOX?: DurableObjectNamespace;
   /**
    * Optional per-studio operator Bearer token (Worker secret, >= 32 chars). When set and matched
    * via `Authorization: Bearer <token>` (constant-time), authenticates `/api/*` routes (never
