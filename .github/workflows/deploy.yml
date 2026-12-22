@@ -38,8 +38,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # 302 starts with no client studios (studios/ holds only themes.json until the first client is
+      # added), so an empty registry is a green, named skip here, never a red main. The first
+      # studios/<slug>.json turns the deploy back on; it then also needs this repo's Cloudflare keys.
       - name: Every studio (npm run deploy:all)
-        run: npm run deploy:all
+        run: |
+          if ! ls studios/*.json 2>/dev/null | grep -qv '/themes.json$'; then
+            echo "::notice::NAMED SKIP [NO_STUDIOS]: no client studio in the registry yet, nothing to deploy"
+            exit 0
+          fi
+          npm run deploy:all
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
