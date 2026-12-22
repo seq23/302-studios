@@ -11,6 +11,8 @@ interface AppState {
   ready: boolean;
   /** /api/me failed for a reason other than "not logged in" (offline, server error). */
   unreachable: boolean;
+  /** The server's own words when the studio is paused or leaving (a 423), else null. */
+  paused: string | null;
   counts: ShellCounts;
   health: HealthItem[];
   refreshMe: () => Promise<void>;
@@ -18,12 +20,13 @@ interface AppState {
   setMe: (m: Me | null) => void;
 }
 
-const Ctx = createContext<AppState>({ me: null, ready: false, unreachable: false, counts: { reviewCount: 0, followups: 0 }, health: [], refreshMe: async () => undefined, refreshCounts: async () => undefined, setMe: () => undefined });
+const Ctx = createContext<AppState>({ me: null, ready: false, unreachable: false, paused: null, counts: { reviewCount: 0, followups: 0 }, health: [], refreshMe: async () => undefined, refreshCounts: async () => undefined, setMe: () => undefined });
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [ready, setReady] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
+  const [paused, setPaused] = useState<string | null>(null);
   const [counts, setCounts] = useState<ShellCounts>({ reviewCount: 0, followups: 0 });
   const [health, setHealth] = useState<HealthItem[]>([]);
   const loc = useLocation();
@@ -34,11 +37,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       setMe(await get<Me>("/api/me"));
       setUnreachable(false);
+      setPaused(null);
     } catch (err) {
       setMe(null);
       // Only a 401 means "log in". Anything else (offline, a server error) is a retry, never the
       // login page: in open mode there is no login to show.
       setUnreachable(!(err instanceof ApiFailure && err.status === 401));
+      // A 423 is the team's pause (or a delete on its way): show the server's words, never "check your connection".
+      setPaused(err instanceof ApiFailure && err.status === 423 ? err.message || "This studio is paused." : null);
     } finally {
       setReady(true);
     }
@@ -67,7 +73,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(t);
   }, [refreshCounts, loc.pathname]);
 
-  const value = useMemo(() => ({ me, ready, unreachable, counts, health, refreshMe, refreshCounts, setMe }), [me, ready, unreachable, counts, health, refreshMe, refreshCounts]);
+  const value = useMemo(() => ({ me, ready, unreachable, paused, counts, health, refreshMe, refreshCounts, setMe }), [me, ready, unreachable, paused, counts, health, refreshMe, refreshCounts]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
