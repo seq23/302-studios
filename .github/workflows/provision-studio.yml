@@ -1,0 +1,52 @@
+# Make one handed-over client studio. Started by my302studio.com/team/new (a workflow_dispatch with the slug only,
+# sent with a token that can do nothing else); the client's name, email and logo are read back from the site through
+# a signed call and never written to this public repo or its logs. Runs scripts/provision.mjs: the same create path
+# as `npm run studio:create` (storage, deploy, secrets, check), reports each step to the site's /team/studios page,
+# then has the site email the owner the invite. Keys: the main-only `reviewed-main` environment (a dispatch is never
+# started by a pull request, so keys-stay-on-main holds).
+name: provision-studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "The studio slug, studio<N>"
+        required: true
+        type: string
+
+concurrency:
+  group: provision-${{ inputs.slug }}
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    environment: reviewed-main
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Storage + deploy + the 30 s settle + smoke is ~4 min; 25 min is a fault detector, never a budget.
+    timeout-minutes: 25
+    steps:
+      - name: Slug is studioN
+        env:
+          SLUG: ${{ inputs.slug }}
+        run: |
+          case "$SLUG" in studio[0-9]|studio[0-9][0-9]|studio[0-9][0-9][0-9]) ;; *) echo "::error::NAMED STOP [BAD_SLUG]: not a studio slug"; exit 1;; esac
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Make the studio
+        run: node scripts/provision.mjs "$SLUG"
+        env:
+          SLUG: ${{ inputs.slug }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}
+          PLATFORM_OPENROUTER_API_KEY: ${{ secrets.PLATFORM_OPENROUTER_API_KEY }}
+          DEVELOPER_EMAIL: ${{ secrets.DEVELOPER_EMAIL }}
+          # Actions cannot hold a secret named GITHUB_*: the repo secret is STUDIO_DISPATCH_TOKEN.
+          GITHUB_DISPATCH_TOKEN: ${{ secrets.STUDIO_DISPATCH_TOKEN }}
+          # Writes the studio's JOB_SHARED_SECRET_<SLUG> repo secret (a token with secrets:write on this repo only).
+          GH_TOKEN: ${{ secrets.STUDIO_SECRETS_TOKEN }}

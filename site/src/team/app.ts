@@ -3,10 +3,11 @@
 // and the admin routes need an owner. Responses to a person who is not on the team never say so.
 import { checkCode, consumeCode, devCodeField, mintCode, signSession, underIpLimit, verifySessionCookie, VERIFY_PER_IP, isLocalHost } from "../../../shared/emailCode";
 import { activeMember, addMember, cleanEmail, createSession, endSession, ensureSeed, listMembers, purge, recentAudit, removeMember, sessionMember, setRole, SESSION_DAYS, type Role } from "./db";
-import { addedMail, canSend, codeMail, sendTeamMail, type TeamEnv } from "./mail";
+import { addedMail, canSend, codeMail, sendTeamMail } from "./mail";
 import { renderMarkdown } from "./markdown";
-import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage, STUDIO_FLASH, studiosPage } from "./views";
-import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, STUDIOS, type Action, type Fetcher } from "./studios";
+import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage, newStudioPage, STUDIO_FLASH, studiosPage } from "./views";
+import { checkForm, createHandover, getHandover, listHandovers, LOGO_MIME, markRetry, readForm, readLogo, startSetup, type Handover, type HandoverEnv } from "./handover";
+import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, STUDIOS, type Action, type Fetcher, type StudioEntry } from "./studios";
 
 export interface TeamDocs {
   plan: string;
@@ -73,7 +74,7 @@ async function readBody(request: Request): Promise<Record<string, string> | null
 
 interface Ctx {
   request: Request;
-  env: TeamEnv & { DB: D1Database };
+  env: HandoverEnv & { DB: D1Database };
   url: URL;
   local: boolean;
   secret: string;
@@ -87,7 +88,7 @@ async function currentSession(c: Ctx): Promise<{ id: string; email: string; role
   return m ? { id, ...m } : null;
 }
 
-export async function handleTeam(request: Request, env: TeamEnv, docs: TeamDocs, f: Fetcher = fetch): Promise<Response> {
+export async function handleTeam(request: Request, env: HandoverEnv, docs: TeamDocs, f: Fetcher = fetch): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const local = isLocalHost(url.hostname);
@@ -122,6 +123,8 @@ async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
       return respond(loginPage(canSend(c.env, c.url.hostname) ? {} : { notice: NOT_SENDING }), 200);
     }
     if (path.startsWith("/team/studios")) return studiosGet(c, path);
+    if (path === "/team/new") return newGet(c);
+    if (path === "/team/new/logo") return logoGet(c);
     if (path === "/team/plan" || path === "/team/costs" || path === "/team/admin") {
       const s = await currentSession(c);
       if (!s) return respond(loginPage({ notice: "Log in to read this." }), 401);
@@ -146,6 +149,8 @@ async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
   }
   if (path.startsWith("/team/admin/")) return admin(c, path);
   if (path === "/team/studios/act") return studiosAct(c);
+  if (path === "/team/new") return newPost(c);
+  if (path === "/team/new/retry") return newRetry(c);
   return respond(messagePage("Not found", "There is nothing at this address."), 404);
 }
 
@@ -243,13 +248,15 @@ async function studiosGet(c: Ctx, path: string): Promise<Response> {
   const o = await owner(c);
   if (o instanceof Response) return o;
   const key = c.env.TEAM_ADMIN_KEY;
+  const hs = await listHandovers(c.env.DB);
+  const all = withHandovers(hs);
   if (path === "/team/studios") {
-    const rows = await Promise.all(STUDIOS.map(async (s) => ({ s, read: await readUsage(key, s, c.f) })));
+    const rows = await Promise.all(all.map(async (s) => ({ s, read: await readUsage(key, s, c.f) })));
     const m = c.url.searchParams.get("m") ?? "";
     const err = c.url.searchParams.get("err") ?? "";
-    return respond(studiosPage(o.s, rows, await recentStudioAudit(c.env.DB), err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined), 200);
+    return respond(studiosPage(o.s, rows, await recentStudioAudit(c.env.DB), err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined, hs), 200);
   }
-  const studio = findStudio(c.url.searchParams.get("slug") ?? undefined);
+  const studio = findStudio(c.url.searchParams.get("slug") ?? undefined, all);
   if (!studio || !key) return respond(messagePage("Not found", "There is nothing at this address."), 404);
   if (path === "/team/studios/export") {
     const r = await callStudio(key, studio, "GET", "/export", c.f).catch(() => null);
@@ -274,7 +281,7 @@ async function studiosAct(c: Ctx): Promise<Response> {
   const o = await owner(c);
   if (o instanceof Response) return o;
   const body = (await readBody(c.request)) ?? {};
-  const studio = findStudio(body.slug);
+  const studio = findStudio(body.slug, withHandovers(await listHandovers(c.env.DB)));
   if (!studio) return redirect("/team/studios?m=unknown");
   const action = body.action as Action;
   if (!["pause", "resume", "delete", "cancel_delete"].includes(action)) return redirect("/team/studios?m=unknown");
@@ -282,4 +289,55 @@ async function studiosAct(c: Ctx): Promise<Response> {
   const r = await act(c.env.TEAM_ADMIN_KEY, studio, action, c.f);
   await studioAudit(c.env.DB, o.s.email, action, studio.slug, r.ok);
   return redirect(r.ok ? `/team/studios?m=${action}` : `/team/studios?err=${encodeURIComponent(r.message ?? "That did not work.")}`);
+}
+
+/** The public registry plus every handed-over studio that is live: its pause, export and usage work like any other. */
+function withHandovers(hs: Handover[]): StudioEntry[] {
+  const extra = hs.filter((h) => h.d1_id && (h.status === "live" || h.status === "invited") && !STUDIOS.some((s) => s.slug === h.slug)).map((h) => ({ slug: h.slug, name: h.name, url: `https://${h.slug}.my302studio.com`, demo: false }));
+  return [...STUDIOS, ...extra];
+}
+
+const newId = () => crypto.randomUUID();
+
+async function newGet(c: Ctx): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  return respond(newStudioPage(o.s, newId()), 200);
+}
+
+async function newPost(c: Ctx): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  const form = await readForm(c.request);
+  const refuse = (message: string, status: number, keep?: { name?: string; email?: string }) => respond(newStudioPage(o.s, newId(), { err: message }, keep), status);
+  if (!form.ok) return refuse(form.message, form.status);
+  const checked = checkForm(form.input);
+  const keep = { name: typeof form.input.name === "string" ? form.input.name : "", email: typeof form.input.email === "string" ? form.input.email : "" };
+  if (!checked.ok) return refuse(checked.message, checked.status, keep);
+  const made = await createHandover(c.env.DB, checked, o.s.email);
+  if (!made.ok) return refuse(made.message, made.status, keep);
+  // A repeat of the same form (a double tap) is the same studio: no second job.
+  if (made.reused) return redirect("/team/studios?m=already");
+  await startSetup(c.env, made.slug, c.f);
+  return redirect("/team/studios?m=started");
+}
+
+async function newRetry(c: Ctx): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  const body = (await readBody(c.request)) ?? {};
+  const h = body.slug ? await getHandover(c.env.DB, body.slug) : null;
+  if (!h || !(await markRetry(c.env.DB, h.slug))) return redirect("/team/studios?m=noretry");
+  await startSetup(c.env, h.slug, c.f);
+  return redirect("/team/studios?m=retried");
+}
+
+/** The logo, for the owner's thumbnail only. Served as an inert image: no scripts, no sniffing, no framing. */
+async function logoGet(c: Ctx): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  const slug = c.url.searchParams.get("slug") ?? "";
+  const l = /^studio\d+$/.test(slug) ? await readLogo(c.env.DB, slug) : null;
+  if (!l) return respond(messagePage("Not found", "There is nothing at this address."), 404);
+  return new Response(l.bytes, { status: 200, headers: { ...HEADERS, "Content-Security-Policy": "default-src 'none'; sandbox", "Content-Type": LOGO_MIME[l.kind] } });
 }

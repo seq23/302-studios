@@ -72,3 +72,8 @@ summary::-webkit-details-marker{display:none}
   .tmain{padding-top:24px}
 }
 .hint{font-size:14px;color:var(--soft);margin:0 0 4px}
+.sub.err{color:var(--bad)}
+.logo{width:40px;height:40px;object-fit:contain;vertical-align:middle;margin-right:8px;border-radius:8px;background:var(--card)}
+.chip.st-live,.chip.st-invited{border-color:var(--ok);color:var(--ok)}
+.chip.st-failed{border-color:var(--bad);color:var(--bad)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}

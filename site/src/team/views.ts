@@ -3,6 +3,7 @@
 import type { AuditRow, Member, Role } from "./db";
 import { TEAM_CAP } from "./db";
 import type { Read, StudioAuditRow, StudioEntry } from "./studios";
+import { isStale, STEPS, STOPS, type Handover } from "./handover";
 
 export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -127,14 +128,70 @@ const STUDIO_MSG: Record<string, string> = {
   confirm: "To delete, type the studio's short name exactly as shown.",
   unknown: "That studio is not on the list.",
 };
-export const STUDIO_FLASH = Object.keys(STUDIO_MSG);
+
 
 const size = (b: number | null) => (b == null ? "unknown" : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.round(b / 1e3)} KB`);
 const n = (x: number | null) => (x == null ? "unknown" : String(x));
 const SA: Record<string, string> = { pause: "paused", resume: "resumed", delete: "set to delete", cancel_delete: "cancelled the delete of", export: "downloaded" };
 
-export function studiosPage(user: { email: string; role: Role }, rows: { s: StudioEntry; read: Read }[], audit: StudioAuditRow[], flash?: { key: string; err?: string }): string {
-  const msg = flash?.err ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : flash && STUDIO_MSG[flash.key] ? `<p class="msg${["confirm", "unknown"].includes(flash.key) ? " err" : ""}" role="status">${esc(STUDIO_MSG[flash.key])}</p>` : "";
+const HANDOVER_MSG: Record<string, string> = {
+  started: "Started. The studio is being made now. This page shows each step; the invite goes to the owner when it is live.",
+  retried: "Started again.",
+  already: "That studio was already started. It is shown below.",
+  noretry: "That studio cannot be started again from here.",
+};
+export const STUDIO_FLASH = [...Object.keys(STUDIO_MSG), ...Object.keys(HANDOVER_MSG)];
+
+/** One line per handed-over studio: a chip for creating / live / invited, the step it is on, a named stop, a Retry. */
+function handoverRows(hs: Handover[], at: number): string {
+  if (!hs.length) return "";
+  const items = hs
+    .map((h) => {
+      const stale = isStale(h, at);
+      const chip = h.status === "failed" ? "Stopped" : h.status === "invited" ? "Invited" : h.status === "live" ? (h.stop ? "Live, not invited" : "Live") : stale ? "Stalled" : "Creating";
+      const line =
+        h.status === "failed" || (h.status === "live" && h.stop)
+          ? `<p class="sub err">${esc(STOPS[h.stop ?? ""] ?? STOPS.UNEXPECTED)}</p>`
+          : stale
+            ? `<p class="sub err">The setup has not moved for a while. Start it again.</p>`
+            : h.status === "invited"
+              ? `<p class="sub">Live. The owner has her invite.</p>`
+              : h.status === "live"
+                ? `<p class="sub">Live. Sending the invite.</p>`
+                : `<p class="sub">${esc(STEPS[h.step] ?? STEPS.queued)}…</p>`;
+      const retry = h.status === "failed" || h.status === "live" || stale ? `<div class="acts"><form method="post" action="/team/new/retry"><input type="hidden" name="slug" value="${esc(h.slug)}"><button class="btn2" type="submit">${h.status === "live" ? "Send the invite again" : "Try again"}</button></form></div>` : "";
+      const logo = h.logo_type ? `<img class="logo" src="/team/new/logo?slug=${encodeURIComponent(h.slug)}" alt="" width="40" height="40">` : "";
+      return `<li class="row"><div class="who2"><span class="em">${logo}${esc(h.name)}</span><span class="chip st-${esc(h.status)}">${chip}</span></div><p class="sub">${esc(h.slug)} · started ${esc(day(h.created_at))}</p>${line}${retry}</li>`;
+    })
+    .join("");
+  return `<h2>Handing over</h2><ul class="rows">${items}</ul>`;
+}
+
+export function newStudioPage(user: { email: string; role: Role }, requestId: string, flash?: { err: string }, keep: { name?: string; email?: string } = {}): string {
+  const err = flash ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : "";
+  return page(
+    "New studio",
+    `<h1>New studio</h1>${err}
+<p class="lede">Sign a client in under a minute. She gets her invite by email as soon as her studio is live. Nothing you type here goes into the public code.</p>
+<form class="add" method="post" action="/team/new" enctype="multipart/form-data">
+<input type="hidden" name="request_id" value="${esc(requestId)}">
+<label for="nname">Business name</label>
+<input id="nname" name="name" required minlength="2" maxlength="80" autocomplete="off" value="${esc(keep.name ?? "")}">
+<label for="nemail">Owner's email</label>
+<input id="nemail" name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" required value="${esc(keep.email ?? "")}">
+<label for="nlogo">Logo (optional)</label>
+<input id="nlogo" name="logo" type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp,.svg,.png,.jpg,.jpeg,.webp">
+<p class="hint">SVG, PNG, JPEG or WebP, up to 2 MB. We check the file itself, not its name.</p>
+<button class="btn" type="submit">Create the studio</button>
+</form>
+<p class="sub"><a href="/team/studios">Back to Studios</a></p>`,
+    user,
+    "studios",
+  );
+}
+
+export function studiosPage(user: { email: string; role: Role }, rows: { s: StudioEntry; read: Read }[], audit: StudioAuditRow[], flash?: { key: string; err?: string }, handovers: Handover[] = [], at = Date.now()): string {
+  const msg = flash?.err ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : flash && (STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key]) ? `<p class="msg${["confirm", "unknown", "noretry"].includes(flash.key) ? " err" : ""}" role="status">${esc(STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key])}</p>` : "";
   const items = rows
     .map(({ s, read }) => {
       const head = `<div class="who2"><span class="em">${esc(s.name)}</span><span class="chip">${esc(s.slug)}</span></div><p class="sub"><a href="${esc(s.url)}">${esc(s.url.replace(/^https:\/\//, ""))}</a></p>`;
@@ -161,6 +218,7 @@ export function studiosPage(user: { email: string; role: Role }, rows: { s: Stud
     "Studios",
     `<h1>Studios</h1>${msg}
 <p class="lede">Every 302 studio, read live. Team login does not open client studios.</p>
+<p><a class="btn" href="/team/new">New studio</a></p>${handoverRows(handovers, at)}
 <ul class="rows">${items || "<li>No studios yet.</li>"}</ul>
 <h2>Recent activity</h2>
 <ul class="log">${log}</ul>`,

@@ -3,11 +3,11 @@
 import { handleTeam } from "./team/app";
 import { RELAY_PATH, relayGoogle } from "./oauthRelay";
 const GSC_FILE = "/google692fc648b3ad5b17.html";
-import type { TeamEnv } from "./team/mail";
+import { handleRegistry, REGISTRY_BASE, type HandoverEnv } from "./team/handover";
 import plan from "../../docs/302/PLAN.md";
 import costs from "../../docs/302/COSTS-AND-SIGNUPS.md";
 
-interface Env extends TeamEnv {
+interface Env extends HandoverEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -23,6 +23,7 @@ export default {
     if (url.pathname === RELAY_PATH) return relayGoogle(url);
     // Google Search Console reads its check file at the .html address and fails on the assets' pretty-URL redirect.
     if (url.pathname === GSC_FILE) return new Response(`google-site-verification: ${GSC_FILE.slice(1)}`, { headers: { "content-type": "text/html; charset=utf-8" } });
+    if (url.pathname === REGISTRY_BASE || url.pathname.startsWith(`${REGISTRY_BASE}/`)) return handleRegistry(request, env);
     if (url.pathname === "/team" || url.pathname.startsWith("/team/")) return handleTeam(request, env, { plan, costs });
     return env.ASSETS.fetch(request);
   },
