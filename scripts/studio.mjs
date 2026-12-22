@@ -830,6 +830,21 @@ export async function fetchSoon(url, init, { tries = 12, waitMs = 10000, fetcher
   throw new Error(`could not reach ${url} after ${tries} tries: ${String(last?.message ?? last)}`);
 }
 
+/**
+ * The studio's page, read again while it answers 5xx (22 Dec 2026: studio3's first hand-over answered / with a 500
+ * seconds after deploy, while /healthz was ok, and 200 a minute later: a brand-new Worker's static files were not
+ * served yet). Up to ~1 minute; a 500 that lasts is still returned and judged, and a 404 or 200 is returned at once.
+ */
+export async function pageSoon(url, { tries = 12, waitMs = 5000, fetcher = fetch } = {}) {
+  let res;
+  for (let i = 0; i < tries; i++) {
+    res = await fetchSoon(url, undefined, { fetcher });
+    if (res.status < 500) return res;
+    if (i < tries - 1) await new Promise((r) => setTimeout(r, waitMs));
+  }
+  return res;
+}
+
 async function smoke(s) {
   const want = `"studio":"${s.slug}"`;
   let body = "";
@@ -851,7 +866,7 @@ async function smoke(s) {
   if (!body.includes('"fake":false') || !body.includes(want) || !body.includes('"login":"code"')) problems.push(`/healthz: ${body.slice(0, 120)}`);
   const me = await fetchSoon(`${s.url}/api/me`);
   if (me.status !== 401) problems.push(`/api/me answered ${me.status} with no login (want 401: the login is on)`);
-  const page = await fetchSoon(`${s.url}/`);
+  const page = await pageSoon(`${s.url}/`);
   if (page.status !== 200) problems.push(`/ answered ${page.status}`);
   const css = await (await fetchSoon(`${s.url}/studio-theme.css`)).text();
   if (!css.includes(":root")) problems.push("/studio-theme.css has no theme");
