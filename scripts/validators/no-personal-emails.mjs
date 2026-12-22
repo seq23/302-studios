@@ -16,7 +16,7 @@ const RESERVED = /(?:^|\.)(?:example|test|invalid|localhost)$|^example\.(?:com|n
 /** Exact addresses that are not a person: the platform sender, the provider's test sender, form placeholders, role-address test fixtures. */
 export const ALLOWED = [
   // 302 Studios' own public contact: a role mailbox (info@) the front page, 404, privacy and terms publish on purpose (site/public).
-  "info@302digitaladvisory.com",
+  "info@my302studio.com",
   "login@mail.spryexecutiveos.com",
   "onboarding@resend.dev",
   "hello@yourdomain.com",

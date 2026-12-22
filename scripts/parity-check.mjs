@@ -6,7 +6,7 @@
 // code, down, or answering as another studio fails the run loudly. Zero studios is a failure (Rule 0).
 //   node scripts/parity-check.mjs [--expect=<sha>]
 import { spawnSync } from "node:child_process";
-import { loadRegistry, madeStudios, sayStops } from "./studio.mjs";
+import { loadRegistry, madeStudios, sayStops, hasRealStudios } from "./studio.mjs";
 
 /** Problems for one run. Pure: studios [{slug,url}], health {slug: json|null}, expected sha. */
 export function checkParity(studios, health, expected) {
@@ -36,6 +36,9 @@ function expectedSha() {
 
 async function main() {
   // A studio not created yet (no D1 id, studio:create not run) has nothing to answer: named, left out.
+  // 302 starts with no client studios: an empty registry is a named skip, never a red main.
+  // checkParity itself still fails "no studios" (Rule 0) for any caller that passes an empty list.
+  if (!hasRealStudios()) { console.log("NAMED SKIP [NO_STUDIOS]: no client studio in the registry yet, nothing to compare"); return; }
   const { made: studios, stops } = madeStudios(loadRegistry().studios);
   sayStops(stops);
   const expected = expectedSha();

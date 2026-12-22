@@ -48,6 +48,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # With no client studio yet, wrangler.jsonc is not committed: write the local-dev config from the
+      # pretend registry (tests/fixtures/registry), the same text the checks read.
+      - name: Local config from the pretend registry when no studio exists
+        run: |
+          [ -f wrangler.jsonc ] || node --input-type=module -e "import { effectiveWranglerText } from './scripts/studio.mjs'; import { writeFileSync } from 'node:fs'; writeFileSync('wrangler.jsonc', effectiveWranglerText());"
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: Playwright (fake services, email-code login)
@@ -73,6 +78,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # With no client studio yet, wrangler.jsonc is not committed: write the local-dev config from the
+      # pretend registry (tests/fixtures/registry), the same text the checks read.
+      - name: Local config from the pretend registry when no studio exists
+        run: |
+          [ -f wrangler.jsonc ] || node --input-type=module -e "import { effectiveWranglerText } from './scripts/studio.mjs'; import { writeFileSync } from 'node:fs'; writeFileSync('wrangler.jsonc', effectiveWranglerText());"
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: Every guide step, phone and desktop (fake services, demo data)
