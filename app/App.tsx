@@ -33,9 +33,9 @@ import { Work } from "./pages/Work";
 import { BrandExamples } from "./pages/BrandExamples";
 
 export function App() {
-  const { me, ready, unreachable, refreshMe } = useApp();
+  const { me, ready, unreachable, paused, refreshMe } = useApp();
   if (!ready) return null;
-  if (!me && unreachable) return <Unreachable onRetry={refreshMe} />;
+  if (!me && unreachable) return <Unreachable onRetry={refreshMe} words={paused ?? undefined} />;
   return (
     <>
     <DemoBanner />
@@ -102,14 +102,14 @@ function NotInDemo() {
   return me?.demo ? <Navigate to="/" replace /> : <Outlet />;
 }
 
-function Unreachable({ onRetry }: { onRetry: () => Promise<void> }) {
+function Unreachable({ onRetry, words }: { onRetry: () => Promise<void>; words?: string }) {
   return (
     <div className="login-wrap">
       <div className="login-card">
         <div className="login-title">
           <h1>{studio().appName}</h1>
         </div>
-        <p className="section">We could not reach your dashboard just now. Check your connection, then try again.</p>
+        <p className="section">{words ?? "We could not reach your dashboard just now. Check your connection, then try again."}</p>
         <button type="button" className="btn big block" data-primary onClick={() => void onRetry()}>
           Try again
         </button>
