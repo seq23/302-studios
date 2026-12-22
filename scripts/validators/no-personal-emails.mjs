@@ -20,7 +20,6 @@ export const ALLOWED = [
   // 302 Studios' team-login sender (a role mailbox on its own domain) and the form placeholder shown on the team admin.
   "login@my302studio.com",
   "name@company.com",
-  "login@mail.spryexecutiveos.com",
   "onboarding@resend.dev",
   "hello@yourdomain.com",
   "partnerships@yourdomain.com",

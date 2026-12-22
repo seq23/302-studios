@@ -34,7 +34,7 @@ import { feelLine } from "@shared/videoFeel";
 
 /**
  * Clips per run (each is one free model call at most). 3 since 2 Nov 2026: five studios now carry the
- * host's OpenRouter key (Ashly Studio joined), and 3 x 24 x 5 = 360 stays inside 80% of the studios' 500
+ * host's OpenRouter key (Host2 Studio joined), and 3 x 24 x 5 = 360 stays inside 80% of the studios' 500
  * a day (validator free-quota-budgeted). 72 clips a day per studio is still more than a dump makes.
  */
 export const WORDS_PER_RUN = 3;

@@ -22,8 +22,8 @@ list and setup are in `README.md`.
   footage dump has needed ~45. Batch calls and lean on the second free source rather than buying
   credits. (An account that once bought $10 of credit gets 1,000/day; a studio's own key may not.)
 - Each studio's Workers AI share is set in its registry entry; the shares must sum to **≤ 8,500 of
-  the account's free 10,000 daily neurons** (`tests/unit/free-ai.test.ts`). Since 2 Nov 2026: Hadiyah
-  3,000, Porch & Party 2,500, Sheila 1,000, Mercedes 1,000, Ashly 1,000.
+  the account's free 10,000 daily neurons** (`tests/unit/free-ai.test.ts`). Since 2 Nov 2026: the first host-run studio
+  3,000, Porch & Party 2,500, three client studios 1,000 each.
 - **When both free sources are spent for the day** every studio shows a calm note on every screen
   (Setup included): "Today's free AI is used up. To keep going, connect your own OpenRouter account",
   with the steps (`worker/lib/freeAiState.ts`, `app/components/FreeAiNote.tsx`; owner, 2 Nov 2026). A
@@ -44,8 +44,8 @@ list and setup are in `README.md`.
   generated into `wrangler.jsonc`): buffer-sync hourly, the daily lane at `30 13 * * *` (07:30 CST /
   08:30 CDT), and the **Monday lane** (recap email, stats, brand finder, brief adjust).
 - **The Monday lane is staggered per studio** (schedule rebalance, 1 Nov 2026), from each studio's
-  `weeklyCron` in `studios/<slug>.json`: Hadiyah `0 11 * * 1` (05:00 CST), Mercedes `20 11 * * 1`
-  (05:20), Sheila `40 11 * * 1` (05:40), Porch & Party `0 12 * * 1` (06:00), Ashly `20 12 * * 1` (06:20, from 2 Nov 2026). Times are Central
+  `weeklyCron` in `studios/<slug>.json`: the first host-run studio `0 11 * * 1` (05:00 CST), then `20 11 * * 1`
+  (05:20), `40 11 * * 1` (05:40), Porch & Party `0 12 * * 1` (06:00), the last `20 12 * * 1` (06:20, from 2 Nov 2026). Times are Central
   Standard Time; while daylight time is on they run an hour later by the clock. Studios without a
   `weeklyCron` stay on `0 12 * * 1`. Pinned by `tests/unit/weekly-stagger.test.ts`.
 - GitHub Actions schedules (`parity`, `golden-set`) carry `timezone: America/Chicago`, so their
@@ -62,7 +62,7 @@ list and setup are in `README.md`.
   `worker/services/email.ts routeRecipients` takes that mailbox off every notice of every other studio
   (a studio left with nobody logs `email.suppressed`, never a red Email light).
 - **Kept:** login codes (she still signs in), a `[Test]` heads-up she presses for herself, and every
-  email to the studio's own owner and notify list (Mercedes, Sheila, Hadiyah, Ashly get theirs).
+  email to the studio's own owner and notify list (each host-run studio gets its own).
 - Pinned by `tests/unit/notify-override.test.ts` ("who mails the host developer").
 
 ## One email a week (digest), and why a studio's email fails

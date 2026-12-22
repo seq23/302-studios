@@ -54,14 +54,14 @@ describe("never open", () => {
   });
 
   it("the email code logs the owner in; /api/me then names the studio's owner", async () => {
-    const env = envFor({ OWNER_EMAIL: "o@example.com", OWNER_NAME: "Hadiyah", APP_NAME: "Hadiyah Studio" });
+    const env = envFor({ OWNER_EMAIL: "o@example.com", OWNER_NAME: "Host1", APP_NAME: "Host1 Studio" });
     const r = await post(env, "/api/auth/request", { email: "o@example.com" });
     const { dev_code } = (await r.json()) as { dev_code: string };
     const v = await post(env, "/api/auth/verify", { email: "o@example.com", code: dev_code });
     expect(v.status).toBe(200);
     const cookie = v.headers.get("set-cookie")!.split(";")[0];
     const m = await app.request(`${BASE}/api/me`, { headers: { cookie } }, env);
-    expect(await m.json()).toMatchObject({ email: "o@example.com", role: "owner", authMode: "code", appName: "Hadiyah Studio", ownerName: "Hadiyah" });
+    expect(await m.json()).toMatchObject({ email: "o@example.com", role: "owner", authMode: "code", appName: "Host1 Studio", ownerName: "Host1" });
   });
 
   it("Log out ends the session on the server, and every screen has the button (sample1, 7 Oct 2026: the route existed, nothing called it)", async () => {

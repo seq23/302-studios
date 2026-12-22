@@ -45,7 +45,7 @@ describe("a failed job says why, never her content", () => {
     expect(failed.where).toMatch(/^<string>:\d+$/);
     expect(r.code).toBe(1);
     expect(r.posted).toEqual([{ ok: false, safe_error: `TypeError at ${failed.where}` }]);
-    // The failure callback waits the long callback timeout (Mercedes's cut, 24 Oct 2026), not 60 s.
+    // The failure callback waits the long callback timeout (LegacyB's cut, 24 Oct 2026), not 60 s.
     expect(r.timeouts).toEqual([180]);
   });
 

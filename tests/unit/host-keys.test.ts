@@ -1,6 +1,6 @@
-// Owner decisions 7 Oct 2026: Hadiyah's studio (host-accounts) runs AI writing (OpenRouter), studio
+// Owner decisions 7 Oct 2026: Host1's studio (host-accounts) runs AI writing (OpenRouter), studio
 // email (Resend), web research (Firecrawl) and brand contacts (Hunter) on the HOST's personal
-// accounts when she has saved none of her own. Owner's word 22 Oct 2026 ("same as Hadiyah"): Porch &
+// accounts when she has saved none of her own. Owner's word 22 Oct 2026 ("same as Host1"): Porch &
 // Party Studio (slug sample1) runs studio email and AI writing on the host's accounts too, and ONLY
 // those (HOST_KEYS). A client studio (Sample 2/3) never reads those Worker secrets, even when they are
 // set on its Worker. Driven through the real Worker entry.
@@ -37,7 +37,7 @@ const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as Execut
 const HOST = {
   OPENROUTER_API_KEY: "sk-or-host",
   RESEND_API_KEY: "re_host",
-  STUDIO_EMAIL_FROM: "Hadiyah Studio <hadiyah@mail.host.example>",
+  STUDIO_EMAIL_FROM: "Host1 Studio <host1@mail.host.example>",
   FIRECRAWL_API_KEY: "fc-host",
   HUNTER_API_KEY: "hunter-host",
   DEVELOPER_EMAIL: "dev@host.example",
@@ -46,10 +46,10 @@ const FOUR = ["resend", "openrouter", "firecrawl", "hunter"] as const;
 
 const PNP_KEYS = "OPENROUTER_API_KEY,RESEND_API_KEY,STUDIO_EMAIL_FROM";
 
-const MERCEDES_KEYS = "OPENROUTER_API_KEY,RESEND_API_KEY,STUDIO_EMAIL_FROM";
+const LEGACYB_KEYS = "OPENROUTER_API_KEY,RESEND_API_KEY,STUDIO_EMAIL_FROM";
 
-function studio(kind: "host-accounts" | "client" | "pnp" | "mercedes"): Env {
-  if (kind === "mercedes") return { ...studio("pnp"), STUDIO_SLUG: "mercedes", HOST_KEYS: MERCEDES_KEYS, OPENROUTER_ORDER: "host-first" } as Env;
+function studio(kind: "host-accounts" | "client" | "pnp" | "legacyb"): Env {
+  if (kind === "legacyb") return { ...studio("pnp"), STUDIO_SLUG: "legacyb", HOST_KEYS: LEGACYB_KEYS, OPENROUTER_ORDER: "host-first" } as Env;
   return {
     DB: sqliteD1().DB,
     FILES: memoryR2().FILES,
@@ -57,7 +57,7 @@ function studio(kind: "host-accounts" | "client" | "pnp" | "mercedes"): Env {
     APP_NAME: "Studio",
     OWNER_NAME: "",
     OWNER_EMAIL: "owner@owner.example",
-    STUDIO_SLUG: kind === "client" ? "sample2" : kind === "pnp" ? "sample1" : "hadiyah",
+    STUDIO_SLUG: kind === "client" ? "sample2" : kind === "pnp" ? "sample1" : "host1",
     STUDIO_KIND: kind === "client" ? "client" : "host-accounts",
     HOST_KEYS: kind === "client" ? "" : kind === "pnp" ? PNP_KEYS : HOST_FALLBACK_SECRETS.join(","),
     FAKE_SERVICES: "0",
@@ -94,7 +94,7 @@ async function setupStates(env: Env) {
   return Object.fromEntries(v.steps.map((s) => [s.id, s.state]));
 }
 
-describe("host-accounts studio (Hadiyah): the host's four services stand in until she saves her own", () => {
+describe("host-accounts studio (Host1): the host's four services stand in until she saves her own", () => {
   it("Setup shows email, AI writing, web research and brand contacts as provided by the host, and none is in practice", async () => {
     const env = studio("host-accounts");
     const states = await setupStates(env);
@@ -221,9 +221,9 @@ describe("client studio (Sample 2/3): never the host's keys, even if they are se
   });
 });
 
-describe("Mercedes (host-first, owner's word 24 Oct 2026): the host's OpenRouter first, her own pasted key the backup", () => {
+describe("LegacyB (host-first, owner's word 24 Oct 2026): the host's OpenRouter first, her own pasted key the backup", () => {
   it("with her key pasted, every reader and job spec gets the host's key first, hers is the backup, and her stored row is untouched", async () => {
-    const raw = studio("mercedes");
+    const raw = studio("legacyb");
     await saveConnection(raw, "openrouter", "sk-or-hers", "ok", { checked: true });
     const before = await raw.DB.prepare("SELECT secret_enc, status, meta FROM connections WHERE service = 'openrouter'").first();
     const env = await hydrate(raw);
@@ -248,7 +248,7 @@ describe("Mercedes (host-first, owner's word 24 Oct 2026): the host's OpenRouter
       expect(res.status).toBe(200);
       return (await res.json()) as { keys: Record<string, string | null>; llm_key_fallback?: string };
     };
-    const m = studio("mercedes");
+    const m = studio("legacyb");
     await saveConnection(m, "openrouter", "sk-or-hers", "ok", {});
     const spec = await specOf(m);
     expect(spec.keys.openrouter).toBe("sk-or-host");
@@ -261,7 +261,7 @@ describe("Mercedes (host-first, owner's word 24 Oct 2026): the host's OpenRouter
   });
 
   it("the Worker asks her key when the host's hits its daily limit, and the host's first on every new ask", async () => {
-    const raw = studio("mercedes");
+    const raw = studio("legacyb");
     await saveConnection(raw, "openrouter", "sk-or-hers", "ok", {});
     const env = await hydrate(raw);
     const auth: string[] = [];
@@ -277,7 +277,7 @@ describe("Mercedes (host-first, owner's word 24 Oct 2026): the host's OpenRouter
   });
 
   it("refused (401/402) or no usable answer on the host's key also moves to hers; a good host answer never touches hers", async () => {
-    const raw = studio("mercedes");
+    const raw = studio("legacyb");
     await saveConnection(raw, "openrouter", "sk-or-hers", "ok", {});
     const env = await hydrate(raw);
     for (const hostReply of [() => new Response("no", { status: 401 }), () => new Response("pay", { status: 402 }), () => new Response(JSON.stringify({ choices: [{ message: { content: "" }, finish_reason: "stop" }] }), { status: 200 })]) {
@@ -301,8 +301,8 @@ describe("Mercedes (host-first, owner's word 24 Oct 2026): the host's OpenRouter
     expect(auth).toEqual(["Bearer sk-or-host"]);
   });
 
-  it("no backup without her key, none on Hadiyah or Porch & Party even with a key pasted, and none when the host key is not allowed", async () => {
-    expect(await getOpenRouterFallback(await hydrate(studio("mercedes")))).toBeNull();
+  it("no backup without her key, none on Host1 or Porch & Party even with a key pasted, and none when the host key is not allowed", async () => {
+    expect(await getOpenRouterFallback(await hydrate(studio("legacyb")))).toBeNull();
     for (const kind of ["host-accounts", "pnp"] as const) {
       const raw = studio(kind);
       await saveConnection(raw, "openrouter", "sk-or-hers", "ok", {});
@@ -310,7 +310,7 @@ describe("Mercedes (host-first, owner's word 24 Oct 2026): the host's OpenRouter
       expect(await getConnectionSecret(env, "openrouter"), kind).toBe("sk-or-hers");
       expect(await getOpenRouterFallback(env), kind).toBeNull();
     }
-    const noHost = { ...studio("mercedes"), HOST_KEYS: "RESEND_API_KEY,STUDIO_EMAIL_FROM" } as Env;
+    const noHost = { ...studio("legacyb"), HOST_KEYS: "RESEND_API_KEY,STUDIO_EMAIL_FROM" } as Env;
     await saveConnection(noHost, "openrouter", "sk-or-hers", "ok", {});
     const env = await hydrate(noHost);
     expect(hostFirst(env, "openrouter")).toBe(false);
@@ -327,13 +327,13 @@ describe("secret plan and validator host-keys-host-only", () => {
   it("the validator's own pin list (the original fork's studios, kept as it was) is unchanged: which studios hold which host keys, and which is host-first", () => {
     expect(ALLOWED).toEqual({
       clips: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
-      ashly: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
-      hadiyah: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
+      host2: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
+      host1: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
       sample1: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
-      sheila: ["RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
-      mercedes: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
+      legacya: ["RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
+      legacyb: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
     });
-    expect(HOST_FIRST).toEqual(["mercedes"]);
+    expect(HOST_FIRST).toEqual(["legacyb"]);
   });
 
   it("the fixture registry's pins: fixhost all five, sample1 and clips and fixfirst email + AI writing, fixmail email only; fixfirst is the one host-first; sample3 carries none", () => {

@@ -210,7 +210,7 @@ describe("the old plain no-AI line is redone with a real selling line", () => {
   });
 });
 
-describe("a sentence that stops mid-thought is never spoken (Mercedes, 1 Nov 2026)", () => {
+describe("a sentence that stops mid-thought is never spoken (LegacyB, 1 Nov 2026)", () => {
   it("unfinished lines are refused; finished ones pass", () => {
     for (const bad of [
       "This is the one move I make each morning—it turns an ordinary pour into something that feels.",
@@ -225,7 +225,7 @@ describe("a sentence that stops mid-thought is never spoken (Mercedes, 1 Nov 202
   });
 
   it("a creator studio's cut-off line is redone, finished and with no call to action she never chose", async () => {
-    env = { ...env, SPONSOR_KIND: "creator", APP_NAME: "Mercedes Studio", STUDIO_RULES: JSON.stringify({ cta_phrases: [], ai_note: "all", place_words: [], prices: false }) } as unknown as Env;
+    env = { ...env, SPONSOR_KIND: "creator", APP_NAME: "LegacyB Studio", STUDIO_RULES: JSON.stringify({ cta_phrases: [], ai_note: "all", place_words: [], prices: false }) } as unknown as Env;
     db.raw.exec("UPDATE brand_profile SET sections = '{\"voice\":\"Warm\"}'");
     reply = "Steamed milk swirls into a rose, slow and steady.";
     db.raw.exec(`INSERT INTO narrations (id, script, clip_id, status, engine, auto, ai_generated, mix_status) VALUES
@@ -309,7 +309,7 @@ describe("a voice over is a sentence a person says, never a tag or the shot shee
     expect(long.some((l) => l.startsWith("Wreaths and pumpkins, all set up for you."))).toBe(true);
   });
 
-  it("the hourly sweep redoes a waiting tag line and a Mercedes shot-sheet line, the redo passing the check", async () => {
+  it("the hourly sweep redoes a waiting tag line and a LegacyB shot-sheet line, the redo passing the check", async () => {
     reply = "User Safety: safe.";
     db.raw.exec(`INSERT INTO narrations (id, script, clip_id, status, engine, auto, ai_generated, mix_status) VALUES
       ('nar_tag', 'Pumpkin porch: holiday porches. Book your date.', 'clp_porch0000001', 'ready', 'built-in', 1, 1, 'ready'),
@@ -326,7 +326,7 @@ describe("a voice over is a sentence a person says, never a tag or the shot shee
   });
 
   it("a creator studio's shot-sheet line is redone into her own words, no call to action", async () => {
-    const creator = { ...env, SPONSOR_KIND: "creator", APP_NAME: "Mercedes Studio", STUDIO_RULES: JSON.stringify({ cta_phrases: [], ai_note: "all", place_words: [], prices: false }) } as unknown as Env;
+    const creator = { ...env, SPONSOR_KIND: "creator", APP_NAME: "LegacyB Studio", STUDIO_RULES: JSON.stringify({ cta_phrases: [], ai_note: "all", place_words: [], prices: false }) } as unknown as Env;
     db.raw.exec(`UPDATE brand_profile SET sections = '{"voice":"Warm"}';
       INSERT INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, hook_text, caption, score, r2_key, status, speech, on_screen)
       VALUES ('clp_merc00000001', 'ast_p', 'dmp_p', 0, 25, 'montage', 'Instant warm glow', 'Coffee day', 70, 'clips/x.mp4', 'draft', 0, 'A barista pours steamed milk into a coffee cup');

@@ -16,7 +16,7 @@
 // clear 7 days after their clips or 14 days after upload, whichever comes first, with one heads-up 3
 // days before when the studio has email; no studio email does not pause it (the host's storage must
 // rotate). With her own storage, originals uploaded before she added it are still on the host's and
-// keep the shared rule. A studio with no storage at all (Hadiyah before she adds hers) clears
+// keep the shared rule. A studio with no storage at all (Host1 before she adds hers) clears
 // nothing here: the host empties that bucket by hand, and measureStorage stops counting what is gone.
 import type { Env } from "../env";
 import { fakeServices } from "../env";
@@ -53,7 +53,7 @@ const DUMPS_SQL = `SELECT d.id, d.status, d.ready_at, d.created_at, d.originals_
 const dayWords = (iso: string, tz: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: tz });
 const dumpWords = (d: DumpFacts, tz: string) => `Your dump from ${new Date(d.created_at.endsWith("Z") ? d.created_at : `${d.created_at}Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}: ${d.files} ${d.files === 1 ? "file" : "files"}, ${gbWords(d.bytes)}`;
 
-/** "Hi Hadiyah," when the studio knows her name (the other studio emails' frame has no greeting of its own). */
+/** "Hi Host1," when the studio knows her name (the other studio emails' frame has no greeting of its own). */
 const greeting = (env: Env) => (env.OWNER_NAME?.trim() ? [`Hi ${env.OWNER_NAME.trim()},`] : []);
 
 /** The warning email (14 or 3 days; "shared" = the host's shared storage's one heads-up). Pure apart from the token. */

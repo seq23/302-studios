@@ -15,6 +15,8 @@ import { FakeLlm } from "@worker/services/openrouter";
 // @ts-expect-error plain .mjs validator, no types
 import { parseJsonc } from "../../scripts/validators/studio-isolation.mjs";
 import { fixtureWrangler } from "./helpers/registry";
+// @ts-expect-error plain .mjs, no types
+import { FRIEND_NAMES_RE } from "../../scripts/lib/friend-names.mjs";
 
 const guides = (index.guides as { slug: string; screen: string; title: string; group: string }[]).map((g) => ({ ...g, parsed: parseGuide(readFileSync(path.resolve("help/guides", `${g.slug}.md`), "utf8")) }));
 
@@ -56,13 +58,14 @@ describe("the guides match the product", () => {
   });
   it("no guide names a studio: {{studio}} becomes this studio's own name", () => {
     const raw = (index.guides as { slug: string }[]).map((g) => [g.slug, readFileSync(path.resolve("help/guides", `${g.slug}.md`), "utf8")] as const);
-    for (const [slug, r] of raw) expect(r, slug).not.toMatch(/Sample Studio|Sample \d|Sheila|Hadiyah|Mercedes/);
+    for (const [slug, r] of raw) expect(r, slug).not.toMatch(/Sample Studio|Sample \d/);
+    for (const r of raw.map(([, text]) => text)) expect(r).not.toMatch(FRIEND_NAMES_RE);
     const tokened = raw.filter(([, r]) => r.includes(STUDIO_TOKEN));
     expect(tokened.length).toBeGreaterThanOrEqual(9); // the connect-* key-naming steps and log-in
     for (const [slug, r] of tokened) {
-      const filled = fillStudio(r, "Hadiyah Studio");
+      const filled = fillStudio(r, "Host1 Studio");
       expect(filled, slug).not.toContain("{{");
-      expect(filled, slug).toContain("Hadiyah Studio");
+      expect(filled, slug).toContain("Host1 Studio");
     }
   });
   it("help pictures name no studio: the local server they are taken on is \"Your Studio\"", () => {
@@ -72,7 +75,8 @@ describe("the guides match the product", () => {
     expect(dev.vars.APP_NAME).toBe("Your Studio");
     expect((JSON.parse(dev.vars.STUDIO_THEME) as { wordmark: { name: string } }).wordmark.name).toBe("Your Studio");
     const shots = [readFileSync("tests/e2e/help-mocks.ts", "utf8"), readFileSync("tests/e2e/help-screenshots.spec.ts", "utf8"), readFileSync("tests/e2e/seed-demo.sql", "utf8"), readFileSync("tests/e2e/seed-help-extra.sql", "utf8")].join("\n");
-    expect(shots).not.toMatch(/Sample Studio|Sample \d|Sheila|Hadiyah|Mercedes/);
+    expect(shots).not.toMatch(/Sample Studio|Sample \d/);
+    expect(shots).not.toMatch(FRIEND_NAMES_RE);
   });
   it("every feature the dashboard has today has a guide", () => {
     const slugs = new Set(guides.map((g) => g.slug));

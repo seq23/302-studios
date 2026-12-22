@@ -1,6 +1,6 @@
-// The host's personal OpenRouter, Resend, Firecrawl and Hunter run Hadiyah's studio (owner decision 7 Oct 2026),
+// The host's personal OpenRouter, Resend, Firecrawl and Hunter run Host1's studio (owner decision 7 Oct 2026),
 // the host's Resend and OpenRouter run Porch & Party Studio (slug sample1; owner's word 22 Oct 2026, "same as
-// Hadiyah": studio email + AI writing + the host's job runner), Ashly Studio (owner decision 2 Nov 2026, like Hadiyah),
+// Host1": studio email + AI writing + the host's job runner), Host2 Studio (owner decision 2 Nov 2026, like Host1),
 // and NO other studio: Sample 3 carries none.
 // The exact list per studio is PINNED below (ALLOWED): adding a studio or a key to it is a code change with
 // the owner's decision in its comment, never a registry edit alone. Checks:
@@ -23,24 +23,24 @@ import { parseJsonc } from "./studio-isolation.mjs";
 /** Pinned: which host fallback secrets each host-accounts studio carries. Every other studio carries none. */
 export const ALLOWED = Object.freeze({
   // Owner decisions 7 Oct 2026 (README "A host-run studio: whose account runs what").
-  hadiyah: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
-  // Owner's word 22 Oct 2026 ("Yes, same as Hadiyah"): Porch & Party Studio's email and AI writing.
+  host1: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
+  // Owner's word 22 Oct 2026 ("Yes, same as Host1"): Porch & Party Studio's email and AI writing.
   sample1: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
-  // Owner's word 23 Oct 2026 ("One codebase"): Sheila's and Mercedes' studios joined the shared code;
+  // Owner's word 23 Oct 2026 ("One codebase"): LegacyA's and LegacyB's studios joined the shared code;
   // only their studio email runs on a host Resend sender, everything else is their own.
-  sheila: ["RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
-  // Owner's word 24 Oct 2026: Mercedes's AI writing runs on the host's OpenRouter FIRST (ORDER below),
+  legacya: ["RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
+  // Owner's word 24 Oct 2026: LegacyB's AI writing runs on the host's OpenRouter FIRST (ORDER below),
   // with her own pasted key as the backup.
-  mercedes: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
-  // owner decision 2 Nov 2026: Ashly Studio uses the host's keys like Hadiyah
-  ashly: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
+  legacyb: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
+  // owner decision 2 Nov 2026: Host2 Studio uses the host's keys like Host1
+  host2: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
   // Owner's ask 11 Dec 2026 ("do it for me for clipping"): the host's own clips studio runs its AI
   // writing (free models only) and studio email on the host's accounts.
   clips: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
 });
 
 /** Pinned: the studios whose host OpenRouter key goes FIRST, her pasted key the backup. Every other studio: pasted wins. */
-export const HOST_FIRST = Object.freeze(["mercedes"]);
+export const HOST_FIRST = Object.freeze(["legacyb"]);
 
 const READERS_ALLOWED = new Set(["worker/lib/hostKeys.ts", "worker/lib/practice.ts", "worker/env.ts"]);
 const READ = /\.(OPENROUTER_API_KEY|FIRECRAWL_API_KEY|HUNTER_API_KEY|STUDIO_EMAIL_FROM)\b/;

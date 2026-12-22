@@ -1067,7 +1067,7 @@ async function applyResult(env: Env, jobId: string, refId: string | null, result
  * the clip ids planned when its job finished): checked by parseCutResult, stored, the dump ready,
  * the "Clips ready" email. After a built-in cut, her captions / polish editor gets the new clips.
  *
- * Two halves (Mercedes's first cut, 24 Oct 2026: 21 clips saved, then the automatic voice over's AI
+ * Two halves (LegacyB's first cut, 24 Oct 2026: 21 clips saved, then the automatic voice over's AI
  * calls held the callback past the job's 60 s timeout four times and the dump was marked failed):
  *   1. here, fast: check, save the clips and flip the dump to "ready" in ONE batch, with
  *      follow_on_pending set; the callback then marks the job done and answers.

@@ -14,7 +14,7 @@
 //
 // The ceiling (owner, 21 Nov 2026): a studio on the host's storage has its registry share of it
 // (HOST_STORAGE in worker/domain/tidy.ts: at most 1.5 GB, all studios under 4 GB); a studio with its
-// own storage (Settings → Storage) has its own free 10 GB; a studio with neither (Hadiyah) has none
+// own storage (Settings → Storage) has its own free 10 GB; a studio with neither (Host1) has none
 // and every upload points her to Use your own storage.
 import type { Env } from "../env";
 import { getSetting, parseJson, recordEvent, setHealth, setSetting } from "./db";

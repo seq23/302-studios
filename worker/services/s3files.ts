@@ -5,9 +5,9 @@
 //     her S3-compatible bucket (Cloudflare R2 or any S3 API), saved encrypted in the Setup key store
 //     (connections service "storage"). LayeredFiles writes there and still reads (and deletes) what
 //     is left on the host's storage, so nothing she made before goes missing.
-//   - a bucket on the host's second Cloudflare account (`r2.s3`, Hadiyah since 20 Nov 2026: vars
+//   - a bucket on the host's second Cloudflare account (`r2.s3`, Host1 since 20 Nov 2026: vars
 //     FILES_S3_BUCKET; secrets FILES_S3_ENDPOINT, FILES_S3_ACCESS_KEY_ID, FILES_S3_SECRET_ACCESS_KEY).
-//   - a studio that may not store on the host (registry hostStorageGb 0, Hadiyah) and has no
+//   - a studio that may not store on the host (registry hostStorageGb 0, Host1) and has no
 //     storage of its own: HostReadOnly refuses every write (OwnStorageNeeded), so nothing new lands
 //     on the host's account.
 //

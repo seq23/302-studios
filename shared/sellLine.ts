@@ -35,7 +35,7 @@ const SHOT_LINE = /\d+(?:\.\d+)?\s*[–-]\s*\d+(?:\.\d+)?\s*(?:s\b)?\s*[·:]/;
 /** A description of the voice instead of the words ("A warm, upbeat friend speaking plainly…"). */
 const STAGE_DIRECTION = /\b(?:voice[- ]?over|voiceover|narrates|narrator|speaking plainly|describing the scene|plain sentences|upbeat voice|warm voice|spoken in her)\b/i;
 
-/** A sentence that starts the way a shot sheet is read out loud ("First, …", "Then, …", "Then People …"): Mercedes, 1 Nov 2026, a 25 s clip said "First, A barista pours…". */
+/** A sentence that starts the way a shot sheet is read out loud ("First, …", "Then, …", "Then People …"): LegacyB, 1 Nov 2026, a 25 s clip said "First, A barista pours…". */
 // "Then every pin, one by one." is speech and stays; "Then, …", "Then People…", "First, …" are the sheet's.
 const ORDINAL_OPENER = /^(?:[Aa]nd\s+)?(?:[Ff]irst(?:ly)?|[Tt]hen|[Nn]ext|[Aa]fter\s+that|[Aa]fterwards|[Ll]astly|[Ss]econd(?:ly)?|[Tt]hird(?:ly)?)(?:\s*,|\s+(?!I\b)[A-Z])/;
 /** A shot description pasted after a comma, still capitalised ("First, A barista pours…"). Case-sensitive on purpose. */
@@ -101,7 +101,7 @@ export function labelShaped(text: string, sell?: SellContext | null, shown: read
   return false;
 }
 
-/** Words no spoken sentence ends on: a cut or a model that stopped mid-thought (Mercedes, 1 Nov 2026: "…into something that feels."). */
+/** Words no spoken sentence ends on: a cut or a model that stopped mid-thought (LegacyB, 1 Nov 2026: "…into something that feels."). */
 const DANGLING = new Set(["a", "an", "the", "your", "our", "my", "their", "its", "of", "to", "with", "and", "or", "but", "for", "from", "at", "into", "onto", "about", "than", "as", "if", "because", "until", "very", "really", "such", "some", "every", "each", "whose", "which"]);
 const HANGING = [
   /\b(?:that|which|who)\s+(?:feels?|looks?|seems?|makes?|turns?|gets?|becomes?|is|are|was|were)$/i, // "…something that feels."

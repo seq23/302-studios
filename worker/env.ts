@@ -11,7 +11,7 @@ export interface Env {
   ASSETS: Fetcher;
 
   APP_NAME: string;
-  /** The studio owner's first name as the app greets her ("Hadiyah"); empty for a sample until claimed. */
+  /** The studio owner's first name as the app greets her ("Host1"); empty for a sample until claimed. */
   OWNER_NAME?: string;
   /**
    * The owner's login email from the studio's registry entry (studios/<slug>.json). Empty for a
@@ -29,7 +29,7 @@ export interface Env {
   /** Which studio this Worker is (studios/<slug>.json). Jobs carry it so Actions picks its secret. */
   STUDIO_SLUG?: string;
   /**
-   * The studio's kind from its registry entry: "host-accounts" (Hadiyah: some services run on the
+   * The studio's kind from its registry entry: "host-accounts" (Host1: some services run on the
    * host's own accounts) or "client" (every service is the client's own). Missing reads as client.
    */
   STUDIO_KIND?: string;

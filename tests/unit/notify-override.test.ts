@@ -53,7 +53,7 @@ describe("NOTIFY_EMAIL: every studio email to the host only", () => {
     expect(calls[0].to).toEqual([HOST]);
   });
 
-  it("Porch & Party (sample1) carries NOTIFY_EMAIL from its own required 0600 file; Hadiyah and the samples do not", () => {
+  it("Porch & Party (sample1) carries NOTIFY_EMAIL from its own required 0600 file; Host1 and the samples do not", () => {
     const reg = fixtureRegistry();
     for (const s of reg.studios) {
       const plan = secretPlan(s);
@@ -148,7 +148,7 @@ describe("who mails the host developer (1 and 2 Nov 2026)", () => {
       calls.push(init?.body);
       return new Response(JSON.stringify({ id: "em_1" }), { status: 200 });
     });
-    const e = env({ FAKE_SERVICES: "0", RESEND_API_KEY: "re_x", STUDIO_SLUG: "ashly", NOTIFY_EMAIL: `devhost+n@${G}`, DEVELOPER_EMAIL: DEV, PRACTICE: [] } as Partial<Env>);
+    const e = env({ FAKE_SERVICES: "0", RESEND_API_KEY: "re_x", STUDIO_SLUG: "host2", NOTIFY_EMAIL: `devhost+n@${G}`, DEVELOPER_EMAIL: DEV, PRACTICE: [] } as Partial<Env>);
     for (const kind of KINDS) await sendEmail(e, { kind, to: [DEV], subject: "s", html: "<p>x</p>", text: "x" });
     expect(calls).toEqual([]);
     const red = d.raw.prepare("SELECT COUNT(*) AS n FROM health WHERE light = 'red'").get() as { n: number } | undefined;
@@ -156,8 +156,8 @@ describe("who mails the host developer (1 and 2 Nov 2026)", () => {
   });
 
   it("kept everywhere: her login code, and a send she asks for by pressing a button (the [Test] heads-up)", () => {
-    expect(routeRecipients({ STUDIO_SLUG: "ashly", DEVELOPER_EMAIL: DEV }, { kind: "login_code", to: [DEV] })).toEqual([DEV]);
-    expect(routeRecipients({ STUDIO_SLUG: "ashly", DEVELOPER_EMAIL: DEV }, { kind: "heads_up", to: [DEV], requested: true })).toEqual([DEV]);
-    expect(routeRecipients({ STUDIO_SLUG: "ashly", DEVELOPER_EMAIL: DEV }, { kind: "heads_up", to: [DEV] })).toEqual([]);
+    expect(routeRecipients({ STUDIO_SLUG: "host2", DEVELOPER_EMAIL: DEV }, { kind: "login_code", to: [DEV] })).toEqual([DEV]);
+    expect(routeRecipients({ STUDIO_SLUG: "host2", DEVELOPER_EMAIL: DEV }, { kind: "heads_up", to: [DEV], requested: true })).toEqual([DEV]);
+    expect(routeRecipients({ STUDIO_SLUG: "host2", DEVELOPER_EMAIL: DEV }, { kind: "heads_up", to: [DEV] })).toEqual([]);
   });
 });

@@ -6,8 +6,8 @@ import { canonicalRedirect } from "@worker/lib/canonical-host";
 import worker from "@worker/index";
 import type { Env } from "@worker/env";
 
-const BASE = "https://pnpstudio.spryexecutiveos.com";
-const PREV = "sample1-studio.spryexecutiveos.com";
+const BASE = "https://pnpstudio.studios.example";
+const PREV = "sample1-studio.studios.example";
 const req = (url: string, method = "GET") => new Request(url, { method });
 
 describe("canonicalRedirect", () => {
@@ -37,7 +37,7 @@ describe("canonicalRedirect", () => {
     expect(canonicalRedirect(req(`https://${PREV}/dump`, "POST"), BASE, PREV)).toBeNull();
     expect(canonicalRedirect(req(`https://${PREV}/dump`), BASE)).toBeNull();
     expect(canonicalRedirect(req(`https://${PREV}/dump`), BASE, "")).toBeNull();
-    expect(canonicalRedirect(req("https://elsewhere.spryexecutiveos.com/dump"), BASE, PREV)).toBeNull();
+    expect(canonicalRedirect(req("https://elsewhere.studios.example/dump"), BASE, PREV)).toBeNull();
     expect(canonicalRedirect(req(`${BASE}/dump`), BASE, PREV)).toBeNull();
   });
 

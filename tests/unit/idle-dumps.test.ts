@@ -1,4 +1,4 @@
-// A finished upload always moves on (20 Nov 2026). The real case: Hadiyah's dump of 13 Oct (the
+// A finished upload always moves on (20 Nov 2026). The real case: Host1's dump of 13 Oct (the
 // Recycle door, one 5.38 GB video) finished uploading but only the button could send it; it sat in
 // 'uploading' for five weeks and the tidy archived it. sendIdleDumps (worker/routes/dumps.ts) sends it.
 import { describe, expect, it } from "vitest";

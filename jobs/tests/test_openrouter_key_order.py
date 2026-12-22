@@ -1,4 +1,4 @@
-"""Key order (owner's word 24 Oct 2026, Mercedes): a host-first studio's job sends the host's OpenRouter
+"""Key order (owner's word 24 Oct 2026, LegacyB): a host-first studio's job sends the host's OpenRouter
 key first and her own pasted key (spec llm_key_fallback) as the backup. The job moves to her key when the
 host's is refused (401/402), out of its daily quota (429 per-day), or no model tried gives an answer, and
 asks her key BEFORE Workers AI. With no backup key (every other studio) nothing changes."""

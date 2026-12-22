@@ -1,4 +1,4 @@
-// A studio whose bucket is on another Cloudflare account (owner, 20 Nov 2026: Hadiyah's files moved
+// A studio whose bucket is on another Cloudflare account (owner, 20 Nov 2026: Host1's files moved
 // to the second account) reaches it over the S3 API: worker/services/s3files.ts must behave like the
 // R2 binding for everything the Worker does (put, get with a range, head, list, delete, multipart),
 // and hydrate() must swap it in only when the registry says r2.s3.

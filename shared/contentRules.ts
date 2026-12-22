@@ -2,7 +2,7 @@
 // says, no street address or house number, no customer face, and prices only from its one price
 // list. Enforced in code, never by a person remembering: the Worker checks every caption when it is
 // written, edited and again the moment it would post (worker/lib/photoPosts.ts), and the photo job
-// blurs faces and house numbers (jobs/photopack.py). A studio with no rules gets NO_RULES (Hadiyah
+// blurs faces and house numbers (jobs/photopack.py). A studio with no rules gets NO_RULES (Host1
 // and the samples). Pure; the app uses the same check to explain a refusal before she saves.
 // Guard: tests/unit/content-rules.test.ts (each rule proven to fail when broken).
 

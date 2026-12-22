@@ -1,7 +1,7 @@
 // Photo posts: one photo becomes a pack of posts (a slow-zoom reel, a before/after when two photos
 // exist, a carousel and three short captions) that go out on their own, each with a heads-up and
 // a Skip. Per studio (studios/<slug>.json "photoPosts", var PHOTO_POSTS): on for Porch & Party
-// (sample1) and Hadiyah, off elsewhere. Pure types and config shared by the Worker and the app.
+// (sample1) and Host1, off elsewhere. Pure types and config shared by the Worker and the app.
 
 export const SOCIALS = ["facebook", "instagram", "tiktok", "pinterest"] as const;
 export type Social = (typeof SOCIALS)[number];

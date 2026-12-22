@@ -301,7 +301,7 @@ export async function autoVoiceDump(env: Env, dumpId: string): Promise<{ state: 
   const targets = results.filter((c) => quiet(plans.assets.get(c.asset_id) ?? plans.dump) && isSilentClip(c.speech));
   if (!targets.length) return { state: "voiced", clips: 0 };
   // Scripts drafted DRAFT_AT_ONCE at a time, in clip order: one at a time took 88 s for 9 clips on
-  // Mercedes's first cut (24 Oct 2026), past the 30 s a cut's follow-on gets after its callback answers.
+  // LegacyB's first cut (24 Oct 2026), past the 30 s a cut's follow-on gets after its callback answers.
   const items = (await draftUnique(env, targets, await linesInUse(env))).map((script, i) => ({ clip: targets[i], script, auto: true }));
   const r = await voiceClips(env, items);
   await recordEvent(env.DB, "voice.auto", dumpId, { clips: targets.length, premium: r.premium, built_in: r.builtIn });
@@ -323,7 +323,7 @@ export async function voiceAllInDump(env: Env, dumpId: string, camera?: UnderVoi
   const targets = results.filter((c) => isSilentClip(c.speech));
   if (!targets.length) return { clips: 0, started: false };
   // Scripts drafted DRAFT_AT_ONCE at a time, in clip order: one at a time took 88 s for 9 clips on
-  // Mercedes's first cut (24 Oct 2026), past the 30 s a cut's follow-on gets after its callback answers.
+  // LegacyB's first cut (24 Oct 2026), past the 30 s a cut's follow-on gets after its callback answers.
   // She chose these voice overs, so her pick for the camera's sound under them rides along (default off).
   const under = camera ?? (await readSound(env)).under_voice;
   const items = (await draftUnique(env, targets, await linesInUse(env))).map((script, i) => ({ clip: targets[i], script, auto: true, camera: under }));

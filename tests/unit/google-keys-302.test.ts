@@ -45,7 +45,7 @@ describe("everything else stays refused", () => {
     }
   });
   it("the Google secrets are refused on a client anywhere else", () => {
-    const elsewhere = { slug: "sample2", kind: "client", hostname: "sample2.spryexecutiveos.com" };
+    const elsewhere = { slug: "sample2", kind: "client", hostname: "sample2.studios.example" };
     expect(hostKeysBound(elsewhere, THREE).sort()).toEqual(THREE);
   });
   it("the sample studio holds none: not on its live Worker, not in its registry entry", () => {

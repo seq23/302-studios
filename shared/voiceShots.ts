@@ -84,7 +84,7 @@ const sentence = (s: string) => {
 /**
  * The starter script (the free AI busy): the hook, then each distinct shot in order as its own
  * plain sentence, the finished one as "And there it is, …", then her call to action. Never the
- * caption, never the shot sheet's own wording ("First, …", "Then …": a 25 s Mercedes clip said
+ * caption, never the shot sheet's own wording ("First, …", "Then …": a 25 s LegacyB clip said
  * "First, A barista pours…", 1 Nov 2026; shared/sellLine.ts shotReadback refuses it). Pure.
  */
 export function shotScript(shots: ClipShot[], hook: string, cta: string | null): string {

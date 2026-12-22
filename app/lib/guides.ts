@@ -39,7 +39,7 @@ const cache = new Map<string, ParsedGuide>();
 /**
  * The guides are shared by every studio, so they never name one: `{{studio}}` stands for this
  * studio's own name (GET /api/studio), filled in here. A guide that said "Sample Studio" on
- * Hadiyah's studio told her to name keys after someone else's (7 Oct 2026 click-through).
+ * Host1's studio told her to name keys after someone else's (7 Oct 2026 click-through).
  */
 export const STUDIO_TOKEN = "{{studio}}";
 export const fillStudio = (raw: string, appName: string = studio().appName): string => raw.split(STUDIO_TOKEN).join(appName);

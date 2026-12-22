@@ -118,7 +118,7 @@ export async function hydrate(env: Env): Promise<Env> {
   await placeFiles(env, out, rows.find((r) => r.service === "storage"));
   for (const s of SETUP_STEPS) {
     if (!ENV_BACKED.has(s.id)) continue;
-    // Host-first (Mercedes's OpenRouter): the host's key stays on the env; her pasted key is the backup (connections.ts).
+    // Host-first (LegacyB's OpenRouter): the host's key stays on the env; her pasted key is the backup (connections.ts).
     if (hostFirst(out, s.id)) continue;
     const row = stored.get(s.id);
     if (!row?.secret_enc) continue;
@@ -153,7 +153,7 @@ export async function savedOwnStorage(env: Env): Promise<OwnStorageSaved> {
 
 /**
  * Where this studio's files go (owner, 21 Nov 2026). Her own storage (Settings → Storage) takes every
- * new file; else the host's storage when the studio has a share of it; else (Hadiyah) nothing may be
+ * new file; else the host's storage when the studio has a share of it; else (Host1) nothing may be
  * written and every write is refused with the calm "use your own storage" words. Buckets she used
  * before stay readable, never written or cleared. A row that cannot be read (decrypt or shape) marks
  * the files UNSURE: nothing is ever counted as gone while we cannot see her bucket.

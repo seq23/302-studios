@@ -207,7 +207,7 @@ describe("pages behind login", () => {
   it("no team address is in a committed site, doc or script file", () => {
     for (const f of ["site/wrangler.jsonc", "site/src/team/db.ts", "site/src/index.ts", "scripts/deploy-site.mjs", "RUNBOOK.md"]) {
       const emails = readFileSync(path.join(ROOT, f), "utf8").match(/[\w.+-]+@[\w-]+\.[a-z.]+/g) ?? [];
-      for (const e of emails) expect(["login@my302studio.com", "login@mail.spryexecutiveos.com"]).toContain(e);
+      for (const e of emails) expect(["login@my302studio.com"]).toContain(e);
     }
   });
 });

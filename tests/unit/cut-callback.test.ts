@@ -1,4 +1,4 @@
-// A cut's callback answers fast and is safe to retry (Mercedes's first cut, 24 Oct 2026: 21 clips
+// A cut's callback answers fast and is safe to retry (LegacyB's first cut, 24 Oct 2026: 21 clips
 // saved, then the automatic voice over's AI calls held the callback past the job's 60 s timeout
 // four times, the job gave up and the dump was marked failed with its clips in the table).
 //   - the clips are saved and the job done before the slow follow-on runs (ctx.waitUntil);

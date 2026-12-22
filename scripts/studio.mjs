@@ -32,12 +32,12 @@ const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "SET_302_ACCOUNT_ID";
 const HOST_REPO = "seq23/302-studios";
 /**
  * The platform sender (README "Platform sender"): the host's Resend, login codes only. The address
- * is on the verified Resend domain mail.spryexecutiveos.com; the display name is neutral on purpose
+ * is the 302 sender (login@my302studio.com, the same address a 302 studio sends from); the display name is neutral on purpose
  * (every studio, the host's and every client's, sends its login codes through it).
  */
 const PLATFORM_RESEND = "file:PLATFORM_RESEND_API_KEY";
 const PLATFORM_OPENROUTER = "file:PLATFORM_OPENROUTER_API_KEY";
-export const PLATFORM_FROM = "Studio sign-in <login@mail.spryexecutiveos.com>";
+export const PLATFORM_FROM = "Studio sign-in <login@my302studio.com>";
 /** The account's workers.dev subdomain: every studio's old address, which now 301s to its own hostname. */
 const WORKERS_DEV = "will-a18.workers.dev"; // 302's account (Cloudflare /workers/subdomain)
 /** The file (in <secrets dir>/<slug>/) holding a studio's owner login email: never in the public registry. */
@@ -902,7 +902,7 @@ export async function create(slug, { onStep = async () => {}, quiet = false } = 
   await onStep("secrets");
   const { stops, freshSession } = secrets(slug);
   // Each secret put is a new Worker version; old isolates answer for a little while (7 Oct 2026:
-  // the first Hadiyah check read the new version, the browser a moment later an older one). Wait
+  // the first Host1 check read the new version, the browser a moment later an older one). Wait
   // for the last one to settle, smoke again, then prove it from the inside.
   await onStep("checking");
   await new Promise((r) => setTimeout(r, 30000));

@@ -1,4 +1,4 @@
-// 7 Oct 2026: on Hadiyah's studio (host-accounts) the Email card said "sent from your own Resend
+// 7 Oct 2026: on Host1's studio (host-accounts) the Email card said "sent from your own Resend
 // account" while the host's key sent it. A card the host's account runs says so; a client studio's
 // wording (her own key, or practice) is unchanged.
 import { readFileSync } from "node:fs";
