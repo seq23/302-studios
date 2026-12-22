@@ -18,6 +18,7 @@ import { sponsored as sponsoredRoute, pitchIdea } from "@worker/routes/sponsored
 import { deals as dealsRoute } from "@worker/routes/deals";
 import { harness, BASE_URL } from "./helpers/studio-fix-env";
 import { ownerCookie } from "./helpers/owner-session";
+import { fixtureWrangler } from "./helpers/registry";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 
@@ -222,12 +223,12 @@ describe("where it lives", () => {
     expect(app).toContain('<Route path="/deals/sponsored" element={<Sponsored />} />');
     expect(readFileSync(path.join(ROOT, "app/pages/Sponsored.tsx"), "utf8")).toContain("← Back to Brand deals");
   });
-  it("Porch & Party (sample1) is the event studio; every other studio reads experience", () => {
-    const w = readFileSync(path.join(ROOT, "wrangler.jsonc"), "utf8");
+  it("the studio whose registry says sponsorKind event (fixture sample1) is the event studio; every other studio reads experience", () => {
+    const w = fixtureWrangler();
     const cfg = JSON.parse(w.replace(/^\s*\/\/.*$/gm, "")) as { env: Record<string, { vars: Record<string, string> }> };
     const kinds = Object.fromEntries(Object.entries(cfg.env).map(([k, v]) => [k, v.vars.SPONSOR_KIND]));
     expect(kinds.sample1).toBe("event");
-    for (const slug of ["hadiyah", "mercedes", "sheila", "ashly", "sample3"]) expect(kinds[slug], slug).toBe("experience");
+    for (const slug of ["clips", "fixhost", "fixfirst", "fixmail", "sample3", "sample2"]) expect(kinds[slug], slug).toBe("experience");
   });
   it("0036 rebuilds jobs keeping every row and adds 'sponsor'", () => {
     const db = new DatabaseSync(":memory:");

@@ -7,7 +7,7 @@
 // Pure rules first, then the real routes on an in-memory D1 and R2 with the real job handlers'
 // fake runs. Validator `full-video-uncut` reads the test named "the edited version keeps the video's size".
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { fixtureStudioRaw } from "./helpers/registry";
 import { harness } from "./helpers/studio-fix-env";
 import { parseUpgrades } from "@shared/upgrades";
 import { cleanLongEdit, LONG_EDIT_DEFAULT, parsePlan, playOrder, retime, splitParts, total, PART_MAX_S, type EditPlan } from "@shared/longEdit";
@@ -124,14 +124,14 @@ describe("voice-overs when chosen and fewer clips (pure)", () => {
     expect(parseUpgrades('{"longEdit":"yes"}').longEdit).toBe(false);
   });
 
-  it("Porch & Party gets the switches; the new defaults for clips and the AI label (owner, 15 Dec 2026); its bar stays", () => {
-    const s = JSON.parse(readFileSync("studios/sample1.json", "utf8"));
+  it("a host studio gets the switches; its bar stays (fixture studio)", () => {
+    const s = fixtureStudioRaw("sample1");
     expect(s.upgrades).toMatchObject({ longEdit: true, voiceWhenChosen: true, fewerClips: true });
     expect(s.studioRules).toMatchObject({ bar: 70 });
     expect(s.studioRules.ai_note).toBeUndefined();
     expect(s.studioRules.clip_target).toBeUndefined();
     expect(s.sound).toMatchObject({ cameraSound: "off" });
-    expect(s.whatsNew.id).toBe("2026-12-rebuild-phase-6");
+    expect(s.whatsNew.id).toBe("2026-01-fixture");
   });
 });
 

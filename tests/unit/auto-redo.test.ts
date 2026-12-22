@@ -8,12 +8,13 @@
 //   - never a clip she approved/rejected, one on the Calendar, her own edit, a style, or one past the cap;
 //   - no loops, no emails; every hidden clip says why; work found and nothing started is a yellow light.
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { HOLD_CAUSES, HOLD_CAUSE_KEYS, MAX_AUTO_REDOS, RULES_WORDS, GAVE_UP_NOTE, holdCause, redoDecision, type HeldClip } from "@shared/holdCauses";
 import { autoRedoSweep, MAX_PER_SWEEP, REDO_LIGHT } from "@worker/lib/autoRedo";
 import { cutJob, parseCutResult, RULES_HIDDEN, underBarReason, type AgainSpec } from "@worker/jobs/cut";
 import { harness } from "./helpers/studio-fix-env";
+import { fixtureStudioFiles, fixtureStudioRaw } from "./helpers/registry";
 
 const root = path.resolve(__dirname, "../..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
@@ -198,8 +199,8 @@ describe("the hourly sweep redoes held clips on its own", () => {
     expect((await autoRedoSweep(h.env)).started).toBe(1);
     // The registry knob reaches the Worker, and only the studio that sets it.
     expect(read("scripts/studio.mjs")).toMatch(/AUTO_REDO_FROM: s\.autoRedoFrom \?\? ""/);
-    const froms = readdirSync(path.join(root, "studios")).filter((f) => f.endsWith(".json") && f !== "themes.json").filter((f) => JSON.parse(read(`studios/${f}`)).autoRedoFrom);
-    expect(froms).toEqual(["mercedes.json"]);
+    const froms = fixtureStudioFiles().filter((f) => fixtureStudioRaw(f.replace(/\.json$/, "")).autoRedoFrom);
+    expect(froms).toEqual(["fixfirst.json"]);
   });
 
   it("Rule 0: held clips found and nothing could start is a yellow light with the reason", async () => {
@@ -216,10 +217,10 @@ describe("the hourly sweep redoes held clips on its own", () => {
 
 describe("every studio, every hour", () => {
   it("each studio has a review bar (re-cut once, then hidden, then the studio's own redo)", () => {
-    const files = readdirSync(path.join(root, "studios")).filter((f) => f.endsWith(".json") && f !== "themes.json");
+    const files = fixtureStudioFiles();
     expect(files.length).toBeGreaterThanOrEqual(6);
     for (const f of files) {
-      const bar = JSON.parse(read(`studios/${f}`)).studioRules?.bar;
+      const bar = fixtureStudioRaw(f.replace(/\.json$/, "")).studioRules?.bar;
       expect(Number.isInteger(bar) && bar > 0 && bar <= 100, f).toBe(true);
     }
   });

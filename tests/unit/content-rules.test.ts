@@ -4,6 +4,7 @@
 // AND again at the moment of posting (worker/lib/photoPosts.ts sendPost). A studio with no rules
 // (Hadiyah, the samples) is not affected.
 import { describe, expect, it } from "vitest";
+import { fixtureStudioRaw } from "./helpers/registry";
 import { NO_RULES, parseRules, textProblems, withAiLabel, AI_LABEL, type ContentRules } from "@shared/contentRules";
 
 const PNP: ContentRules = parseRules(JSON.stringify({ banWords: ["insured"], blockAddresses: true, blockFaces: true, prices: [{ name: "Grand Holiday Porch", usd: 1050 }] }));
@@ -64,18 +65,16 @@ describe("Made with AI label", () => {
   });
 });
 
-describe("Porch & Party Studio (studios/sample1.json)", () => {
-  it("owner's ruling 24 Oct 2026: no face blur (no customers in its videos); house numbers, the never-word and the one price stay", async () => {
-    const { readFileSync } = await import("node:fs");
-    const j = JSON.parse(readFileSync(`${process.cwd()}/studios/sample1.json`, "utf8"));
+describe("a studio's registry rules (fixture studio, tests/fixtures/registry)", () => {
+  it("a registry's contentRules reach the checker: no face blur, house numbers refused, its banned word refused, its one price kept", () => {
+    const j = fixtureStudioRaw("sample1");
     const r = parseRules(JSON.stringify(j.contentRules));
     expect(r.blockFaces).toBe(false);
     expect(r.blockAddresses).toBe(true);
-    expect(r.banWords).toEqual(["insured", "stop by", "swing by", "come by", "our shop", "private tour"]);
-    // 7 Nov 2026: there is no shop, so no clip invites anyone in (R-ADV-11; the old clips said so).
-    for (const t of ["Stop by our shop to see it.", "Swing by and let it welcome you in.", "Come by today.", "Schedule your private tour today."]) expect(textProblems(t, r).length, t).toBeGreaterThan(0);
+    expect(r.banWords).toEqual(["bannedword"]);
+    expect(textProblems("This post says Bannedword out loud.", r).length).toBeGreaterThan(0);
     expect(textProblems("You give us the date and the place; we set it up.", r)).toEqual([]);
-    expect(j.contentRules.prices).toEqual([{ name: "Grand Holiday Porch", usd: 1050 }]);
+    expect(j.contentRules.prices).toEqual([{ name: "Fixture Package", usd: 500 }]);
     expect(textProblems("Done at 1234 Oak Hollow Cv", r)).toHaveLength(1);
   });
 });

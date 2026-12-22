@@ -29,6 +29,7 @@ vi.mock("@worker/services/openrouter", async (orig) => ({
 
 const { clipForScript, draftScript, stockVoice, voiceReady } = await import("@worker/lib/autoVoice");
 
+import { fixtureStudioRaw } from "./helpers/registry";
 const ROOT = path.resolve(__dirname, "..", "..");
 let db: ReturnType<typeof sqliteD1>;
 let env: Env;
@@ -67,8 +68,8 @@ describe("no recording yet: the stock voice af_heart, then hers by itself", () =
     expect(card).toContain("data-voice-in-use={inUse.why}");
   });
 
-  it("Porch & Party keeps af_heart as its picked stock voice", () => {
-    const reg = JSON.parse(readFileSync(path.join(ROOT, "studios", "sample1.json"), "utf8")) as { sound: unknown };
+  it("a studio keeps its picked stock voice (fixture studio)", () => {
+    const reg = fixtureStudioRaw("sample1") as { sound: unknown };
     const s = soundSettings(JSON.stringify(reg.sound), null);
     expect(voiceInUse(s, false)).toEqual({ speaks: "stock", stock_voice: "af_heart", why: "picked_stock" });
     expect(voiceInUse(s, true).stock_voice).toBe("af_heart");

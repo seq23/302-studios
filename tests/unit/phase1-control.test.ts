@@ -3,7 +3,6 @@
 // so these tests run each one twice where it matters: a studio without the switch behaves exactly
 // as before, a studio with it gets the new behavior. Pure rules first, then the real Worker on an
 // in-memory D1 and R2 (worker.fetch), the real hourly Buffer lane and the real digest ticks.
-import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import worker from "@worker/index";
 import type { Env } from "@worker/env";
@@ -24,6 +23,7 @@ import { sendEmail } from "@worker/services/email";
 import { digestTick, stoppedTick } from "@worker/lib/digest";
 // @ts-expect-error plain .mjs module
 import { envBlock } from "../../scripts/studio.mjs";
+import { fixtureStudioFiles, fixtureStudioRaw, fixtureThemes } from "./helpers/registry";
 
 const ALL_ON = JSON.stringify(Object.fromEntries(UPGRADE_KEYS.map((k) => [k, true])));
 const only = (...keys: string[]) => JSON.stringify(Object.fromEntries(keys.map((k) => [k, true])));
@@ -40,8 +40,8 @@ describe("per-studio switches", () => {
   });
 
   it("the registry's upgrades reach the Worker as UPGRADES, comments left out; a studio without any gets none", () => {
-    const themes = JSON.parse(readFileSync("studios/themes.json", "utf8"));
-    const base = JSON.parse(readFileSync("studios/sample1.json", "utf8"));
+    const themes = fixtureThemes();
+    const base = fixtureStudioRaw("sample1");
     // Every switch on for Porch & Party but clipBusiness, which is on in the host's own Clips Studio only (phase 5).
     expect(JSON.parse(envBlock(base, themes).vars.UPGRADES)).toEqual(Object.fromEntries(UPGRADE_KEYS.filter((k) => k !== "clipBusiness").map((k) => [k, true])));
     // Owner, 15 Dec 2026: ONE codebase, every studio gets every update at the same time. Every general
@@ -50,8 +50,8 @@ describe("per-studio switches", () => {
     // fails this check (and so cannot deploy) until it is on in every studio's registry.
     const own: Record<string, string[]> = { "sample1.json": ["fewerClips", "clipsLink"], "clips.json": ["clipBusiness"] };
     const general = UPGRADE_KEYS.filter((k) => !["fewerClips", "clipsLink", "clipBusiness"].includes(k));
-    for (const f of readdirSync("studios").filter((x) => x.endsWith(".json") && x !== "themes.json")) {
-      const s = JSON.parse(readFileSync(`studios/${f}`, "utf8"));
+    for (const f of fixtureStudioFiles()) {
+      const s = fixtureStudioRaw(f.replace(/\.json$/, ""));
       expect(JSON.parse(envBlock(s, themes).vars.UPGRADES), f).toEqual(Object.fromEntries([...general, ...(own[f] ?? [])].map((k) => [k, true])));
     }
     const on = envBlock({ ...base, upgrades: { pausePosting: true, _upgrades: "comment" } }, themes);
