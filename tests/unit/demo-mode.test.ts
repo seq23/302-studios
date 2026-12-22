@@ -214,7 +214,8 @@ describe("Nova's year", () => {
   });
   it("the media plan stops until every stock clip is listed with its author and licence, and never grows past 2 GB", () => {
     const manifest = loadManifest();
-    expect(mediaProblems(manifest, [], []).join()).toMatch(/MEDIA_SOURCES_EMPTY/);
+    expect(mediaProblems({ ...manifest, sources: [] }, [], []).join()).toMatch(/MEDIA_SOURCES_EMPTY/);
+    expect(mediaProblems(manifest, [], [])).toEqual([]);
     const src = { file: "a.mp4", url: "https://x", author: "A", licence: "Pexels", date: "2026-12-21", kind: "clip", bytes: 1_500_000_000 };
     const { out, missing } = assignMedia([{ key: "clips/a.mp4", kind: "clip" }, { key: "clips/b.mp4", kind: "clip" }, { key: "x.jpg", kind: "cover" }], [src]);
     expect(missing).toEqual(["cover"]);

@@ -9,7 +9,8 @@
   "demo": true,
   "audienceTimezone": "America/New_York",
   "d1": {
-    "name": "demo302-db"
+    "name": "demo302-db",
+    "id": "8db41547-0e0f-45bc-9651-dd07916a9eea"
   },
   "r2": {
     "bucket": "demo302-media"

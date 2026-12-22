@@ -2,6 +2,7 @@
 // Puts the sample studio's media in its R2 bucket (demo302-media): licensed, faceless stock only.
 //   node scripts/demo/media.mjs --check     list what would be uploaded and the total size (writes nothing)
 //   node scripts/demo/media.mjs --upload    download each source in media-manifest.json once, put one object per seeded key
+//   add --kinds=narration,voice to (re)upload only those kinds
 // The coordinator runs --upload with 302's own Cloudflare login (CLOUDFLARE_ACCOUNT_ID set); it refuses any other target
 // with the same checks as demo:reset --remote-demo.
 import { execFileSync } from "node:child_process";
@@ -58,6 +59,8 @@ async function main() {
     process.stderr.write(`demo media: ${problems.join("\n")}\n`);
     process.exit(2);
   }
+  const kinds = args.find((a) => a.startsWith("--kinds="))?.slice(8).split(",");
+  if (kinds) out.splice(0, out.length, ...out.filter((a) => kinds.includes(a.source.kind)));
   const total = out.reduce((n, a) => n + Number(a.source.bytes), 0);
   if (!args.includes("--upload")) {
     process.stdout.write(`${JSON.stringify({ objects: out.length, bytes: total })}\n`);
