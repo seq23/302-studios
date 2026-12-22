@@ -16,7 +16,10 @@
 import { Hono, type Context } from "hono";
 import type { Env, Vars } from "../env";
 import { verifyJobMessage } from "../lib/crypto";
-import { getOpenRouterFallback } from "../lib/connections";
+import { getConnectionSecret, getOpenRouterFallback } from "../lib/connections";
+import { isPlatformKey } from "../lib/hostKeys";
+import { getOwnAi, ownKeyFailed, ownKeyWorked } from "../services/ownAi";
+import { isOwnProvider } from "@shared/models";
 import { contentRange, jobStorageScope, mayRead, mayWrite, signedRequestLine } from "../lib/jobStorage";
 import { completeParts, partRefusal, putPart } from "./uploads";
 import { countNewFile, jobOutputRefusal } from "../lib/storage";
@@ -100,9 +103,13 @@ jobs.get("/:id/spec", async (c) => {
   const fallback = plain ? await getOpenRouterFallback(c.env) : null;
   // Pinned models (upgrade pinnedModels): the job's model table and, when set, the studio's Gemini key.
   // jobs/common.py run() reads both for every job. Studios without the upgrade get the spec unchanged.
-  const models = plain ? aiModelsSpec(c.env) : {};
-  if (!fallback && !Object.keys(models).length) return c.json(spec);
-  return c.json({ ...(spec as Record<string, unknown>), ...(fallback ? { llm_key_fallback: fallback } : {}), ...models });
+  // 302's own key runs the call (a client with no key of her own): the paid picks go first. Her pasted key never asks a paid model.
+  const paid = plain && isPlatformKey(c.env, await getConnectionSecret(c.env, "openrouter"));
+  const models = plain ? aiModelsSpec(c.env, { paid }) : {};
+  // The client's own Anthropic / OpenAI / Gemini key (never on the demo: getOwnAi), asked before every other lane.
+  const own = plain ? await getOwnAi(c.env) : null;
+  if (!fallback && !own && !Object.keys(models).length) return c.json(spec);
+  return c.json({ ...(spec as Record<string, unknown>), ...(fallback ? { llm_key_fallback: fallback } : {}), ...models, ...(own ? { own_ai: { provider: own.provider, key: own.key, failed: own.failed } } : {}) });
 });
 
 /** The exact path + query as sent, still percent-encoded: what the job signed. */
@@ -251,6 +258,26 @@ jobs.post("/:id/ai", async (c) => {
   log.info("job.free_ai", { kind: String(body.kind ?? ""), ok: r.ok, why: r.ok ? "" : r.why, left: Math.round(r.left) });
   if (!r.ok) return c.json({ ok: false, why: r.why, left: Math.round(r.left) }, r.why === "failed" ? 502 : 429);
   return c.json({ ok: true, content: r.content, neurons: Math.round(r.neurons), left: Math.round(r.left) });
+});
+
+// A running job's own-provider key failed (wrong, out of credit, refused): the Connect card shows why, and the
+// job has already moved on to 302's AI. Only the provider the studio really holds a key for is touched, and the
+// message is cut and key-blanked here again whatever the runner sent.
+jobs.post("/:id/own-ai", async (c) => {
+  const text = await c.req.text();
+  const job = await loadStorageJob(c, text);
+  if (job instanceof Response) return job;
+  const body = parseJson<{ provider?: string; ok?: boolean; message?: string }>(text, {});
+  if (!isOwnProvider(body.provider)) return fail(c, 400, "Unknown provider.");
+  const own = await getOwnAi(c.env);
+  if (!own || own.provider !== body.provider) return fail(c, 409, "No such key on this studio.");
+  if (body.ok === true) {
+    if (own.failed) await ownKeyWorked(c.env, own.provider);
+  } else {
+    await ownKeyFailed(c.env, own.provider, String(body.message ?? "The key did not work.").slice(0, 300), own.key);
+    log.warn("job.own_key_failed", { provider: own.provider });
+  }
+  return c.json({ ok: true });
 });
 
 jobs.post("/:id/progress", async (c) => {

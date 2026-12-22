@@ -79,8 +79,8 @@ export const SETUP_STEPS: SetupStep[] = [
   {
     id: "openrouter",
     title: "AI writing (OpenRouter)",
-    powers: "Writes captions, the research brief, pitch drafts and voice-over scripts with free AI models.",
-    provided: "Writes captions, the research brief, pitch drafts and voice-over scripts with free AI models, on an AI account already set up for you.",
+    powers: "Writes captions, the research brief, pitch drafts and voice-over scripts with the cheapest capable AI model, or free models on your own OpenRouter key.",
+    provided: "Writes captions, the research brief, pitch drafts and voice-over scripts with the cheapest capable AI model, on an AI account already set up for you.",
     practice: "Starter text is used instead of AI drafts, marked as a practice draft.",
     where: ["Make a free account at openrouter.ai.", "Open Keys and tap Create Key; leave the credit limit empty.", "Copy the key and paste it here."],
     link: { label: "Open OpenRouter keys", url: "https://openrouter.ai/settings/keys" },

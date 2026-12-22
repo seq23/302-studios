@@ -7,7 +7,9 @@ import { getConnectionSecret, getOpenRouterFallback } from "../lib/connections";
 import { vendorStatusError } from "../lib/vendorStatus";
 import { log } from "../lib/log";
 import { workerModels } from "../lib/models";
-import { isMandatoryReasoning } from "@shared/models";
+import { isMandatoryReasoning, PAID_PINNED } from "@shared/models";
+import { isPlatformKey } from "../lib/hostKeys";
+import { getOwnAi, ownComplete, ownKeyFailed, ownKeyWorked, type OwnAi } from "./ownAi";
 
 export const FREE_MODEL = "openrouter/free";
 
@@ -76,24 +78,58 @@ type CompleteInput = { system: string; user: string; json?: boolean; maxTokens?:
 class RealLlm implements LlmClient {
   /** `fallback`: a host-first studio's own pasted key, asked when the first key gives no usable answer. */
   /** `models`: pinned models (upgrade pinnedModels), asked in turn, one per attempt; null keeps the free router. */
-  constructor(private key: string, private referer: string, private fallback: string | null = null, private models: readonly string[] | null = null) {}
+  /** `paid`: 302's paid picks, asked first only when `key` is 302's platform key; a refusal falls back to `models` (the free chain). */
+  /** `own`: the client's own provider key, asked before OpenRouter; its failure is shown on Connect and OpenRouter answers. */
+  constructor(private key: string, private referer: string, private fallback: string | null = null, private models: readonly string[] | null = null, private paid: readonly string[] | null = null, private own: { ai: OwnAi; env: Env } | null = null) {}
   /**
    * The first key, then (host-first studios only) the backup key when the first was refused (401/402),
    * hit its daily limit or a busy model (429), or gave no usable answer from any model tried.
    */
   async complete(input: CompleteInput): Promise<Completion> {
-    const first = await this.completeWith(this.key, input);
+    const mine = await this.askOwn(input);
+    if (mine) return mine;
+    const first = await this.viaOpenRouter(this.key, input);
     if (!this.fallback || (first.ok && first.error === null)) return first;
     log.info("llm.key_fallback", { why: first.limit ?? (first.ok ? "unusable" : "failed") });
-    return this.completeWith(this.fallback, input);
+    return this.completeWith(this.fallback, input, this.models);
   }
-  private async completeWith(key: string, input: CompleteInput): Promise<Completion> {
+  /** 302's paid model first (platform key only); any failure then asks the free chain, whose answer or error is the one shown. */
+  private async viaOpenRouter(key: string, input: CompleteInput): Promise<Completion> {
+    if (this.paid?.length) {
+      const r = await this.completeWith(key, input, this.paid);
+      if (r.ok && r.error === null) return r;
+      log.info("llm.paid_fallback", { why: r.limit ?? (r.ok ? "unusable" : "failed") });
+    }
+    return this.completeWith(key, input, this.models);
+  }
+  /** The client's own key: a usable answer, or null after showing why it failed (the caller then asks OpenRouter). */
+  private async askOwn(input: CompleteInput): Promise<Completion | null> {
+    const o = this.own;
+    if (!o) return null;
+    const accept = input.accept ?? (input.json ? hasJsonObject : (t: string) => t.trim().length > 0 && !isModelVerdict(t));
+    let maxTokens = input.maxTokens ?? 1200;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const r = await ownComplete(o.ai.provider, o.ai.key, { system: input.system, user: input.user, json: input.json, maxTokens });
+      if (!r.ok) {
+        log.warn("llm.own_key_failed", { provider: o.ai.provider });
+        await ownKeyFailed(o.env, o.ai.provider, r.error ?? "The key did not work.", o.ai.key).catch(() => undefined);
+        return null;
+      }
+      if (accept(r.text)) {
+        if (o.ai.failed) await ownKeyWorked(o.env, o.ai.provider).catch(() => undefined);
+        return { ok: true, text: r.text, error: null };
+      }
+      if (r.finish === "length") maxTokens = Math.min(LLM_MAX_TOKENS_CEILING, maxTokens * 4);
+    }
+    return null; // the key works but gave nothing usable twice: OpenRouter answers, no red card
+  }
+  private async completeWith(key: string, input: CompleteInput, models: readonly string[] | null): Promise<Completion> {
     // A safety model's verdict ("User Safety: safe.", 1 Nov 2026) is no answer: the next model is asked.
     const accept = input.accept ?? (input.json ? hasJsonObject : (t: string) => t.trim().length > 0 && !isModelVerdict(t));
     let maxTokens = input.maxTokens ?? 1200;
     let last: { ok: boolean; text: string; error: string | null; limit?: "daily" | "busy" } = { ok: false, text: "", error: "AI service did not answer." };
     for (let attempt = 0; attempt < LLM_ATTEMPTS; attempt++) {
-      const r = await this.once(key, input, maxTokens, modelFor(this.models, attempt));
+      const r = await this.once(key, input, maxTokens, modelFor(models, attempt));
       if (!r.ok) return r; // busy, key refused, network: the caller shows the plain sentence
       if (accept(r.text)) return { ok: true, text: r.text, error: null };
       last = { ok: true, text: r.text, error: "The AI's answer came back incomplete." };
@@ -125,6 +161,8 @@ class RealLlm implements LlmClient {
           ? { ok: false, text: "", error: "The free AI's daily limit is reached. It resets at midnight UTC.", finish: null, limit: "daily" }
           : { ok: false, text: "", error: "The free AI model is busy right now. Try again in a minute.", finish: null, limit: "busy" };
       }
+      // An outage is said plainly and never dressed as an answer (the caller shows it and the job retries).
+      if (res.status >= 500) return { ok: false, text: "", error: "AI is down right now, retrying shortly.", finish: null };
       if (!res.ok) return { ok: false, text: "", error: `AI service answered ${res.status}`, finish: null };
       const data = (await res.json()) as { choices?: { message?: { content?: string | null }; finish_reason?: string | null }[] };
       const c = data.choices?.[0];
@@ -144,5 +182,8 @@ export async function getLlm(env: Env, keyOverride?: string): Promise<LlmClient>
   const key = keyOverride ?? (await getConnectionSecret(env, "openrouter"));
   if (fakeServices(env) || !key) return new FakeLlm(key);
   // A key passed in (a check of one key) is asked alone; otherwise a host-first studio's own key backs up the host's.
-  return new RealLlm(key, env.PUBLIC_BASE_URL, keyOverride ? null : await getOpenRouterFallback(env), workerModels(env));
+  // A key passed in is a check of that one key: no own provider, no paid model.
+  const own = keyOverride ? null : await getOwnAi(env);
+  const paid = !keyOverride && isPlatformKey(env, key) ? PAID_PINNED.words : null;
+  return new RealLlm(key, env.PUBLIC_BASE_URL, keyOverride ? null : await getOpenRouterFallback(env), workerModels(env), paid, own ? { ai: own, env } : null);
 }
