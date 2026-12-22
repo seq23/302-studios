@@ -118,12 +118,15 @@ class SmallCopyAndOriginalAgree(unittest.TestCase):
             bad = LV.sync_check(clip, original, wrong)
             self.assertFalse(bad["ok"], f"a clip said to start {wrong - 10.0:+.1f} s off must fail the check: {bad}")
             self.assertAlmostEqual(10.0 - wrong, bad["best_offset_s"], delta=0.25)
+            self.assertTrue(bad["readable"], "a picture out of step still shows its rhythm somewhere, so it is a real fail, never 'too still'")
 
     def test_a_picture_that_never_moves_cannot_pass(self) -> None:
         still = make(self.tmp / "still.mp4", source="color=c=gray:size=320x180:rate=30:duration=30", audio=False)
         clip = self.tmp / "c.mp4"
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-ss", "3", "-t", "14", "-i", str(still), "-c:v", "libx264", str(clip)], check=True, timeout=60)
-        self.assertFalse(LV.sync_check(clip, still, 3.0)["ok"], "nothing moves, so nothing shows it is in step")
+        r = LV.sync_check(clip, still, 3.0)
+        self.assertFalse(r["ok"], "nothing moves, so nothing shows it is in step")
+        self.assertFalse(r["readable"], "a still picture is 'too still to read', so the harness leans on its sound")
 
 
 @unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg")
