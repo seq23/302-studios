@@ -19,6 +19,8 @@ export interface StudioTheme {
   wordmark?: { name: string; tag?: string; mark?: string };
   /** Browser chrome colour (meta theme-color). */
   chrome?: string;
+  /** The tab icon, a path under /assets/brand/ (the sample studio's own logo). */
+  favicon?: string;
 }
 
 const NAME = /^--[a-z0-9-]+$/;
@@ -63,6 +65,7 @@ studio.get("/", (c) => {
     ownerName: c.env.OWNER_NAME ?? "",
     wordmark: t.wordmark ?? { name: c.env.APP_NAME },
     chrome: t.chrome ?? null,
+    favicon: t.favicon && /^\/assets\/brand\/[a-z0-9-]+\.svg$/.test(t.favicon) ? t.favicon : null,
   });
 });
 

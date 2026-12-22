@@ -1,0 +1,19 @@
+# Once a day, walk the public pages as a prospect would (journeys.json: the 302 home page's "See a sample
+# studio" link, then Nova Bellamy's pretend studio at demo.my302studio.com), in a real browser, against the
+# LIVE addresses. It never presses pay or send and holds no key. A red run is a broken first impression:
+# GitHub emails the repo owner. Not a pull-request check, because the sample studio only exists once it is
+# deployed; the same steps are walked on a preview by hand with `base:` when that is wanted.
+name: journeys
+
+on:
+  schedule:
+    - cron: "40 8 * * *"
+      timezone: America/Chicago
+  workflow_dispatch:
+
+jobs:
+  journeys:
+    uses: seq23/seq-bin/.github/workflows/journeys.yml@v1
+    with:
+      tool_ref: v1
+      dead_ends: false

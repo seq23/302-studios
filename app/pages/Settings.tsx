@@ -61,9 +61,11 @@ export function Settings() {
 
   const head = (
     <PageHead title="Settings" lede="How often to post, where emails go, what is connected and who can help.">
-      <Link to="/settings/connections" className="btn" data-primary>
-        Connect accounts
-      </Link>
+      {me?.demo ? null : (
+        <Link to="/settings/connections" className="btn" data-primary>
+          Connect accounts
+        </Link>
+      )}
     </PageHead>
   );
 
@@ -257,7 +259,7 @@ export function Settings() {
           <ClipRulesCard owner={owner} />
           <SoundCard sound={draft.sound} owner={owner} onSave={save} hasSample={!!voiceState.data?.hasSample} />
           <EditingCard owner={owner} />
-          <StorageSection owner={owner} />
+          {me?.demo ? null : <StorageSection owner={owner} />}
           <CreatorSettings draft={draft} owner={owner} onSave={save} />
           <HealthSection health={health.data} onChange={(rows) => health.setData(rows)} />
 

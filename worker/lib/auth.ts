@@ -4,6 +4,7 @@ import type { SetupServiceId } from "@shared/setup";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Env, SessionUser, Vars } from "../env";
 import { authMode } from "../env";
+import { DEMO_USER, demoMode } from "./demo";
 import type { Features, Me } from "@shared/types";
 import { signSession, timingSafeEqual, verifySessionCookie } from "./crypto";
 import { getSetting } from "./db";
@@ -124,6 +125,10 @@ export function studioTokenFromRequest(c: C): SessionUser | null {
 
 /** Middleware: every /api route except the public ones. */
 export async function requireUser(c: C, next: Next) {
+  if (demoMode(c.env)) {
+    c.set("user", DEMO_USER);
+    return next();
+  }
   const user = (await userFromRequest(c)) ?? studioTokenFromRequest(c);
   if (!user) return c.json({ error: "Please log in.", fix_guide: "log-in" }, 401);
   c.set("user", user);
@@ -155,5 +160,5 @@ export function clipsLinkFor(env: Pick<Env, "UPGRADES" | "CLIPPING" | "CLIPS_STU
 
 export async function meFor(env: Env, user: SessionUser): Promise<Me> {
   const features = await getSetting<Features>(env.DB, "features", { ...DEFAULT_FEATURES });
-  return { id: user.id, email: user.email, role: user.role, appName: env.APP_NAME, ownerName: env.OWNER_NAME ?? "", features, authMode: authMode(env), practice: (env.PRACTICE ?? []).filter((s) => !unusedServices(env).has(s as SetupServiceId)), freeAiUsedUp: await freeAiUsedUp(env), clipping: parseClipping(env.CLIPPING).on, lanes: parseUpgrades(env.UPGRADES).lanes, workView: parseUpgrades(env.UPGRADES).workView, brandExamples: parseUpgrades(env.UPGRADES).brandExamples, ...clipsLinkFor(env), clipBusiness: parseUpgrades(env.UPGRADES).clipBusiness, wording: await readWording(env) };
+  return { id: user.id, email: user.email, role: user.role, appName: env.APP_NAME, ownerName: env.OWNER_NAME ?? "", features, authMode: authMode(env), ...(demoMode(env) ? { demo: true as const } : {}), practice: (env.PRACTICE ?? []).filter((s) => !unusedServices(env).has(s as SetupServiceId)), freeAiUsedUp: await freeAiUsedUp(env), clipping: parseClipping(env.CLIPPING).on, lanes: parseUpgrades(env.UPGRADES).lanes, workView: parseUpgrades(env.UPGRADES).workView, brandExamples: parseUpgrades(env.UPGRADES).brandExamples, ...clipsLinkFor(env), clipBusiness: parseUpgrades(env.UPGRADES).clipBusiness, wording: await readWording(env) };
 }

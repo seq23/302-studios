@@ -211,8 +211,13 @@ export function setFakeSent(id: string, s: Partial<FakeSent> & { channelId?: str
   FAKE_SENT.set(id, { channelId: s.channelId ?? "ch_tiktok", dueAt: s.dueAt ?? null, metrics: s.metrics ?? null, metricsUpdatedAt: s.metricsUpdatedAt ?? null });
 }
 
+/** The pretend creator the fake channels belong to: the sample studio's Nova, else the generic stand-in. */
+export interface FakeCreator { tiktok: string; instagram: string; youtube: string; page: string; slug: string }
+export const GENERIC_CREATOR: FakeCreator = { tiktok: "@sample.creator", instagram: "@samplechannel", youtube: "Sample Creator", page: "Sample Creator Page", slug: "samplechannel" };
+export const NOVA_CREATOR: FakeCreator = { tiktok: "@novabellamy.demo", instagram: "@novabellamy.demo", youtube: "Nova Bellamy (demo)", page: "Nova Bellamy (demo) Page", slug: "novabellamy.demo" };
+
 export class FakeBuffer implements BufferClient {
-  constructor(private key: string | null, private category: string = YOUTUBE_CATEGORY_ID) {}
+  constructor(private key: string | null, private category: string = YOUTUBE_CATEGORY_ID, private who: FakeCreator = GENERIC_CREATOR) {}
   async checkKey() {
     if (!this.key) return { ok: false, channels: [], error: "No key pasted yet." };
     if (this.key.startsWith("bad")) return { ok: false, channels: [], error: "Buffer says this key is not valid." };
@@ -223,12 +228,12 @@ export class FakeBuffer implements BufferClient {
     const plan: BufferPlanRead | null = this.key.includes("plan-unreadable") ? null : { postsPerChannel: this.key.includes("paid-plan") ? 2000 : 10, weekly: {} };
     if (this.key.includes("no-channels")) return { ok: true, channels: [], error: null, organizationId: "fake_org", plan };
     const channels: BufferChannel[] = [
-      { id: "ch_tiktok", platform: "tiktok", handle: "@sample.creator", connected: true },
-      { id: "ch_instagram", platform: "instagram", handle: "@samplechannel", connected: !this.key.includes("ig-missing"), service_id: "17841400000000001", link: "https://instagram.com/samplechannel" },
-      { id: "ch_youtube", platform: "youtube", handle: "Sample Creator", connected: true, service_id: "UCfakeSampleCreator0001", link: "https://www.youtube.com/channel/UCfakeSampleCreator0001" },
+      { id: "ch_tiktok", platform: "tiktok", handle: this.who.tiktok, connected: true },
+      { id: "ch_instagram", platform: "instagram", handle: this.who.instagram, connected: !this.key.includes("ig-missing"), service_id: "17841400000000001", link: `https://instagram.com/${this.who.slug}` },
+      { id: "ch_youtube", platform: "youtube", handle: this.who.youtube, connected: true, service_id: "UCfakeSampleCreator0001", link: "https://www.youtube.com/channel/UCfakeSampleCreator0001" },
     ];
     // "fb-page": a Buffer account with a Facebook Page added (Porch & Party's, 13 Nov 2026).
-    const facebook: BufferFacebookPage | null = this.key.includes("fb-page") ? { id: "ch_facebook", handle: "Sample Creator Page", connected: true } : null;
+    const facebook: BufferFacebookPage | null = this.key.includes("fb-page") ? { id: "ch_facebook", handle: this.who.page, connected: true } : null;
     return { ok: true, channels, error: null, organizationId: "fake_org", facebook, plan };
   }
   async createPost(input: CreatePostArgs) {
@@ -528,7 +533,7 @@ export async function getBuffer(env: Env, keyOverride?: string): Promise<BufferC
   const key = keyOverride ?? (await getConnectionSecret(env, "buffer"));
   // The studio's YouTube category (Settings; default 26): read once here, sent with every YouTube post.
   const category = await readYoutubeCategory(env);
-  if (fakeServices(env)) return new FakeBuffer(key, category);
+  if (fakeServices(env)) return new FakeBuffer(key, category, env.DEMO_MODE === "1" ? NOVA_CREATOR : GENERIC_CREATOR);
   if (!key) {
     log.warn("buffer.nokey");
     return new FakeBuffer(null, category);

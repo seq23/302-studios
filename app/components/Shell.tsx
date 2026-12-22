@@ -11,6 +11,7 @@ import { useApp } from "../state";
 import { wordsFor } from "@shared/creatorSettings";
 import { Icon, type IconName } from "./Icon";
 import { Tour } from "./Tour";
+import { DemoDisclaimer } from "./Demo";
 import { Wordmark } from "./Wordmark";
 import { FreeAiNote } from "./FreeAiNote";
 import { studio } from "../lib/studio";
@@ -26,6 +27,8 @@ interface NavItem {
   short?: string;
   badge?: (s: ShellCounts) => string | number | undefined;
   group: "daily" | "business" | "setup";
+  /** Not in the sample studio (Me.demo): no keys, no setup, no clipping there. */
+  notInDemo?: true;
   /** Shown only in a studio whose registry has this part (Me.clipping): its make-up, never a Settings switch. */
   needs?: "clipping" | "lanes" | "workView" | "brandExamples" | "clipsLink";
 }
@@ -52,7 +55,7 @@ const NAV: NavItem[] = [
   { to: "/voice", label: "Voice overs", icon: "voice", group: "business" },
   // Where a creator connects Instagram and TikTok and, below them, her own optional services and keys.
   // The Setup tab is gone (owner, 13 Nov 2026): its keys live at the bottom of Connections.
-  { to: "/settings/connections", label: "Connections", icon: "connect", group: "setup" },
+  { to: "/settings/connections", label: "Connections", icon: "connect", group: "setup", notInDemo: true },
   { to: "/settings", label: "Settings", icon: "settings", group: "setup" },
   { to: "/help", label: "Help", icon: "help", group: "setup" },
 ];
@@ -68,6 +71,16 @@ export interface ShellCounts {
 /** Privacy and Terms (public pages served by the Worker, worker/routes/legal.ts), in the footer of
  *  every screen: the desktop sidebar's foot, the phone Menu sheet, the login card. Plain links, not
  *  router links: the pages are not part of the app. Validator legal-pages checks all three. */
+/** "Studio by 302 Digital" with the {0} mark at 16 px, in every 302 studio's footer (docs/302/BRAND.md). */
+export function By302() {
+  return (
+    <a className="by-302" href="https://my302studio.com" target="_blank" rel="noreferrer">
+      <img src="/assets/brand/302/favicon-32.png" alt="" width={16} height={16} />
+      Studio by 302 Digital
+    </a>
+  );
+}
+
 export function LegalLinks() {
   return (
     <footer className="legal-links" aria-label="Privacy and terms">
@@ -104,7 +117,7 @@ export function Shell() {
   const { me, counts, health } = useApp();
   const loc = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const items = NAV.filter((n) => !n.needs || me?.[n.needs] === true);
+  const items = NAV.filter((n) => (!n.needs || me?.[n.needs] === true) && !(me?.demo && n.notInDemo));
   const allOk = health.every((h) => h.light === "green" || h.light === "grey");
   const badge = (n: NavItem) => n.badge?.(counts);
   const menuItems = items.filter((n) => !TABS.includes(n.to));
@@ -150,11 +163,14 @@ export function Shell() {
             <span className={`dot ${allOk ? "green" : "yellow"}`} aria-hidden="true" />
             {allOk ? "All systems OK" : "Something needs you"}
           </NavLink>
-          <div className="who" title={me?.email}>
-            {me?.email}
-          </div>
-          <LogOutButton />
+          {me?.demo ? null : (
+            <div className="who" title={me?.email}>
+              {me?.email}
+            </div>
+          )}
+          {me?.demo ? null : <LogOutButton />}
           <LegalLinks />
+          <By302 />
         </div>
       </aside>
       <main className="main" id="main">
@@ -162,13 +178,15 @@ export function Shell() {
         <FreeAiNote />
         <WhatsNewNote />
         <Outlet />
-        <Tour />
+        <DemoDisclaimer />
+        {me?.demo ? null : <Tour />}
       </main>
       {menuOpen ? <button type="button" className="more-back" aria-label="Close the menu" onClick={() => setMenuOpen(false)} /> : null}
       <div className="more-sheet" id="more-sheet" hidden={!menuOpen}>
         <nav aria-label="More screens">{menuItems.map((n) => link(n))}</nav>
-        <LogOutButton />
+        {me?.demo ? null : <LogOutButton />}
         <LegalLinks />
+        <By302 />
       </div>
       <nav className="tabbar" aria-label="Main">
         {items.filter((n) => TABS.includes(n.to)).map((n) => link(n, true))}

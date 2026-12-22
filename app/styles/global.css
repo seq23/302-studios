@@ -1556,3 +1556,64 @@ a.list-row:hover .title {
 /* The niche brief named stop (app/components/NicheBriefLine.tsx): the reason, then Try again under it. */
 .niche-stop { display: grid; gap: 10px; justify-items: start; }
 .niche-stop p { margin: 0; }
+
+/* The sample studio (Me.demo): one sticky line on every screen, and the disclaimer under it. */
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  height: 2.5rem;
+  padding: 0 var(--space-sm);
+  background: var(--espresso);
+  color: var(--on-dark);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.demo-banner a {
+  color: var(--on-dark);
+  font-weight: 600;
+  text-decoration: underline;
+}
+@media (max-width: 400px) {
+  .demo-banner {
+    font-size: var(--text-xs);
+    gap: var(--space-2xs);
+  }
+}
+:root {
+  --demo-bar: 0px;
+}
+.sidebar {
+  top: var(--demo-bar);
+  height: calc(100dvh - var(--demo-bar));
+}
+.demo-disclaimer {
+  margin: var(--space-lg) 0 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+.by-302 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  font-size: var(--text-xs);
+  color: inherit;
+  text-decoration: none;
+}
+.by-302 img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+.more-sheet .by-302 {
+  justify-content: center;
+  width: 100%;
+  color: var(--muted);
+}

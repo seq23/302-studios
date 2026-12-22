@@ -1,6 +1,6 @@
 // ROUTE LEDGER (collision slot): one line per screen. scripts/validators/screens-registered.mjs
 // checks every file in app/pages has a route here and a help guide in help/guides.
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { Shell } from "./components/Shell";
 import { useApp } from "./state";
 import { studio } from "./lib/studio";
@@ -28,6 +28,7 @@ import { DumpFiles } from "./pages/DumpFiles";
 import { Sponsored } from "./pages/Sponsored";
 import { RejectedBin } from "./components/RejectedBin";
 import { Lanes } from "./pages/Lanes";
+import { DemoBanner, DemoDisclaimer } from "./components/Demo";
 import { Work } from "./pages/Work";
 import { BrandExamples } from "./pages/BrandExamples";
 
@@ -36,9 +37,13 @@ export function App() {
   if (!ready) return null;
   if (!me && unreachable) return <Unreachable onRetry={refreshMe} />;
   return (
+    <>
+    <DemoBanner />
     <Routes>
-      <Route path="/kit/:slug" element={<MediaKit />} />
-      <Route path="/kit/:slug/print" element={<MediaKitPrint />} />
+      <Route element={<KitFrame />}>
+        <Route path="/kit/:slug" element={<MediaKit />} />
+        <Route path="/kit/:slug/print" element={<MediaKitPrint />} />
+      </Route>
       {!me ? (
         <Route path="*" element={<Login />} />
       ) : (
@@ -55,14 +60,17 @@ export function App() {
           <Route path="/research" element={<Research />} />
           <Route path="/stats" element={<Stats />} />
           <Route path="/voice" element={<Voice />} />
-          <Route path="/start" element={<Start />} />
-          <Route path="/setup" element={<Setup />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="/settings/connections" element={<Connect />} />
+          {/* Screens that need her own keys or accounts: a sample visitor is sent Home (worker/lib/demo.ts). */}
+          <Route element={<NotInDemo />}>
+            <Route path="/start" element={<Start />} />
+            <Route path="/setup" element={<Setup />} />
+            <Route path="/settings/connections" element={<Connect />} />
+            <Route path="/clipping" element={<Clipping />} />
+          </Route>
           <Route path="/deals" element={<Deals />} />
           <Route path="/deals/sponsored" element={<Sponsored />} />
           <Route path="/deals/sponsored/:id" element={<Sponsored />} />
-          <Route path="/clipping" element={<Clipping />} />
           <Route path="/lanes" element={<Lanes />} />
           <Route path="/work" element={<Work />} />
           <Route path="/work/:id" element={<Work />} />
@@ -73,10 +81,27 @@ export function App() {
         </Route>
       )}
     </Routes>
+    </>
   );
 }
 
 /** /api/me failed for a reason other than "not logged in": say so and offer a retry. */
+/** The public kit pages carry the demo disclaimer in a sample studio. */
+function KitFrame() {
+  return (
+    <>
+      <Outlet />
+      <DemoDisclaimer />
+    </>
+  );
+}
+
+/** Routes under this need her own accounts: in a sample studio they go Home. */
+function NotInDemo() {
+  const { me } = useApp();
+  return me?.demo ? <Navigate to="/" replace /> : <Outlet />;
+}
+
 function Unreachable({ onRetry }: { onRetry: () => Promise<void> }) {
   return (
     <div className="login-wrap">

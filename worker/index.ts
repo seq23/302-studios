@@ -4,7 +4,9 @@
 // (worker/lib/practice.ts hydrate): encrypted storage first, then Worker secrets.
 import { Hono } from "hono";
 import type { Env, Vars } from "./env";
-import { envName, fakeServices, studioSlug } from "./env";
+import { authMode, envName, fakeServices, studioSlug } from "./env";
+import { blockOutboundFetch, demoEnv, demoGate, demoMode, noindex } from "./lib/demo";
+import { demoReset } from "./crons/demoReset";
 import { hydrate, practice } from "./lib/practice";
 import { OWN_STORAGE_NEEDED_WORDS, STORAGE_UNSURE_WORDS } from "./services/s3files";
 import { drainPracticeJobs } from "./services/github";
@@ -62,7 +64,7 @@ app.use("*", async (c, next) => {
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
 });
 
-app.get("/healthz", (c) => c.json({ ok: true, fake: fakeServices(c.env), env: envName(c.env), studio: studioSlug(c.env), login: "code", build: c.env.BUILD_SHA ?? "" }));
+app.get("/healthz", (c) => c.json({ ok: true, fake: fakeServices(c.env), env: envName(c.env), studio: studioSlug(c.env), login: authMode(c.env), build: c.env.BUILD_SHA ?? "" }));
 
 // ROUTE LEDGER (collision slot): every route module is mounted here, one line each.
 // scripts/validators/routes-mounted.mjs checks that every file in worker/routes is mounted.
@@ -123,12 +125,25 @@ export default {
   fetch: async (req: Request, env: Env, ctx: ExecutionContext) => {
     const moved = canonicalRedirect(req, env.PUBLIC_BASE_URL, env.PREVIOUS_HOSTNAMES);
     if (moved) return moved;
+    if (demoMode(env)) {
+      // The sample studio: no keys, no network, no login, and a write is a click or nothing (lib/demo.ts).
+      blockOutboundFetch();
+      const gated = await demoGate(req);
+      const res = gated instanceof Response ? gated : await app.fetch(gated, demoEnv(env), ctx);
+      return noindex(res);
+    }
     const e = await hydrate(env);
     const res = await app.fetch(req, e, ctx);
     if (e.PRACTICE_JOBS?.length) ctx.waitUntil(drainPracticeJobs(e));
     return res;
   },
   scheduled: async (controller: ScheduledController, env: Env, ctx: ExecutionContext) => {
+    if (demoMode(env)) {
+      // The sample studio runs one thing: put the seeded year back (never a daily or weekly lane, never a send).
+      blockOutboundFetch();
+      ctx.waitUntil(demoReset(demoEnv(env)));
+      return;
+    }
     ctx.waitUntil(
       hydrate(env).then(async (e) => {
         await runCron(e, controller.cron);
