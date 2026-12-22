@@ -259,6 +259,11 @@ export function cutBackupBlock(s) {
   };
 }
 
+/** A studio on my302studio.com: 302 supplies its email (Cloudflare Email Service, the binding EMAIL, from
+ * login@my302studio.com, the same sender the site uses), so it needs no Resend account (PLAN gap 5). */
+export const MAIL_302 = "login@my302studio.com";
+export const on302 = (s) => typeof s.hostname === "string" && s.hostname.endsWith(".my302studio.com");
+
 /** The wrangler env block for one studio. Pure. */
 export function envBlock(s, themes) {
   if (s.demo === true) return demoEnvBlock(s, themes);
@@ -277,9 +282,11 @@ export function envBlock(s, themes) {
     // Cloudflare Workers AI, spent only within this studio's aiBudget (worker/lib/freeAi.ts).
     ai: { binding: "AI" },
     ...cutBackupBlock(s),
+    ...(on302(s) ? { send_email: [{ name: "EMAIL", allowed_sender_addresses: [MAIL_302] }] } : {}),
     triggers: { crons: cronsFor(s) },
     vars: {
       APP_NAME: s.appName,
+      ...(on302(s) ? { STUDIO_EMAIL_ADDRESS: MAIL_302 } : {}),
       OWNER_NAME: s.ownerName ?? "",
       // OWNER_EMAIL is NOT a var: it is a deploy-time Worker secret from <secrets dir>/<slug>/OWNER_EMAIL
       // (public repo; README "Owner email"), set by `studio:secrets`.
@@ -579,10 +586,11 @@ export function secretPlan(s) {
     SECRETS_KEY: "generate:base64-32",
     JOB_SHARED_SECRET: "generate:hex-32",
     // The platform sender: the ONE shared piece (login codes only).
-    PLATFORM_RESEND_API_KEY: PLATFORM_RESEND,
+    // (a 302 studio sends through the EMAIL binding instead: envBlock, worker/services/email.ts)
+    ...(on302(s) ? {} : { PLATFORM_RESEND_API_KEY: PLATFORM_RESEND }),
     // 302's own OpenRouter key for a client studio's AI (worker/lib/hostKeys.ts platformKeyFor), the same shared-file way.
     PLATFORM_OPENROUTER_API_KEY: PLATFORM_OPENROUTER,
-    PLATFORM_EMAIL_FROM: `literal:${PLATFORM_FROM}`,
+    PLATFORM_EMAIL_FROM: `literal:${on302(s) ? `${String(s.appName).replace(/[<>"]/g, "")} <${MAIL_302}>` : PLATFORM_FROM}`,
     // Shared with my302studio.com's team area (site/src/team/studios.ts): signs the team's usage, pause, export and delete calls.
     TEAM_ADMIN_KEY: "file:TEAM_ADMIN_KEY",
     // The owner's login email, from the studio's own 0600 file, never the public registry. A

@@ -48,8 +48,23 @@ export function senderFor(env: Pick<Env, "APP_NAME" | "RESEND_API_KEY" | "RESEND
   return { key: env.RESEND_API_KEY ?? null, from: env.RESEND_FROM || fromDefault(env), platform: false, replyTo: env.RESEND_REPLY_TO || null };
 }
 
+/** 302's own sender (Cloudflare Email Service binding): one message per recipient, from the studio's name. */
+export const hasCloudflareMail = (env: Pick<Env, "EMAIL" | "STUDIO_EMAIL_ADDRESS">): boolean => typeof env.EMAIL?.send === "function" && !!env.STUDIO_EMAIL_ADDRESS;
+
+async function sendCloudflare(env: Env, mail: OutgoingEmail): Promise<EmailResult> {
+  const name = (env.APP_NAME || "Studio").replace(/[<>"]/g, "");
+  try {
+    for (const to of mail.to) await env.EMAIL!.send({ to, from: { email: env.STUDIO_EMAIL_ADDRESS!, name }, subject: mail.subject, text: mail.text, html: mail.html });
+    return { ok: true, providerId: `cf_${newId("em")}`, error: null };
+  } catch (e) {
+    return { ok: false, providerId: null, error: scrubRefusal(`Cloudflare Email did not send it: ${(e as Error)?.message ?? "no answer"}`) };
+  }
+}
+
 async function sendReal(env: Env, mail: OutgoingEmail): Promise<EmailResult> {
   const sender = senderFor(env, mail.kind);
+  // A studio's own Resend (or the platform key) wins; without one, a 302 studio uses 302's Cloudflare sender.
+  if (!sender.key && hasCloudflareMail(env)) return sendCloudflare(env, mail);
   if (!sender.key) return { ok: false, providerId: null, error: sender.platform ? "The login email service is not set up on this studio." : "Resend is not connected." };
   // Last line of defence (rulings 1 and 2 Nov 2026): a studio that may not mail the host developer
   // never names her as the reply-to either, whatever set it.
@@ -136,7 +151,7 @@ export async function sendEmail(env: Env, original: OutgoingEmail): Promise<Emai
     log.info("email.queued", { kind: mail.kind, recipients: mail.to.length });
     return { ok: true, providerId: `digest_${queued}`, error: null };
   }
-  const practiceMail = mail.kind !== "login_code" && !fakeServices(env) && practice(env, "resend");
+  const practiceMail = mail.kind !== "login_code" && !fakeServices(env) && practice(env, "resend") && !hasCloudflareMail(env);
   const result = fakeServices(env)
     ? { ok: true, providerId: `fake_${newId("em")}`, error: null }
     : practiceMail
