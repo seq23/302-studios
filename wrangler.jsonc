@@ -160,7 +160,7 @@
         {
           "binding": "DB",
           "database_name": "studio1-302-db",
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_id": "31ec75be-5446-4c9f-8acc-0da9540699d7",
           "migrations_dir": "migrations"
         }
       ],

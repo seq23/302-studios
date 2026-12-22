@@ -33,7 +33,7 @@ export async function checkStudios({ studios, themes }, envBlock, secretPlan) {
     const on302 = String(s.hostname ?? "").endsWith(".my302studio.com");
     for (const name of Object.keys(secretPlan(s))) if (OWNER_KEY_NAMES.includes(name) && !(on302 && name === "GITHUB_DISPATCH_TOKEN")) problems.push(`env.${s.slug} would bind the host's key ${name} as a secret`);
     if (s.githubRepo) problems.push(`studios/${s.slug}.json: a client studio runs its jobs in its own repository (Setup), never the host's (githubRepo set)`);
-    if (s.jobSecretOnHostRepo) problems.push(`studios/${s.slug}.json: jobSecretOnHostRepo is for host-run studios only`);
+    if (s.jobSecretOnHostRepo && !on302) problems.push(`studios/${s.slug}.json: jobSecretOnHostRepo is for host-run studios only`);
   }
   return { items, problems };
 }
