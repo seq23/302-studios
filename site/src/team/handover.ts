@@ -4,7 +4,8 @@
 // Nothing here deletes anything.
 import { teamVerify } from "../../../shared/teamSign";
 import { cleanEmail } from "./db";
-import { sendTeamMail, type Mail, type TeamEnv } from "./mail";
+import { inviteMail } from "./inviteMail";
+import { sendTeamMail, type TeamEnv } from "./mail";
 import { STUDIOS, type Fetcher, type StudioEntry } from "./studios";
 
 export const LOGO_MAX = 2 * 1024 * 1024;
@@ -270,12 +271,6 @@ export const REGISTRY_BASE = "/api/team/registry";
 
 /** Studio-side template of the invite link: https://<slug>.my302studio.com/#invite=<token>. Nothing else is ever mailed. */
 export const inviteLinkOk = (slug: string, link: unknown): link is string => typeof link === "string" && link === link.trim() && new RegExp(`^https://${slug}${HOST_SUFFIX.replace(/\./g, "\\.")}/#invite=[A-Za-z0-9_-]{20,64}$`).test(link);
-
-export const inviteMail = (to: string, name: string, link: string): Mail => ({
-  to,
-  subject: `Your ${name} studio is ready`,
-  text: `Your ${name} studio is ready.\n\nOpen this link to claim it. It works once and stays good for 14 days:\n${link}\n\nAfter that you log in with a code we email you. There is no password.\n\nThis was sent by 302 Studios.`,
-});
 
 /** The signed routes under /api/team/registry. Unsigned, expired or altered: 401, nothing read. */
 export async function handleRegistry(request: Request, env: HandoverEnv & { DB?: D1Database }, f: Fetcher = fetch): Promise<Response> {

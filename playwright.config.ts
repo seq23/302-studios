@@ -16,7 +16,7 @@ const HELP = process.env.HELP_SHOTS ? [] : [/help-screenshots\.spec\.ts/];
 // second (E2E_STUDIO_KIND=host-accounts, `npm run e2e:host`) on just these specs. The help pictures
 // (`npm run help:screenshots`) run there too: they connect every service and picture every guide.
 const HOST_KIND = process.env.E2E_STUDIO_KIND === "host-accounts";
-const HOST_ONLY = [/voice-engines\.spec\.ts/, /editors\.spec\.ts/, /setup-unused-step\.spec\.ts/];
+const HOST_ONLY = [/voice-engines\.spec\.ts/, /editors\.spec\.ts/, /setup-unused-step\.spec\.ts/, /legal-pages-host\.spec\.ts/];
 const PORT = Number(process.env.E2E_PORT ?? 8787); // E2E_PORT lets parallel worktrees each run the suite
 
 export default defineConfig({

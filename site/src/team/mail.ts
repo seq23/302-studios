@@ -4,17 +4,23 @@
 import { isLocalHost } from "../../../shared/emailCode";
 
 export const FROM = { email: "login@my302studio.com", name: "302 Studios" };
+/** Where a client's reply goes: info@ forwards to Will at 302 Digital (login@ has no mailbox). One value, used everywhere. */
+export const REPLY_TO = "info@my302studio.com";
 
 export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** The HTML part. Without it the text becomes plain paragraphs. */
+  html?: string;
+  /** Where a reply goes. Without it, nowhere is promised. */
+  replyTo?: string;
 }
 export type MailResult = { ok: true } | { ok: false; reason: "not_configured" | "failed" };
 
 export interface TeamEnv {
   DB?: D1Database;
-  EMAIL?: { send(m: { to: string; from: { email: string; name: string }; subject: string; text: string; html: string }): Promise<unknown> };
+  EMAIL?: { send(m: { to: string; from: { email: string; name: string }; subject: string; text: string; html: string; replyTo?: string }): Promise<unknown> };
   TEAM_SEED?: string;
   TEAM_SESSION_SECRET?: string;
   /** Shared with every studio (worker/routes/team.ts): signs /team/studios calls. Unset = the list says "Not linked". */
@@ -28,7 +34,7 @@ export const outbox: Mail[] = [];
 export const fakeOn = (env: TeamEnv, hostname: string): boolean => env.FAKE_SERVICES === "1" && isLocalHost(hostname);
 export const canSend = (env: TeamEnv, hostname: string): boolean => fakeOn(env, hostname) || typeof env.EMAIL?.send === "function";
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export async function sendTeamMail(env: TeamEnv, hostname: string, mail: Mail): Promise<MailResult> {
   if (fakeOn(env, hostname)) {
@@ -37,7 +43,7 @@ export async function sendTeamMail(env: TeamEnv, hostname: string, mail: Mail): 
   }
   if (typeof env.EMAIL?.send !== "function") return { ok: false, reason: "not_configured" };
   try {
-    await env.EMAIL.send({ to: mail.to, from: FROM, subject: mail.subject, text: mail.text, html: `<p>${esc(mail.text).replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>` });
+    await env.EMAIL.send({ to: mail.to, from: FROM, subject: mail.subject, text: mail.text, html: mail.html ?? `<p>${esc(mail.text).replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`, ...(mail.replyTo ? { replyTo: mail.replyTo } : {}) });
     return { ok: true };
   } catch (err) {
     console.warn("team.mail.failed", (err as { code?: string })?.code ?? "unknown");

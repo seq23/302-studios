@@ -96,7 +96,7 @@ async function registry(method: string, p: string, body?: unknown, over: { key?:
   const url = `https://my302studio.com${over.tamper ? pq.replace("studio1", "studio2") : pq}`;
   return handleRegistry(new Request(url, { method, headers: { ...h, "content-type": "application/json" }, body: text }), env({ EMAIL: mailer } as never), gh as never);
 }
-const mailer = { send: async (m: { to: string; subject: string; text: string }) => { outbox.push({ to: m.to, subject: m.subject, text: m.text } as never); } };
+const mailer = { send: async (m: { to: string; subject: string; text: string; html?: string; replyTo?: string }) => { outbox.push({ to: m.to, subject: m.subject, text: m.text, html: m.html, replyTo: m.replyTo }); } };
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 describe("the form is behind the team login", () => {
@@ -338,6 +338,10 @@ describe("the signed registry", () => {
     expect(outbox).toHaveLength(1);
     expect(outbox[0].to).toBe(CLIENT_MAIL);
     expect(outbox[0].text).toContain(link);
+    // The real route sends the new invite: reply-to is 302's inbox, the HTML has the link as a button, the text names Will and 302 Digital.
+    expect(outbox[0].replyTo).toBe("info@my302studio.com");
+    expect(outbox[0].html).toContain(`<a href="${link}"`);
+    expect(outbox[0].text).toMatch(/Will at 302 Digital/);
     expect((await registry("POST", "/api/team/registry/studio1/status", { state: "creating", step: "deploy" })).status).toBe(409);
     expect((await registry("POST", "/api/team/registry/studio1/invite", { link })).status).toBe(409);
     expect(outbox).toHaveLength(1);
