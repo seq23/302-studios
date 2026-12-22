@@ -16,7 +16,7 @@
   },
   "hostStorageGb": 10,
   "photoPosts": {
-    "on": true,
+    "on": false,
     "platforms": [
       "facebook",
       "instagram",
