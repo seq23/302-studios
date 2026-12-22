@@ -15,7 +15,7 @@
 // Secrets never pass through a command line or the screen, and nothing here ever touches the macOS
 // Keychain (no `security` command, nothing that reads it: a Keychain prompt interrupts the owner). A value comes
 // from an environment variable of the same name or a 0600 file <secrets dir>/<NAME> (default
-// ~/.config/creator-studios/secrets, override with CS_SECRETS_DIR); generated values are made with
+// ~/.config/302-studios/secrets, override with CS_SECRETS_DIR); generated values are made with
 // crypto randomness and kept in 0600 files <secrets dir>/<slug>/<NAME>. Every value is piped
 // straight into `wrangler secret put` / `gh secret set` on stdin, never printed.
 import { spawnSync } from "node:child_process";
@@ -308,9 +308,9 @@ function run(cmd, args, { input, quiet, allowFail } = {}) {
 }
 const wrangler = (args, opts) => run("npx", ["wrangler", ...args], opts);
 
-/** Where secret files live: CS_SECRETS_DIR, else ~/.config/creator-studios/secrets. */
+/** Where secret files live: CS_SECRETS_DIR, else ~/.config/302-studios/secrets. */
 export function secretsDir(env = process.env) {
-  return env.CS_SECRETS_DIR || path.join(homedir(), ".config", "creator-studios", "secrets");
+  return env.CS_SECRETS_DIR || path.join(homedir(), ".config", "302-studios", "secrets");
 }
 
 /** The secret-source forms a registry entry may name. Anything else is refused. */

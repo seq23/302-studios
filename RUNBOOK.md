@@ -12,13 +12,13 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    can copy it. Until then AI writing on Porch & Party runs on starter text (practice). At
    openrouter.ai → Keys → New Key: name `creator-studios-pnp`, Expiration 180 days, Credit limit →
    Custom amount `0` (free models only; $0 can never be spent), Create, Copy. Then in Terminal:
-   `pbpaste > ~/.config/creator-studios/secrets/sample1/OPENROUTER_API_KEY && chmod 600 ~/.config/creator-studios/secrets/sample1/OPENROUTER_API_KEY && npm run studio:secrets sample1 -- --only=OPENROUTER_API_KEY`
+   `pbpaste > ~/.config/302-studios/secrets/sample1/OPENROUTER_API_KEY && chmod 600 ~/.config/302-studios/secrets/sample1/OPENROUTER_API_KEY && npm run studio:secrets sample1 -- --only=OPENROUTER_API_KEY`
 2. **Porch & Party Studio's own Resend key** (studio email). It sends today with the host's
    sending-only studio key (the same Resend account and domain as Hadiyah's, from its own
    From address in the 0600 file STUDIO_EMAIL_FROM). A key of its own needs the host's Resend login: resend.com →
    API Keys → Create API key, name `creator-studios-pnp-email`, Sending access, domain
    mail.spryexecutiveos.com, Add, Copy. Then:
-   `pbpaste > ~/.config/creator-studios/secrets/sample1/RESEND_API_KEY && chmod 600 ~/.config/creator-studios/secrets/sample1/RESEND_API_KEY && npm run studio:secrets sample1 -- --refresh --only=RESEND_API_KEY`
+   `pbpaste > ~/.config/302-studios/secrets/sample1/RESEND_API_KEY && chmod 600 ~/.config/302-studios/secrets/sample1/RESEND_API_KEY && npm run studio:secrets sample1 -- --refresh --only=RESEND_API_KEY`
 3. **Hadiyah's Google sign-in client** (YouTube uploads straight to her channel). It lives in the
    host's Google Cloud project, like Sheila's, and a web OAuth client can only be created in the
    console with the host's Google login. Until then Hadiyah's Connect YouTube is a practice
@@ -29,7 +29,7 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    then either paste the Client ID and secret on Hadiyah's Setup → Google sign-in, or put them in
    0600 secret files (README "Secrets") and set them:
    ```bash
-   D=${CS_SECRETS_DIR:-~/.config/creator-studios/secrets}; mkdir -p "$D" && chmod 700 "$D"
+   D=${CS_SECRETS_DIR:-~/.config/302-studios/secrets}; mkdir -p "$D" && chmod 700 "$D"
    (umask 077; read -rs -p 'Client ID: ' V && printf '%s' "$V" > "$D/HADIYAH_GOOGLE_CLIENT_ID"); echo
    (umask 077; read -rs -p 'Client secret: ' V && printf '%s' "$V" > "$D/HADIYAH_GOOGLE_CLIENT_SECRET"); echo
    cd ~/GitHub/creator-studios && npm run studio:secrets hadiyah
@@ -137,12 +137,12 @@ npx wrangler tail --env hadiyah --format pretty
 ```bash
 # 1. ask for a code through the real form's endpoint
 curl -s -X POST https://hadiyah-studio.spryexecutiveos.com/api/auth/request \
-  -H 'content-type: application/json' -d "{\"email\":\"$(cat ~/.config/creator-studios/secrets/hadiyah/OWNER_EMAIL)\"}"
+  -H 'content-type: application/json' -d "{\"email\":\"$(cat ~/.config/302-studios/secrets/hadiyah/OWNER_EMAIL)\"}"
 # 2. the provider id the Worker recorded for it
 npx wrangler d1 execute creator-studios-hadiyah-db --remote --env hadiyah --json \
   --command "SELECT provider_id, sent_at FROM emails_sent WHERE kind = 'login_code' ORDER BY sent_at DESC LIMIT 1"
 # 3. Resend's own record of it (platform key from its 0600 secret file, piped, never shown)
-cat "${CS_SECRETS_DIR:-$HOME/.config/creator-studios/secrets}/PLATFORM_RESEND_API_KEY" \
+cat "${CS_SECRETS_DIR:-$HOME/.config/302-studios/secrets}/PLATFORM_RESEND_API_KEY" \
   | (read -r K; curl -s "https://api.resend.com/emails/<provider_id>" -H "Authorization: Bearer $K") | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("last_event"), d.get("created_at"))'
 ```
 
@@ -165,7 +165,7 @@ cat "${CS_SECRETS_DIR:-$HOME/.config/creator-studios/secrets}/PLATFORM_RESEND_AP
 | `HUNTER_API_KEY` | secret file `hadiyah/HUNTER_API_KEY` (host's personal Hunter) | hadiyah only |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | secret files `HADIYAH_GOOGLE_CLIENT_ID` / `HADIYAH_GOOGLE_CLIENT_SECRET` when present (named stop 1) | hadiyah |
 
-The five host-key files live in `~/.config/creator-studios/secrets/hadiyah/` (0600). A client studio
+The five host-key files live in `~/.config/302-studios/secrets/hadiyah/` (0600). A client studio
 never carries them: `secretPlan` refuses them and the Worker strips them on a client even if set
 (`worker/lib/hostKeys.ts`, owner decision 7 Oct 2026). To rotate one: write the new value to its file,
 then `node scripts/studio.mjs secrets hadiyah --refresh --only=<NAME>`.
