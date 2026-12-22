@@ -347,6 +347,18 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
 
   // Posts: most approved clips went out on one or two platforms; a few failed or were taken off.
   const PLAT = ["tiktok", "instagram", "youtube"];
+  // The sample's coming week shows every subject in turn, never the same one twice running: the newest approved
+  // clips of each subject take the next slots round-robin, one post each, hours apart so the order is exact.
+  const runway = new Map();
+  if (sample) {
+    const bySubject = new Map();
+    for (const c of [...approvedPool].sort((a, b) => b.at - a.at)) {
+      const s = c.foot?.subject;
+      if (s) bySubject.set(s, [...(bySubject.get(s) ?? []), c]);
+    }
+    const order = [...bySubject.keys()];
+    for (let round = 0; round < 3; round++) for (const s of order) { const c = bySubject.get(s)[round]; if (c) runway.set(c.id, runway.size); }
+  }
   for (const c of approvedPool) {
     const x = r();
     const ageDays = (T - c.at) / DAY;
@@ -354,16 +366,19 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
     // visitor's Posts page shows what is going out next.
     const fresh = ageDays < 4;
     if (fresh && !sample) continue;
-    if (x < 0.14) continue; // approved, never scheduled: runway
+    if (sample && fresh && !runway.has(c.id)) continue; // the coming week is the runway's alone
+    if (x < 0.14 && !runway.has(c.id)) continue; // approved, never scheduled: runway
     const count = x > 0.78 ? 2 : 1;
     for (let p = 0; p < count; p++) {
       const plat = PLAT[(p + Math.floor(r() * 3)) % 3];
-      const at = (fresh ? T : c.at) + between(1, 6) * DAY + 19 * 3600_000;
+      let at = (fresh ? T : c.at) + between(1, 6) * DAY + 19 * 3600_000;
+      if (runway.has(c.id)) at = T + DAY + runway.get(c.id) * 15 * 3600_000;
       const pid = `yr_post_${c.id}_${p}`;
       const y = r();
       // The sample shows no failed posts: three red "posts did not go out" lights read as broken to a visitor.
       let status = at > T ? "planned" : y < 0.07 ? (sample ? "posted" : "failed") : y < 0.13 ? "unscheduled" : "posted";
       if (status === "planned" && at - T < 7 * DAY) status = r() < 0.5 ? "in_buffer" : "planned";
+      if (runway.has(c.id) && p > 0) continue; // one post per runway clip keeps neighbours on different subjects
       base.posts.push([pid, status, iso(at)]);
       out.push(row("posts", { id: pid, clip_id: c.id, platform: plat, scheduled_at: iso(at), status, url: status === "posted" ? `https://www.tiktok.com/${P.tiktok}/video/7${String(++pv).padStart(18, "0")}` : null, error: status === "failed" ? pick(["Instagram did not accept the video. Reconnect Instagram in Buffer.", "Buffer was busy and the post was not sent. Tap Try again.", "TikTok said this video is too long."]) : null, retries: status === "failed" ? 2 : 0, posted_at: status === "posted" ? iso(at) : null, created_at: iso(c.at) }));
       stats.posts++;
