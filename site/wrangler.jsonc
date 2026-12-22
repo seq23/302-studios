@@ -11,7 +11,7 @@
   // The text of the plan and costs docs is bundled into the Worker at build (one copy, never under public/).
   "rules": [{ "type": "Text", "globs": ["*.md"], "fallthrough": true }],
   // Team login data. Create it on 302's account first (RUNBOOK "Named stops"), then put its id here.
-  "d1_databases": [{ "binding": "DB", "database_name": "my302studio-team", "database_id": "TEAM_D1_NOT_CREATED", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "my302studio-team", "database_id": "fd7ab00b-d1ea-4ad6-bcdd-49ec7a40ef67", "migrations_dir": "migrations" }],
   // Team login codes go out through Cloudflare Email Service, only from this address.
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["login@my302studio.com"] }],
   "routes": [
