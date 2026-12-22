@@ -17,6 +17,9 @@ const RESERVED = /(?:^|\.)(?:example|test|invalid|localhost)$|^example\.(?:com|n
 export const ALLOWED = [
   // 302 Studios' own public contact: a role mailbox (info@) the front page, 404, privacy and terms publish on purpose (site/public).
   "info@302digitaladvisory.com",
+  // 302 Studios' team-login sender (a role mailbox on its own domain) and the form placeholder shown on the team admin.
+  "login@my302studio.com",
+  "name@company.com",
   "login@mail.spryexecutiveos.com",
   "onboarding@resend.dev",
   "hello@yourdomain.com",
