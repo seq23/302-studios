@@ -78,7 +78,23 @@ export function loadRegistry(root = ROOT) {
     .filter((f) => f.endsWith(".json") && f !== "themes.json")
     .sort()
     .map((f) => withUrls(JSON.parse(readFileSync(path.join(dir, f), "utf8"))));
-  return { studios: withClipsStudio(studios), themes };
+  // The pretend registry (tests/fixtures/registry) keeps a Clipping studio so the retired engine's own tests still run.
+  const real = !path.resolve(root).endsWith(FIXTURE_REGISTRY_REL);
+  return { studios: withClipsStudio(real ? noCampaignClipping(studios) : studios), themes };
+}
+
+/**
+ * 302 Studios has no campaign Clipping (plan ruling 21 Dec 2026: "No campaign Clipping. Clients keep clips cut
+ * from their own videos"). A registry entry that turns the Clipping tab on, or links to a clips studio, is refused
+ * here, so no 302 studio is ever generated or deployed with it; the engine code stays, switched off (retire, never
+ * kill). Clips cut from the client's own dumps are not Clipping and are untouched. Pure.
+ */
+export function noCampaignClipping(studios) {
+  for (const s of studios) {
+    if (s.clipping?.on === true) throw new Error(`studios/${s.slug}.json: 302 Studios has no campaign Clipping; remove "clipping" (clients keep clips cut from their own videos)`);
+    if (s.clipsStudio !== undefined) throw new Error(`studios/${s.slug}.json: 302 Studios has no clips studio; remove "clipsStudio"`);
+  }
+  return studios;
 }
 
 /**
