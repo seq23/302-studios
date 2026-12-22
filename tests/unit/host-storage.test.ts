@@ -8,7 +8,7 @@
 //   - originals on the shared storage clear 7 days after their clips or 14 days after upload
 //   - her own storage: checked (write, read, delete), saved encrypted, and new files go there
 import { describe, expect, it } from "vitest";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { Hono } from "hono";
 import type { Env } from "@worker/env";
@@ -30,20 +30,18 @@ import { originalsToken } from "@worker/domain/retention";
 import { BASE_URL, harness } from "./helpers/studio-fix-env";
 import { memoryR2 } from "./helpers/r2-memory";
 import { fakeS3 } from "./helpers/s3-fake";
+import { fixtureStudioFiles, fixtureStudioRaw, fixtureWrangler } from "./helpers/registry";
 
 const GB = 1024 ** 3;
 const DAY = 86400_000;
 const root = path.resolve(__dirname, "../..");
-const registry = () =>
-  readdirSync(path.join(root, "studios"))
-    .filter((f) => f.endsWith(".json") && f !== "themes.json")
-    .map((f) => JSON.parse(readFileSync(path.join(root, "studios", f), "utf8")) as { slug: string; hostStorageGb?: number });
+const registry = () => fixtureStudioFiles().map((f) => fixtureStudioRaw(f.replace(/\.json$/, "")) as { slug: string; hostStorageGb?: number });
 
 describe("the host's storage shares (registry)", () => {
-  it("every studio names its share; each at most 1.5 GB, all together under 4 GB; Hadiyah has none; each env carries its own", () => {
+  it("every studio names its share; each at most 1.5 GB, all together under 4 GB; a client studio has none; each env carries its own", () => {
     const studios = registry();
     expect(studios.length).toBeGreaterThan(3);
-    const cfg = readFileSync(path.join(root, "wrangler.jsonc"), "utf8");
+    const cfg = fixtureWrangler();
     for (const s of studios) {
       expect(typeof s.hostStorageGb, s.slug).toBe("number");
       expect(s.hostStorageGb!).toBeGreaterThanOrEqual(0);
@@ -51,7 +49,7 @@ describe("the host's storage shares (registry)", () => {
       expect(cfg).toContain(`"HOST_STORAGE_GB": "${s.hostStorageGb}"`);
     }
     expect(studios.reduce((n, s) => n + s.hostStorageGb!, 0)).toBeLessThan(HOST_STORAGE.totalGb);
-    expect(studios.find((s) => s.slug === "hadiyah")!.hostStorageGb).toBe(0);
+    expect(studios.find((s) => s.slug === "sample3")!.hostStorageGb).toBe(0);
   });
 
   it("the share in bytes: never above 1.5 GB whatever the var says; 0 and nonsense are none", () => {

@@ -1,0 +1,63 @@
+{
+  "slug": "fixfirst",
+  "worker": "fixfirstfixture",
+  "hostname": "fixfirst.fixture.example.test",
+  "appName": "Fixture Fixfirst Studio",
+  "ownerName": "",
+  "theme": "slate",
+  "kind": "host-accounts",
+  "audienceTimezone": "America/Chicago",
+  "d1": {
+    "name": "fixture-fixfirst-db",
+    "id": "00000000-0000-4000-8000-000000000001"
+  },
+  "r2": {
+    "bucket": "fixture-fixfirst-files"
+  },
+  "studioRules": {
+    "cta_phrases": [],
+    "cta_link": "",
+    "ai_note": "ai_images",
+    "clip_target": {
+      "min": 8,
+      "max": 15
+    },
+    "bar": 70,
+    "place_words": [],
+    "prices": false
+  },
+  "hostKeys": [
+    "OPENROUTER_API_KEY",
+    "RESEND_API_KEY",
+    "STUDIO_EMAIL_FROM"
+  ],
+  "openrouterOrder": "host-first",
+  "autoRedoFrom": "2026-01-01T00:00:00.000Z",
+  "weeklyCron": "0 13 * * 1",
+  "githubRepo": "example/fixture-host-repo",
+  "jobSecretOnHostRepo": true,
+  "hostSecrets": {
+    "GITHUB_DISPATCH_TOKEN": "gh-auth-token",
+    "OPENROUTER_API_KEY": "studio-file?:OPENROUTER_API_KEY",
+    "RESEND_API_KEY": "studio-file:RESEND_API_KEY",
+    "STUDIO_EMAIL_FROM": "studio-file:STUDIO_EMAIL_FROM"
+  },
+  "aiBudget": 0,
+  "hostStorageGb": 0.5,
+  "upgrades": {
+    "pausePosting": true,
+    "bulkCalendar": true,
+    "postCheck": true,
+    "smartFill": true,
+    "emailDigest": true,
+    "lanes": true,
+    "workView": true,
+    "keepPartly": true,
+    "calendarQueue": true,
+    "liveFeedback": true,
+    "brandExamples": true,
+    "longEdit": true,
+    "voiceWhenChosen": true,
+    "pinnedModels": true
+  }
+}

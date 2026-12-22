@@ -10,36 +10,36 @@ import { cutJob, type CutSpec } from "@worker/jobs/cut";
 // @ts-expect-error plain .mjs module
 import { envBlock } from "../../scripts/studio.mjs";
 import { harness } from "./helpers/studio-fix-env";
+import { fixtureStudioRaw, fixtureThemes, fixtureWrangler } from "./helpers/registry";
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const reg = (slug: string) => JSON.parse(readFileSync(path.join(ROOT, "studios", `${slug}.json`), "utf8")) as Record<string, any>;
-const varsOf = (slug: string) => (envBlock(reg(slug), JSON.parse(readFileSync(path.join(ROOT, "studios", "themes.json"), "utf8"))) as { vars: Record<string, string> }).vars;
+const reg = (slug: string) => fixtureStudioRaw(slug) as Record<string, any>;
+const varsOf = (slug: string) => (envBlock(reg(slug), fixtureThemes()) as { vars: Record<string, string> }).vars;
 const varOf = (slug: string) => varsOf(slug).STUDIO_RULES;
 
-describe("Porch & Party's rules, exactly as the owner ruled", () => {
-  it("phrases, the one request link, the AI label where AI is used, 5–8 clips (owner, 15 Dec 2026), bar 70, four towns, no prices", () => {
+describe("a host studio's rules reach the Worker exactly as its registry says (fixture studio)", () => {
+  it("phrases, the one request link, the AI label where AI is used, 5–8 clips with fewerClips, bar 70, its town, no prices", () => {
     const r = studioRules(varOf("sample1"), null, reg("sample1").upgrades?.fewerClips === true);
-    // Owner, 7 Nov 2026 (P&P captions v3): "Check your date" is the site's button.
-    expect(r.cta_phrases).toEqual(["Check your date", "Tell us your date", "Request a quote"]);
-    expect(r.cta_link).toBe("https://porchandparty901.com/request");
+    expect(r.cta_phrases).toEqual(["Book now", "Request a quote"]);
+    expect(r.cta_link).toBe("https://example.com/request");
     expect(r.ai_note).toBe("ai_images");
     expect(r.clip_target).toEqual({ min: 5, max: 8 });
     expect(r.bar).toBe(70);
-    expect(r.place_words).toEqual(["Memphis", "Germantown", "Collierville", "Bartlett"]);
+    expect(r.place_words).toEqual(["Springfield"]);
     expect(r.prices).toBe(false);
   });
-  it("every real studio has its own rules; the others have NO call to action at all (opt-in, owner 23 Oct 2026) and no link", () => {
-    for (const slug of ["hadiyah", "sheila", "mercedes", "ashly", "sample3"]) {
+  it("every other fixture studio has its own rules and NO call to action at all (opt-in, owner 23 Oct 2026) and no link", () => {
+    for (const slug of ["clips", "fixhost", "fixfirst", "fixmail", "sample3", "sample2"]) {
       expect(reg(slug).studioRules, slug).toBeTruthy();
       const r = studioRules(varOf(slug), null);
       expect(r).toMatchObject({ cta_phrases: [], cta_link: "", ai_note: "ai_images", bar: 70, prices: false });
       expect(r.cta_phrases).toHaveLength(0);
-      // No other studio carries Porch & Party's link or towns.
-      expect(varOf(slug)).not.toMatch(/porchandparty|Memphis/i);
+      // No other studio carries the first studio's link or town.
+      expect(varOf(slug)).not.toMatch(/example\.com|Springfield/i);
     }
   });
   it("the generated wrangler.jsonc carries each studio's rules (no _why notes)", () => {
-    const w = readFileSync(path.join(ROOT, "wrangler.jsonc"), "utf8");
+    const w = fixtureWrangler();
     expect(w).toContain(`"STUDIO_RULES": ${JSON.stringify(varOf("sample1"))}`);
     expect(varOf("sample1")).not.toContain("_why");
   });
@@ -95,7 +95,7 @@ describe("the cut spec carries the rules, the playbook and each file's camera", 
     expect(by.ast_p2.exif_camera).toBe(false);
   });
   it("Settings → Your clips changes them; the owner's link is checked; the spec follows", async () => {
-    const h = await harness({ STUDIO_RULES: varOf("hadiyah") });
+    const h = await harness({ STUDIO_RULES: varOf("clips") });
     const got = await h.call("GET", "/api/settings/rules");
     expect(got.json.rules.cta_phrases).toEqual([]);
     expect((await h.call("PATCH", "/api/settings/rules", { cta_link: "not a link" })).status).toBe(422);

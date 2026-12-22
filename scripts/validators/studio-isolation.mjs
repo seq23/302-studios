@@ -51,7 +51,7 @@ export const parseJsonc = (text) => JSON.parse(text.replace(/^\s*\/\/.*$/gm, "")
 
 export default async function ({ root }) {
   const studio = await import(pathToFileURL(path.join(root, "scripts", "studio.mjs")).href);
-  const { studios } = studio.loadRegistry(root);
-  const cfg = parseJsonc(await readFile(path.join(root, "wrangler.jsonc"), "utf8"));
+  const { studios } = studio.loadEffectiveRegistry(root);
+  const cfg = parseJsonc(studio.effectiveWranglerText(root));
   return checkIsolation(studios, cfg);
 }

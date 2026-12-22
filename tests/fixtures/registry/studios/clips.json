@@ -1,0 +1,66 @@
+{
+  "slug": "clips",
+  "worker": "clipsfixture",
+  "hostname": "clips.fixture.example.test",
+  "appName": "Fixture Clips Studio",
+  "ownerName": "",
+  "theme": "slate",
+  "kind": "host-accounts",
+  "audienceTimezone": "America/Chicago",
+  "d1": {
+    "name": "fixture-clips-db"
+  },
+  "r2": {
+    "bucket": "fixture-clips-files"
+  },
+  "studioRules": {
+    "cta_phrases": [],
+    "cta_link": "",
+    "ai_note": "ai_images",
+    "clip_target": {
+      "min": 8,
+      "max": 15
+    },
+    "bar": 70,
+    "place_words": [],
+    "prices": false
+  },
+  "hostKeys": [
+    "OPENROUTER_API_KEY",
+    "RESEND_API_KEY",
+    "STUDIO_EMAIL_FROM"
+  ],
+  "weeklyCron": "20 12 * * 1",
+  "githubRepo": "example/fixture-host-repo",
+  "jobSecretOnHostRepo": true,
+  "hostSecrets": {
+    "GITHUB_DISPATCH_TOKEN": "gh-auth-token",
+    "OPENROUTER_API_KEY": "studio-file?:OPENROUTER_API_KEY",
+    "RESEND_API_KEY": "studio-file:RESEND_API_KEY",
+    "STUDIO_EMAIL_FROM": "studio-file:STUDIO_EMAIL_FROM"
+  },
+  "clipping": {
+    "on": true,
+    "running": true,
+    "postsPerAccountPerDay": 3
+  },
+  "aiBudget": 2000,
+  "hostStorageGb": 1,
+  "upgrades": {
+    "pausePosting": true,
+    "bulkCalendar": true,
+    "postCheck": true,
+    "smartFill": true,
+    "emailDigest": true,
+    "lanes": true,
+    "workView": true,
+    "keepPartly": true,
+    "calendarQueue": true,
+    "liveFeedback": true,
+    "brandExamples": true,
+    "longEdit": true,
+    "voiceWhenChosen": true,
+    "pinnedModels": true,
+    "clipBusiness": true
+  }
+}

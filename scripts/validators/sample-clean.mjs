@@ -38,7 +38,7 @@ export async function checkStudios({ studios, themes }, envBlock, secretPlan) {
 
 export default async function ({ root }) {
   const studio = await import(pathToFileURL(path.join(root, "scripts", "studio.mjs")).href);
-  const reg = studio.loadRegistry(root);
+  const reg = studio.loadEffectiveRegistry(root);
   const r = await checkStudios(reg, studio.envBlock, studio.secretPlan);
   // Everything that ships to every studio.
   const shipped = [...(await walk(path.join(root, "app"))), ...(await walk(path.join(root, "worker"))), ...(await walk(path.join(root, "shared"))), ...(await walk(path.join(root, "help", "guides"))), path.join(root, "help", "index.json"), ...(await walk(path.join(root, "public"))), ...(await walk(path.join(root, "migrations"))), path.join(root, "index.html")];

@@ -1,0 +1,91 @@
+{
+  "slug": "fixhost",
+  "worker": "fixhostfixture",
+  "hostname": "fixhost.fixture.example.test",
+  "appName": "Fixture Fixhost Studio",
+  "ownerName": "",
+  "theme": "slate",
+  "kind": "host-accounts",
+  "audienceTimezone": "America/Chicago",
+  "d1": {
+    "name": "fixture-fixhost-db",
+    "id": "00000000-0000-4000-8000-000000000002"
+  },
+  "r2": {
+    "bucket": "fixture-fixhost-files",
+    "s3": true
+  },
+  "studioRules": {
+    "cta_phrases": [],
+    "cta_link": "",
+    "ai_note": "ai_images",
+    "clip_target": {
+      "min": 8,
+      "max": 15
+    },
+    "bar": 70,
+    "place_words": [],
+    "prices": false
+  },
+  "hostKeys": [
+    "OPENROUTER_API_KEY",
+    "RESEND_API_KEY",
+    "STUDIO_EMAIL_FROM",
+    "FIRECRAWL_API_KEY",
+    "HUNTER_API_KEY"
+  ],
+  "weeklyCron": "40 12 * * 1",
+  "githubRepo": "example/fixture-host-repo",
+  "jobSecretOnHostRepo": true,
+  "hostSecrets": {
+    "GITHUB_DISPATCH_TOKEN": "gh-auth-token",
+    "OPENROUTER_API_KEY": "studio-file:OPENROUTER_API_KEY",
+    "RESEND_API_KEY": "studio-file:RESEND_API_KEY",
+    "STUDIO_EMAIL_FROM": "studio-file:STUDIO_EMAIL_FROM",
+    "FIRECRAWL_API_KEY": "studio-file:FIRECRAWL_API_KEY",
+    "HUNTER_API_KEY": "studio-file:HUNTER_API_KEY",
+    "FILES_S3_ENDPOINT": "studio-file:FILES_S3_ENDPOINT",
+    "FILES_S3_ACCESS_KEY_ID": "studio-file:FILES_S3_ACCESS_KEY_ID",
+    "FILES_S3_SECRET_ACCESS_KEY": "studio-file:FILES_S3_SECRET_ACCESS_KEY"
+  },
+  "photoPosts": {
+    "on": true,
+    "platforms": [
+      "facebook",
+      "instagram",
+      "tiktok"
+    ],
+    "headsUpHours": 24,
+    "postHour": 11
+  },
+  "whatsNew": {
+    "id": "2026-01-fixture",
+    "title": "New in your studio",
+    "lines": [
+      "A pretend line."
+    ]
+  },
+  "aiBudget": 3000,
+  "hostStorageGb": 0,
+  "clipping": {
+    "on": true,
+    "running": true,
+    "doItForMe": false
+  },
+  "upgrades": {
+    "pausePosting": true,
+    "bulkCalendar": true,
+    "postCheck": true,
+    "smartFill": true,
+    "emailDigest": true,
+    "lanes": true,
+    "workView": true,
+    "keepPartly": true,
+    "calendarQueue": true,
+    "liveFeedback": true,
+    "brandExamples": true,
+    "longEdit": true,
+    "voiceWhenChosen": true,
+    "pinnedModels": true
+  }
+}

@@ -18,7 +18,8 @@ import { marketplaceOf, PAYOUT_LINE, recordPayout, SUBMIT_LINE } from "@worker/l
 import { ESTIMATE_LABEL } from "@shared/clipping";
 import { parseUpgrades, UPGRADE_KEYS } from "@shared/upgrades";
 // @ts-expect-error plain .mjs module
-import { envBlock, loadRegistry, withClipsStudio, withUrls } from "../../scripts/studio.mjs";
+import { envBlock, withClipsStudio, withUrls } from "../../scripts/studio.mjs";
+import { fixtureRegistry } from "./helpers/registry";
 
 const BASE = "https://studio.example";
 const KEY = "YcLVEjArFviauClfN6thsYumeyr3wqfUT9D2VnMNTm0=";
@@ -120,8 +121,8 @@ describe("the clips studio a studio links to comes from the registry, never by h
     expect(s.clipsStudioUrl).toBeUndefined();
   });
 
-  it("Porch & Party links to the host's clips studio; every other studio has none", () => {
-    const { studios, themes } = loadRegistry();
+  it("a host studio links to the host's clips studio when its registry says so; every other studio has none (fixture studios)", () => {
+    const { studios, themes } = fixtureRegistry();
     const vars = (slug: string) => (envBlock(studios.find((s: { slug: string }) => s.slug === slug), themes) as { vars: Record<string, string> }).vars;
     const clips = studios.find((s: { slug: string }) => s.slug === "clips");
     expect(vars("sample1").CLIPS_STUDIO_URL).toBe(clips.url);
@@ -129,14 +130,14 @@ describe("the clips studio a studio links to comes from the registry, never by h
     for (const s of studios.filter((x: { slug: string }) => x.slug !== "sample1")) expect(vars(s.slug).CLIPS_STUDIO_URL).toBe("");
   });
 
-  it("the upgrades: clipsLink on for Porch & Party, clipBusiness on for the clips studio only", () => {
+  it("the upgrades: clipsLink on for the studio that links, clipBusiness on for the clips studio only", () => {
     expect(UPGRADE_KEYS).toEqual(expect.arrayContaining(["clipsLink", "clipBusiness"]));
-    const { studios, themes } = loadRegistry();
+    const { studios, themes } = fixtureRegistry();
     const up = (slug: string) => parseUpgrades((envBlock(studios.find((s: { slug: string }) => s.slug === slug), themes) as { vars: Record<string, string> }).vars.UPGRADES);
     expect(up("sample1").clipsLink).toBe(true);
     expect(up("sample1").clipBusiness).toBe(false);
     expect(up("clips").clipBusiness).toBe(true);
-    for (const slug of ["ashly", "hadiyah", "sample3", "sheila", "mercedes"]) {
+    for (const slug of ["fixhost", "fixfirst", "fixmail", "sample3", "sample2"]) {
       expect(up(slug).clipsLink).toBe(false);
       expect(up(slug).clipBusiness).toBe(false);
     }

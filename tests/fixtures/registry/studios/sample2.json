@@ -1,0 +1,46 @@
+{
+  "slug": "sample2",
+  "worker": "sample2fixture",
+  "hostname": "sample2.fixture.example.test",
+  "appName": "Fixture Second Client Studio",
+  "ownerName": "",
+  "theme": "slate",
+  "kind": "client",
+  "audienceTimezone": "America/New_York",
+  "d1": {
+    "name": "fixture-sample2-db",
+    "id": "00000000-0000-4000-8000-000000000005"
+  },
+  "r2": {
+    "bucket": "fixture-sample2-files"
+  },
+  "studioRules": {
+    "cta_phrases": [],
+    "cta_link": "",
+    "ai_note": "ai_images",
+    "clip_target": {
+      "min": 8,
+      "max": 15
+    },
+    "bar": 70,
+    "place_words": [],
+    "prices": false
+  },
+  "upgrades": {
+    "pausePosting": true,
+    "bulkCalendar": true,
+    "postCheck": true,
+    "smartFill": true,
+    "emailDigest": true,
+    "lanes": true,
+    "workView": true,
+    "keepPartly": true,
+    "calendarQueue": true,
+    "liveFeedback": true,
+    "brandExamples": true,
+    "longEdit": true,
+    "voiceWhenChosen": true,
+    "pinnedModels": true
+  },
+  "hostStorageGb": 0
+}

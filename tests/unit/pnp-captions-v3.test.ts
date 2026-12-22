@@ -97,11 +97,11 @@ describe("Review: Add a final photo (owner, 7 Nov 2026: it must END on the finis
 
 describe("no Pinterest for Porch & Party (owner, 7 Nov 2026: \"its too local\")", () => {
   it("P&P's photo posts never plan a pin, and Setup and the practice banner leave Pinterest out; a studio that pins keeps it", async () => {
-    const { readFileSync } = await import("node:fs");
     const { parsePhotoPosts } = await import("@shared/photoPosts");
     const { unusedServices } = await import("@worker/lib/practice");
     const { planPack } = await import("@worker/domain/photoPosts");
-    const reg = JSON.parse(readFileSync(`${process.cwd()}/studios/sample1.json`, "utf8"));
+    const { fixtureStudioRaw } = await import("./helpers/registry");
+    const reg = fixtureStudioRaw("sample1");
     const PHOTO_POSTS = JSON.stringify(reg.photoPosts);
     const cfg = parsePhotoPosts(PHOTO_POSTS);
     expect(cfg.on).toBe(true);

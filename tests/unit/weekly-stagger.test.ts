@@ -1,19 +1,19 @@
 // Schedule rebalance approved 1 Nov 2026: the live studios' Monday lanes are staggered 20 minutes
-// apart (05:00 / 05:20 / 05:40 / 06:00 Central Standard Time; Ashly Studio 06:20 from 2 Nov 2026) instead of all firing at 12:00 UTC.
+// apart instead of all firing at the same UTC minute. 302 ships no studios, so this runs on the pretend
+// registry in tests/fixtures/registry (five host studios, 20 minutes apart).
 // Cloudflare crons are UTC; the registry carries each studio's weeklyCron, gen writes it into
 // wrangler.jsonc, and the Worker reads every such Monday cron as the weekly lane.
-import path from "node:path";
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { laneFor } from "@worker/crons/index";
 // @ts-expect-error plain .mjs module
-import { cronsFor, loadRegistry } from "../../scripts/studio.mjs";
+import { cronsFor } from "../../scripts/studio.mjs";
+import { fixtureRegistry, fixtureWrangler } from "./helpers/registry";
 
-const WANT: Record<string, string> = { hadiyah: "0 11 * * 1", mercedes: "20 11 * * 1", sheila: "40 11 * * 1", sample1: "0 12 * * 1", ashly: "20 12 * * 1", clips: "40 12 * * 1" };
+const WANT: Record<string, string> = { sample1: "0 12 * * 1", clips: "20 12 * * 1", fixhost: "40 12 * * 1", fixfirst: "0 13 * * 1", fixmail: "20 13 * * 1" };
 
 describe("Monday lanes, staggered", () => {
-  const reg = loadRegistry(path.resolve(__dirname, "../.."));
-  const wrangler = JSON.parse(readFileSync(path.resolve(__dirname, "../../wrangler.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, ""));
+  const reg = fixtureRegistry();
+  const wrangler = JSON.parse(fixtureWrangler().replace(/^\s*\/\/.*$/gm, ""));
 
   it("each live studio carries its own weekly cron, in the registry and in wrangler.jsonc", () => {
     for (const [slug, cron] of Object.entries(WANT)) {
