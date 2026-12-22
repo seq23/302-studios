@@ -32,7 +32,7 @@ env:
 jobs:
   run:
     environment: reviewed-main
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'repository_dispatch')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
