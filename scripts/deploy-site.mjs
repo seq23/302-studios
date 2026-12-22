@@ -25,7 +25,7 @@ if (mig.status !== 0) stop("the team database migrations did not apply; nothing 
 const d = run(bin, ["deploy"], { env, cwd: "site", stdio: "inherit" });
 if (d.status !== 0) stop("the deploy failed");
 // /team answers with its login; the docs and admin never answer without a session (401); robots keeps /team out of search.
-const want = { "/": 200, "/privacy": 200, "/terms": 200, "/not-a-page": 404, "/team": 200, "/team/plan": 401, "/team/costs": 401, "/team/admin": 401 };
+const want = { "/": 200, "/privacy": 200, "/terms": 200, "/not-a-page": 404, "/team": 200, "/team/plan": 401, "/team/costs": 401, "/team/admin": 401, "/team/studios": 401 };
 for (let i = 0; i < 12; i++) {
   const got = await Promise.all(Object.keys(want).map((p) => fetch(HOST + p).then((r) => r.status).catch(() => 0)));
   if (Object.values(want).every((s, n) => s === got[n])) { console.log(`LIVE: ${HOST}`); process.exit(0); }

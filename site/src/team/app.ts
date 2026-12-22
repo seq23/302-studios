@@ -5,7 +5,8 @@ import { checkCode, consumeCode, devCodeField, mintCode, signSession, underIpLim
 import { activeMember, addMember, cleanEmail, createSession, endSession, ensureSeed, listMembers, purge, recentAudit, removeMember, sessionMember, setRole, SESSION_DAYS, type Role } from "./db";
 import { addedMail, canSend, codeMail, sendTeamMail, type TeamEnv } from "./mail";
 import { renderMarkdown } from "./markdown";
-import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage } from "./views";
+import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage, STUDIO_FLASH, studiosPage } from "./views";
+import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, STUDIOS, type Action, type Fetcher } from "./studios";
 
 export interface TeamDocs {
   plan: string;
@@ -76,6 +77,7 @@ interface Ctx {
   url: URL;
   local: boolean;
   secret: string;
+  f: Fetcher;
 }
 
 async function currentSession(c: Ctx): Promise<{ id: string; email: string; role: Role } | null> {
@@ -85,7 +87,7 @@ async function currentSession(c: Ctx): Promise<{ id: string; email: string; role
   return m ? { id, ...m } : null;
 }
 
-export async function handleTeam(request: Request, env: TeamEnv, docs: TeamDocs): Promise<Response> {
+export async function handleTeam(request: Request, env: TeamEnv, docs: TeamDocs, f: Fetcher = fetch): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const local = isLocalHost(url.hostname);
@@ -97,7 +99,7 @@ export async function handleTeam(request: Request, env: TeamEnv, docs: TeamDocs)
       ? json({ error: "not_configured", message: "The team login is not set up yet." }, 503)
       : respond(messagePage("Not set up yet", "The team login is not set up yet. Nobody can log in until it is."), 503);
   }
-  const c: Ctx = { request, env: { ...env, DB: db }, url, local, secret };
+  const c: Ctx = { request, env: { ...env, DB: db }, url, local, secret, f };
   try {
     return await route(c, path, docs);
   } catch (err) {
@@ -119,6 +121,7 @@ async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
       if (s) return redirect("/team/plan");
       return respond(loginPage(canSend(c.env, c.url.hostname) ? {} : { notice: NOT_SENDING }), 200);
     }
+    if (path.startsWith("/team/studios")) return studiosGet(c, path);
     if (path === "/team/plan" || path === "/team/costs" || path === "/team/admin") {
       const s = await currentSession(c);
       if (!s) return respond(loginPage({ notice: "Log in to read this." }), 401);
@@ -142,6 +145,7 @@ async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
     return redirect("/team", { "Set-Cookie": setCookie(c.local, "", 0) });
   }
   if (path.startsWith("/team/admin/")) return admin(c, path);
+  if (path === "/team/studios/act") return studiosAct(c);
   return respond(messagePage("Not found", "There is nothing at this address."), 404);
 }
 
@@ -224,4 +228,58 @@ async function admin(c: Ctx, path: string): Promise<Response> {
     return done(r === "done" ? "removed" : r, r === "last_owner" ? 409 : r === "missing" || r === "same" ? 404 : 200);
   }
   return respond(messagePage("Not found", "There is nothing at this address."), 404);
+}
+
+const OWNERS_ONLY = "<h1>Owners only</h1><p>Only an owner can see and change the studios. Ask one of the owners.</p>";
+
+async function owner(c: Ctx): Promise<{ s: { id: string; email: string; role: Role } } | Response> {
+  const s = await currentSession(c);
+  if (!s) return respond(loginPage({ notice: "Log in to read this." }), 401);
+  if (s.role !== "owner") return respond(docPage("Owners only", OWNERS_ONLY, s, "plan"), 403);
+  return { s };
+}
+
+async function studiosGet(c: Ctx, path: string): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  const key = c.env.TEAM_ADMIN_KEY;
+  if (path === "/team/studios") {
+    const rows = await Promise.all(STUDIOS.map(async (s) => ({ s, read: await readUsage(key, s, c.f) })));
+    const m = c.url.searchParams.get("m") ?? "";
+    const err = c.url.searchParams.get("err") ?? "";
+    return respond(studiosPage(o.s, rows, await recentStudioAudit(c.env.DB), err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined), 200);
+  }
+  const studio = findStudio(c.url.searchParams.get("slug") ?? undefined);
+  if (!studio || !key) return respond(messagePage("Not found", "There is nothing at this address."), 404);
+  if (path === "/team/studios/export") {
+    const r = await callStudio(key, studio, "GET", "/export", c.f).catch(() => null);
+    await studioAudit(c.env.DB, o.s.email, "export", studio.slug, Boolean(r?.ok));
+    if (!r?.ok) return redirect(`/team/studios?err=${encodeURIComponent("Could not download that studio's data just now. Try again in a minute.")}`);
+    const name = `${studio.slug}-data-${new Date().toISOString().slice(0, 10)}.json`;
+    // Each file gets its download link here (owner login needed to open it).
+    const data = (await r.json()) as { files?: { key: string; size: number; download?: string }[] };
+    for (const f of data.files ?? []) f.download = `${c.url.origin}/team/studios/file?slug=${encodeURIComponent(studio.slug)}&key=${encodeURIComponent(f.key)}`;
+    return new Response(JSON.stringify(data, null, 1), { status: 200, headers: { ...HEADERS, "Content-Type": "application/json", "Content-Disposition": `attachment; filename="${name}"` } });
+  }
+  if (path === "/team/studios/file") {
+    const k = c.url.searchParams.get("key") ?? "";
+    const r = await callStudio(key, studio, "GET", `/file?key=${encodeURIComponent(k)}`, c.f).catch(() => null);
+    if (!r?.ok) return respond(messagePage("Not found", "That file is not there."), 404);
+    return new Response(r.body, { status: 200, headers: { ...HEADERS, "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${k.split("/").pop()?.replace(/[^A-Za-z0-9._-]/g, "_") || "file"}"` } });
+  }
+  return respond(messagePage("Not found", "There is nothing at this address."), 404);
+}
+
+async function studiosAct(c: Ctx): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  const body = (await readBody(c.request)) ?? {};
+  const studio = findStudio(body.slug);
+  if (!studio) return redirect("/team/studios?m=unknown");
+  const action = body.action as Action;
+  if (!["pause", "resume", "delete", "cancel_delete"].includes(action)) return redirect("/team/studios?m=unknown");
+  if (action === "delete" && (body.confirm ?? "").trim() !== studio.slug) return redirect("/team/studios?m=confirm");
+  const r = await act(c.env.TEAM_ADMIN_KEY, studio, action, c.f);
+  await studioAudit(c.env.DB, o.s.email, action, studio.slug, r.ok);
+  return redirect(r.ok ? `/team/studios?m=${action}` : `/team/studios?err=${encodeURIComponent(r.message ?? "That did not work.")}`);
 }

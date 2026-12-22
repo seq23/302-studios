@@ -492,7 +492,16 @@ const regPath = (slug) => path.join(ROOT, "studios", `${slug}.json`);
 
 // ------------------------------------------------------------------ commands
 
+/**
+ * The studio list my302studio.com/team/studios shows (site/src/team/studios.json): public registry facts only
+ * (slug, name, address, sample or not), generated with wrangler.jsonc so the two never disagree. Pure.
+ */
+export function siteStudiosJson(reg) {
+  return `${JSON.stringify(reg.studios.map((s) => ({ slug: s.slug, name: s.appName, url: s.url, demo: s.demo === true })), null, 2)}\n`;
+}
+
 function gen() {
+  writeFileSync(path.join(ROOT, "site", "src", "team", "studios.json"), siteStudiosJson(loadRegistry()));
   writeFileSync(path.join(ROOT, "wrangler.jsonc"), wranglerConfig(loadRegistry()));
   console.log(`wrangler.jsonc: ${loadRegistry().studios.length} studios`);
 }
@@ -570,6 +579,8 @@ export function secretPlan(s) {
     // 302's own OpenRouter key for a client studio's AI (worker/lib/hostKeys.ts platformKeyFor), the same shared-file way.
     PLATFORM_OPENROUTER_API_KEY: PLATFORM_OPENROUTER,
     PLATFORM_EMAIL_FROM: `literal:${PLATFORM_FROM}`,
+    // Shared with my302studio.com's team area (site/src/team/studios.ts): signs the team's usage, pause, export and delete calls.
+    TEAM_ADMIN_KEY: "file:TEAM_ADMIN_KEY",
     // The owner's login email, from the studio's own 0600 file, never the public registry. A
     // host-run studio needs it; a client studio's owner claims hers through the invite link.
     OWNER_EMAIL: `${s.kind === "host-accounts" ? "studio-file" : "studio-file?"}:${OWNER_EMAIL_FILE}`,

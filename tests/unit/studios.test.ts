@@ -115,10 +115,10 @@ describe("guard (a): a client studio carries none of the host's identifiers", ()
     expect(r.items).toBeGreaterThanOrEqual(300);
   });
 
-  it("a sample's secret plan holds only its own generated secrets and the platform sender", () => {
+  it("a sample's secret plan holds only its own generated secrets, the platform sender and the 302 team's signing key", () => {
     for (const s of reg.studios.filter((x: { kind: string }) => x.kind === "client")) {
       const names = Object.keys(secretPlan(s));
-      expect(names.sort()).toEqual(["DEVELOPER_EMAIL", "JOB_SHARED_SECRET", "OWNER_EMAIL", "PLATFORM_EMAIL_FROM", "PLATFORM_OPENROUTER_API_KEY", "PLATFORM_RESEND_API_KEY", "SECRETS_KEY", "SESSION_SECRET"]);
+      expect(names.sort()).toEqual(["DEVELOPER_EMAIL", "JOB_SHARED_SECRET", "OWNER_EMAIL", "PLATFORM_EMAIL_FROM", "PLATFORM_OPENROUTER_API_KEY", "PLATFORM_RESEND_API_KEY", "SECRETS_KEY", "SESSION_SECRET", "TEAM_ADMIN_KEY"]);
       for (const n of names) expect(OWNER_KEY_NAMES).not.toContain(n);
       // A client's owner email is optional (claimed through the invite link); its own file, never the host's.
       expect(secretPlan(s).OWNER_EMAIL).toBe("studio-file?:OWNER_EMAIL");
