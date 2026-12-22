@@ -32,6 +32,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # Studios made at my302studio.com/team/new live only in the team database (this repo is public): read them
+      # back the same way deploy.yml does, so parity checks every studio deploy:all shipped, not only studio1.
+      - name: Handed-over client studios (signed read)
+        run: node scripts/fetch-private-registry.mjs
+        env:
+          TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}
       - name: Every studio on the deployed commit
         env:
           GH_TOKEN: ${{ github.token }}

@@ -575,3 +575,13 @@ describe("deploy and provision jobs", () => {
     expect(y).not.toMatch(/run:.*\$\{\{ *inputs/);
   });
 });
+
+describe("parity covers handed-over studios", () => {
+  it("parity.yml reads the private registry with the team key before it checks, like deploy.yml", () => {
+    const y = readFileSync(path.join(ROOT, ".github/workflows/parity.yml"), "utf8");
+    const read = y.indexOf("node scripts/fetch-private-registry.mjs");
+    expect(read).toBeGreaterThan(-1);
+    expect(read).toBeLessThan(y.indexOf("node scripts/parity-check.mjs"));
+    expect(y).toContain("TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}");
+  });
+});
