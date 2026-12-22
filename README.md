@@ -91,6 +91,13 @@ Evidence was read from the Sheila repo's docs, the secret NAMES bound on the `sh
 | ElevenLabs, connected editors | **Hadiyah's own** | Pasted in Sheila's app (Settings → Connect accounts) |
 | Instagram sign-in app (`META_APP_*`) | Not set (as Sheila); Setup if she wants it | No `META_APP_*` secret on `sheilastudio` |
 
+## Storage in 302: 302 supplies it (docs/302/PLAN.md item 5)
+
+A 302 client studio keeps its files in 302's own R2 bucket (`r2.bucket` in its registry entry), with
+`hostStorageGb: 10` (the 10 GB per client priced in `docs/302/COSTS-AND-SIGNUPS.md`; `HOST_STORAGE.maxClientGb`,
+`tests/unit/host-storage.test.ts`). Without it the Add page tells the client to bring her own storage and no
+upload works. The sample studio (`demo: true`) has none. The section below is the creator-studios rule it came from.
+
 ## Storage: every studio connects its own (owner, 21 Dec 2026)
 
 Owner, 21 Dec 2026: "all studios should have to connect their own storage too. i dont want them on my
@@ -111,7 +118,7 @@ which still applies to any studio given a share above 0.
 ## Storage: the host's shared share, or the creator's own
 
 Owner, 21 Nov 2026: "keep my storage way below free max" and "it needs to rotate out often". Each
-registry entry has `hostStorageGb` (var `HOST_STORAGE_GB`): its share of the host's R2, at most 1.5 GB,
+registry entry has `hostStorageGb` (var `HOST_STORAGE_GB`): its share of the host's R2, at most 1.5 GB (a 302 client: up to 10 GB of 302's own storage, below),
 all studios together under 4 GB (`tests/unit/host-storage.test.ts`); 0 = none (Hadiyah). On the host's
 storage, originals clear 7 days after their clips are made or 14 days after upload, whichever comes
 first (one heads-up email 3 days before when the studio has email), and an upload past the share is
@@ -299,6 +306,7 @@ host-accounts studios the `hostSecrets` in the entry. GitHub: `CLOUDFLARE_API_TO
 | (b) studio A's D1/R2 are never studio B's | validator `studio-isolation` | `tests/unit/studios.test.ts` |
 | (c) login is never "open" | validator `login-never-open` | `tests/unit/login.test.ts` |
 | (d) every feature without a key shows practice mode | `tests/unit/practice.test.ts` (an empty real studio through the real Worker: no 5xx, no vendor call) | `tests/unit/practice.test.ts` |
+| a 302 client studio holds only the Actions-only job key and the shared Google web client (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`); the sample studio holds nothing; any other host key is refused | `KEYS_ON_302_CLIENT` / `refusedHostKeys` (`scripts/lib/owner-identifiers.mjs`), validator `sample-clean`, the live key check in `studio:deploy` (`hostKeysBound`) | `tests/unit/google-keys-302.test.ts`, `tests/unit/host-keys-live.test.ts` |
 | the host's personal OpenRouter / Resend / Firecrawl / Hunter reach host-accounts studios only | `worker/lib/hostKeys.ts` (hydrate strips them on a client), `secretPlan` refusal, validator `host-keys-host-only` | `tests/unit/host-keys.test.ts` |
 | no owner email committed in the registry | validator `registry-no-emails` | `tests/unit/studios.test.ts` |
 | the host's former business name nowhere in the repo (every tracked file) | validator `no-host-brand` | `tests/unit/studios.test.ts` |

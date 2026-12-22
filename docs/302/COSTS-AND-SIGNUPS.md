@@ -25,7 +25,7 @@ The studios warn 302 when the month reaches $20 (to be built, `PLAN.md` gap 4).
 | --- | --- | --- |
 | Cloudflare | Has the account; needs the $5 plan and file storage turned on | Nothing |
 | OpenRouter (AI) | One account | Nothing |
-| Google (YouTube uploads and numbers) | One free project; Google must approve it | Clicks "Connect YouTube" |
+| Google (YouTube uploads and numbers) | Nothing new: the existing Google web client is shared by every studio (PLAN.md item 8) | Clicks "Connect YouTube" |
 | Firecrawl and Hunter (brand research) | One free account each, shared by all ten | Nothing |
 | Meta and Pinterest (extra stats, direct posting) | Later: one free app each; both need approval | Clicks "Connect" |
 | Buffer (posting) | Nothing | **Required.** Free for 3 channels with 10 scheduled posts each, then $5 a month per channel |

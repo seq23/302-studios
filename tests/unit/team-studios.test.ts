@@ -140,6 +140,20 @@ describe("/team/studios", () => {
     await call("POST", "/team/studios/act", { slug: "acme", action: "cancel_delete" }, o);
     expect((await state()).deleteAt).toBeNull();
   });
+  it("reset to unclaimed needs the typed short name, is never offered for the sample, and says why a used studio is refused", async () => {
+    const o = await login(O1);
+    expect((await call("POST", "/team/studios/act", { slug: "acme", action: "reset", confirm: "nope" }, o)).headers.get("location")).toBe("/team/studios?m=confirm");
+    expect(studioDb.raw.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
+    expect((await call("POST", "/team/studios/act", { slug: "demo", action: "reset", confirm: "demo" }, o)).headers.get("location")).toBe("/team/studios?m=unknown");
+    studioDb.raw.exec("INSERT INTO assets (id, dump_id, file_name, mime_type, r2_key) VALUES ('a9', 'd1', 'client-talk.mp4', 'video/mp4', 'k')");
+    const used = await call("POST", "/team/studios/act", { slug: "acme", action: "reset", confirm: "acme" }, o);
+    expect(decodeURIComponent(used.headers.get("location")!)).toMatch(/used for real/);
+    expect(studioDb.raw.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
+    studioDb.raw.exec("UPDATE assets SET file_name = 'TEST-10min.mp4'");
+    expect((await call("POST", "/team/studios/act", { slug: "acme", action: "reset", confirm: "acme" }, o)).headers.get("location")).toBe("/team/studios?m=reset");
+    expect(studioDb.raw.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 0 });
+    expect((await r2.FILES.list({})).objects).toHaveLength(0);
+  });
   it("a studio that is down changes nothing and says so", async () => {
     const o = await login(O1);
     reachable = false;

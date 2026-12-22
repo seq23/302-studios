@@ -24,7 +24,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, 
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { OWNER_KEY_NAMES } from "./lib/owner-identifiers.mjs";
+import { refusedHostKeys } from "./lib/owner-identifiers.mjs";
 import { privateDirOf, readPrivateEntries } from "./lib/private-registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -604,6 +604,11 @@ function secretNames(slug) {
 export const HOST_FALLBACK_SECRETS = ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"];
 
 /** The secrets a studio carries, by name → where the value comes from. Pure (no values). Refuses a client studio a host fallback key. */
+/** Guard (a), live: the host keys a client studio's Worker holds that it may not (scripts/lib/owner-identifiers.mjs KEYS_ON_302_CLIENT names what a *.my302studio.com client may carry). */
+export function hostKeysBound(s, names) {
+  return refusedHostKeys(s, names);
+}
+
 export function secretPlan(s) {
   if (s.demo === true) return {}; // the sample studio binds no secret at all (worker/lib/demo.ts demoEnv)
   const plan = {
@@ -851,7 +856,7 @@ async function deploy(target) {
       // The sample studio binds no secret at all (smokeDemo proved it); nothing more to check.
     } else if (s.kind === "client") {
       // Guard (a), live: a client studio's Worker holds none of the host's keys as secrets.
-      const bound = [...secretNames(s.slug)].filter((n) => OWNER_KEY_NAMES.includes(n));
+      const bound = hostKeysBound(s, secretNames(s.slug));
       if (bound.length) throw new Error(`${s.slug}: the host's key(s) ${bound.join(", ")} are bound as secrets on a client studio. Remove them: npx wrangler secret delete <NAME> --env ${s.slug}`);
     } else {
       // Live, host-accounts: no host fallback key beyond the ones pinned for this studio (hostKeys).
@@ -1079,6 +1084,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     invite: () => invite(arg),
     "start-over": () => startOverCmd(arg, process.argv[4]),
     niche: () => opsCall(arg, "niche", {}),
+    "weekly-recap": () => opsCall(arg, "weekly-recap", {}),
     "finish-cut": () => finishCutCmd(arg, process.argv[4]),
     // A cut dump's words written again with no new cut (worker/routes/ops.ts rewrite-words).
     "rewrite-words": () => {

@@ -125,14 +125,15 @@ const STUDIO_MSG: Record<string, string> = {
   resume: "Resumed. The studio works again.",
   delete: "Set to delete. The studio is paused now, and every file and record is deleted on the date shown.",
   cancel_delete: "Delete cancelled. The studio is still paused: resume it when you are ready.",
-  confirm: "To delete, type the studio's short name exactly as shown.",
+  reset: "Reset. The studio is back to an unclaimed slot: mint its new invite with npm run studio:invite <slug>.",
+  confirm: "To delete or reset, type the studio's short name exactly as shown.",
   unknown: "That studio is not on the list.",
 };
 
 
 const size = (b: number | null) => (b == null ? "unknown" : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.round(b / 1e3)} KB`);
 const n = (x: number | null) => (x == null ? "unknown" : String(x));
-const SA: Record<string, string> = { pause: "paused", resume: "resumed", delete: "set to delete", cancel_delete: "cancelled the delete of", export: "downloaded" };
+const SA: Record<string, string> = { pause: "paused", resume: "resumed", delete: "set to delete", cancel_delete: "cancelled the delete of", reset: "reset to unclaimed", export: "downloaded" };
 
 const HANDOVER_MSG: Record<string, string> = {
   started: "Started. The studio is being made now. This page shows each step; the invite goes to the owner when it is live.",
@@ -208,6 +209,8 @@ export function studiosPage(user: { email: string; role: Role }, rows: { s: Stud
         else {
           acts.push(u.state.paused ? btn("resume", "Resume") : btn("pause", "Pause"));
           acts.push(`<details class="rm"><summary class="btn2 danger">Delete</summary><form method="post" action="/team/studios/act">${hidden}<input type="hidden" name="action" value="delete"><p>The studio is paused now. In 30 days every file and record in it is deleted for good. You can cancel until then. Download its data first.</p><label for="c-${esc(s.slug)}">Type <b>${esc(s.slug)}</b> to confirm</label><input id="c-${esc(s.slug)}" name="confirm" autocapitalize="none" autocomplete="off" required><button class="btn2 danger" type="submit">Delete in 30 days</button></form></details>`);
+          if (!s.demo)
+            acts.push(`<details class="rm"><summary class="btn2 danger">Reset to unclaimed</summary><form method="post" action="/team/studios/act">${hidden}<input type="hidden" name="action" value="reset"><p>Only for a studio 302 used for its own tests: its owner, logins and every test video, clip and email are deleted now, and it waits for a new client's invite. A studio used for real is refused.</p><label for="r-${esc(s.slug)}">Type <b>${esc(s.slug)}</b> to confirm</label><input id="r-${esc(s.slug)}" name="confirm" autocapitalize="none" autocomplete="off" required><button class="btn2 danger" type="submit">Reset now</button></form></details>`);
         }
       }
       return `<li class="row">${head}${facts}<div class="acts">${acts.join("")}</div></li>`;

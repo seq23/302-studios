@@ -14,6 +14,9 @@
 //   niche       the niche research now when it is due (no playbook yet, or the Brand Profile changed):
 //               the same rule as the daily lane (worker/lib/niche.ts monthlyNicheRefresh).
 //               `node scripts/studio.mjs niche <slug>`
+//   weekly-recap  the Monday recap email now, the same function the Monday lane runs (worker/crons/weekly.ts
+//               weeklyRecap), to the studio's own notify list only; skipped when the week had nothing in it.
+//               `node scripts/studio.mjs weekly-recap <slug>`
 //   rewrite-words  a cut dump's New clips get their words written again, now, in her voice, with no new
 //               cut (no second "Clips ready" email); a clip whose old hook was in its picture is
 //               re-rendered in the same look (worker/lib/rewriteWords.ts). Optional clip numbers.
@@ -37,6 +40,7 @@ import { servicesOf } from "@shared/services";
 import { startOver } from "./dumps";
 import { PROFILE_IN_USE } from "../lib/profileInUse";
 import { monthlyNicheRefresh } from "../lib/niche";
+import { weeklyRecap } from "../crons/weekly";
 import { rewriteDumpWords } from "../lib/rewriteWords";
 import { OPS_WORDS_BUDGET_MS, wordsPass } from "../lib/wordsPass";
 import { ENGINE_PREFIX, importEnginePack, type EnginePackInput } from "../lib/photoPosts";
@@ -80,6 +84,14 @@ ops.post("/niche", async (c) => {
   if (text === null) return fail(c, 401, "Bad signature.");
   const r = await monthlyNicheRefresh(c.env);
   await recordEvent(c.env.DB, "niche.ops_refresh", null, { dispatched: r.dispatched }, OPS_ACTOR);
+  return c.json({ ok: true, ...r });
+});
+
+ops.post("/weekly-recap", async (c) => {
+  const text = await signedBody(c);
+  if (text === null) return fail(c, 401, "Bad signature.");
+  const r = await weeklyRecap(c.env);
+  await recordEvent(c.env.DB, "weekly.ops_recap", null, r, OPS_ACTOR);
   return c.json({ ok: true, ...r });
 });
 

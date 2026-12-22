@@ -199,6 +199,7 @@ cat "${CS_SECRETS_DIR:-$HOME/.config/302-studios/secrets}/PLATFORM_RESEND_API_KE
 | `FIRECRAWL_API_KEY` | secret file `hadiyah/FIRECRAWL_API_KEY` (host's personal Firecrawl) | hadiyah only |
 | `HUNTER_API_KEY` | secret file `hadiyah/HUNTER_API_KEY` (host's personal Hunter) | hadiyah only |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | secret files `HADIYAH_GOOGLE_CLIENT_ID` / `HADIYAH_GOOGLE_CLIENT_SECRET` when present (named stop 1) | hadiyah |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (302) | shared secret files `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in the secrets folder (0600): the ONE Google web client "Sheila Studio production web" (project `sheilastudio-staging-p0`; its redirect `https://my302studio.com/api/oauth/google/callback` was added 22 Dec 2026, `site/src/oauthRelay.ts` hands the answer to the right studio). A new 302 client studio gets both: add `"GOOGLE_CLIENT_ID": "file:GOOGLE_CLIENT_ID"` and `"GOOGLE_CLIENT_SECRET": "file:GOOGLE_CLIENT_SECRET"` to its `hostSecrets`, then `npm run studio:secrets <slug> -- --only=GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET`. Allowed only on a `*.my302studio.com` client (list: `KEYS_ON_302_CLIENT`, `scripts/lib/owner-identifiers.mjs`); never the sample studio | every 302 client studio |
 
 The five host-key files live in `~/.config/302-studios/secrets/hadiyah/` (0600). A client studio
 never carries them: `secretPlan` refuses them and the Worker strips them on a client even if set

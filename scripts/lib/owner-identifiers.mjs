@@ -39,6 +39,21 @@ export const hashId = (id) => createHash("sha256").update(`owner-id:${id}`).dige
  */
 export const OWNER_KEY_NAMES = ["RESEND_API_KEY", "YOUTUBE_API_KEY", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "META_APP_ID", "META_APP_SECRET", "GITHUB_DISPATCH_TOKEN", "OPENROUTER_API_KEY", "FIRECRAWL_API_KEY", "BUFFER_API_KEY", "BUFFER_ACCESS_TOKEN", "HUNTER_API_KEY", "ELEVENLABS_API_KEY"];
 
+/**
+ * The only host-key names a 302 CLIENT studio (a *.my302studio.com hostname that is not the sample studio) may hold as
+ * Worker secrets: the Actions-only job key (302 runs every client's cut jobs on its own repository) and the ONE shared
+ * Google web client "Sheila Studio production web" (owner, 22 Dec 2026: "Add my302studio.com to the Google app"; its
+ * redirect is https://my302studio.com/api/oauth/google/callback, handed on by site/src/oauthRelay.ts). Any other
+ * host key, and these on any other studio, stays refused.
+ */
+export const KEYS_ON_302_CLIENT = Object.freeze(["GITHUB_DISPATCH_TOKEN", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]);
+
+/** Which of these secret names a client studio may NOT hold (host keys outside what its place allows). Pure. */
+export function refusedHostKeys(s, names) {
+  const on302 = s?.demo !== true && String(s?.hostname ?? "").endsWith(".my302studio.com");
+  return [...names].filter((n) => OWNER_KEY_NAMES.includes(n) && !(on302 && KEYS_ON_302_CLIENT.includes(n)));
+}
+
 /** Every hit of a host identifier in a text. Pure. */
 export function findIdentifiers(text) {
   const hits = [];

@@ -51,6 +51,12 @@ export const FILES = {
  */
 export const HOST_STORAGE = {
   maxStudioGb: 1.5,
+  /**
+   * A 302 client studio's share of 302's own storage (docs/302/PLAN.md item 5: "302 supplies email, AI,
+   * storage and cutting"; docs/302/COSTS-AND-SIGNUPS.md: 10 GB per client). Set in the client's registry
+   * entry (`hostStorageGb`); the highest any var may set. A missing var stays at maxStudioGb.
+   */
+  maxClientGb: 10,
   totalGb: 4,
   rawAfterClipsDays: 7,
   rawAfterUploadDays: 14,
@@ -67,7 +73,7 @@ export type FilesPlace = "own" | "host" | "none";
 export function hostCapBytes(env: { HOST_STORAGE_GB?: string }): number {
   const raw = env.HOST_STORAGE_GB;
   const gb = raw === undefined || raw === "" ? HOST_STORAGE.maxStudioGb : Number(raw);
-  return Number.isFinite(gb) ? Math.round(Math.min(Math.max(gb, 0), HOST_STORAGE.maxStudioGb) * GB) : 0;
+  return Number.isFinite(gb) ? Math.round(Math.min(Math.max(gb, 0), HOST_STORAGE.maxClientGb) * GB) : 0;
 }
 
 /** Where new files go (hydrate sets FILES_PLACE; without it, the host's share decides). Pure. */

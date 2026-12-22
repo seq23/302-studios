@@ -35,8 +35,12 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
 5. **Less setup:** 302 supplies email, AI, storage and cutting. A client connects Buffer and their channels.
 6. **Logins:** a 302 team login, and clients are told who can see their files.
 7. **No campaign Clipping in 302** (owner, 21 Dec 2026: "clipping is aobut clipping other people's content and making moneny off of it; the studio itself creates clips fo the user's content"). 302 clients get clips cut from their own uploads, which the studio already does. The Clipping tab, its campaign jobs and auto-posting are switched off in every 302 studio's config; the code stays, retired, never deleted.
-8. **YouTube sign-in** approved by Google under 302's name. Until then, clients post through Buffer or
-   download the full video.
+8. **YouTube sign-in** runs on the owner's existing Google web client "Sheila Studio production web" (project
+   `sheilastudio-staging-p0`), whose redirect `https://my302studio.com/api/oauth/google/callback` was added
+   22 Dec 2026 (owner: "Add my302studio.com to the Google app"). Every 302 client studio holds its ID and secret
+   as the host secrets `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (0600 files in the host's secrets folder, set by
+   `npm run studio:secrets <slug>`); the sample studio holds no secret. A client may still paste its own Google app
+   on Setup, which replaces this one for that studio. Buffer or downloading the full video stay the fallback.
    Every 302 studio signs in through ONE return address, `https://my302studio.com/api/oauth/google/callback`,
    which the site hands to the right studio (`site/src/oauthRelay.ts`), so the Google app lists that one address
    and a new studio never needs a change in Google's console.

@@ -45,31 +45,136 @@
   "deal_fit": "Kitchen, coffee, pantry, cookware, home.",
   "ctas": "Save this for your next weeknight."
  },
- "cta": "Save this for your next weeknight.",
- "hashtags": "#weeknightdinner #coffeeathome #mealprep",
  "fitReason": "Fits your Weeknight recipes theme",
  "prospectReason": "Home brand",
+ "subjects": {
+  "dinner": {
+   "hashtags": "#weeknightdinner #mealprep #homecooking",
+   "cta": "Save this for your next weeknight.",
+   "tags": [
+    "weeknightdinner",
+    "mealprep",
+    "homecooking"
+   ]
+  },
+  "coffee": {
+   "hashtags": "#coffeeathome #morningcoffee #pourover",
+   "cta": "Save this for your next slow morning.",
+   "tags": [
+    "coffeeathome",
+    "morningcoffee",
+    "pourover"
+   ]
+  },
+  "breakfast": {
+   "hashtags": "#breakfastathome #slowmorning #eggs",
+   "cta": "Save this for your next slow weekend.",
+   "tags": [
+    "breakfastathome",
+    "slowmorning",
+    "eggs"
+   ]
+  },
+  "baking": {
+   "hashtags": "#bakingathome #fromscratch #homebaker",
+   "cta": "Save this for your next baking day.",
+   "tags": [
+    "bakingathome",
+    "fromscratch",
+    "homebaker"
+   ]
+  },
+  "cozy": {
+   "hashtags": "#cozyathome #slowliving #homedessert",
+   "cta": "Save this for your next night in.",
+   "tags": [
+    "cozyathome",
+    "slowliving",
+    "homedessert"
+   ]
+  }
+ },
  "topics": [
-  "Weeknight pasta",
-  "Sunday meal prep",
-  "Pour-over coffee at home",
-  "Cozy fall kitchen reset",
-  "Thanksgiving side dishes",
-  "Holiday cookie night",
-  "Iced latte at home",
-  "Slow Saturday breakfast",
-  "Back-to-school lunches",
-  "Sheet pan dinner",
-  "Spring pantry clean-out",
-  "Five-minute morning coffee",
-  "Farmers market dinner",
-  "Easy soup season",
-  "Fresh bread at home",
-  "Birthday dinner at home",
-  "Summer salad night",
-  "Leftovers made new",
-  "Cold brew for the week",
-  "Cozy night in cocoa"
+  {
+   "t": "Weeknight pasta",
+   "subject": "dinner"
+  },
+  {
+   "t": "Sunday meal prep",
+   "subject": "dinner"
+  },
+  {
+   "t": "Pour-over coffee at home",
+   "subject": "coffee"
+  },
+  {
+   "t": "Cozy fall evening at home",
+   "subject": "cozy"
+  },
+  {
+   "t": "Thanksgiving side dishes",
+   "subject": "dinner"
+  },
+  {
+   "t": "Holiday cookie night",
+   "subject": "baking"
+  },
+  {
+   "t": "Slow Sunday coffee",
+   "subject": "coffee"
+  },
+  {
+   "t": "Slow Saturday breakfast",
+   "subject": "breakfast"
+  },
+  {
+   "t": "Back-to-school lunches",
+   "subject": "dinner"
+  },
+  {
+   "t": "Sheet pan dinner",
+   "subject": "dinner"
+  },
+  {
+   "t": "Dumpling night",
+   "subject": "baking"
+  },
+  {
+   "t": "Five-minute morning coffee",
+   "subject": "coffee"
+  },
+  {
+   "t": "Farmers market dinner",
+   "subject": "dinner"
+  },
+  {
+   "t": "Easy soup season",
+   "subject": "dinner"
+  },
+  {
+   "t": "Fresh bread at home",
+   "subject": "baking"
+  },
+  {
+   "t": "Birthday dessert at home",
+   "subject": "cozy"
+  },
+  {
+   "t": "Summer salad night",
+   "subject": "dinner"
+  },
+  {
+   "t": "Sunday brunch eggs",
+   "subject": "breakfast"
+  },
+  {
+   "t": "Leftovers made new",
+   "subject": "dinner"
+  },
+  {
+   "t": "Cozy night in dessert",
+   "subject": "cozy"
+  }
  ],
  "hooks": [
   "My {t} in 60 seconds",

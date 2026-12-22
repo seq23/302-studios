@@ -284,8 +284,9 @@ async function studiosAct(c: Ctx): Promise<Response> {
   const studio = findStudio(body.slug, withHandovers(await listHandovers(c.env.DB)));
   if (!studio) return redirect("/team/studios?m=unknown");
   const action = body.action as Action;
-  if (!["pause", "resume", "delete", "cancel_delete"].includes(action)) return redirect("/team/studios?m=unknown");
-  if (action === "delete" && (body.confirm ?? "").trim() !== studio.slug) return redirect("/team/studios?m=confirm");
+  if (!["pause", "resume", "delete", "cancel_delete", "reset"].includes(action)) return redirect("/team/studios?m=unknown");
+  if (action === "reset" && studio.demo) return redirect("/team/studios?m=unknown");
+  if ((action === "delete" || action === "reset") && (body.confirm ?? "").trim() !== studio.slug) return redirect("/team/studios?m=confirm");
   const r = await act(c.env.TEAM_ADMIN_KEY, studio, action, c.f);
   await studioAudit(c.env.DB, o.s.email, action, studio.slug, r.ok);
   return redirect(r.ok ? `/team/studios?m=${action}` : `/team/studios?err=${encodeURIComponent(r.message ?? "That did not work.")}`);
