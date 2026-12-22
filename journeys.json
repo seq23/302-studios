@@ -10,8 +10,8 @@
       "must": true,
       "steps": [
         { "go": "/" },
-        { "see": "One 22-minute vlog became 9 posts" },
-        { "tap": "See a sample studio" },
+        { "see": "Film once. Post all week." },
+        { "tap": "Or open the sample studio" },
         { "see": "Sample studio, pretend data." },
         { "see": "9 new posts to look at" }
       ]
