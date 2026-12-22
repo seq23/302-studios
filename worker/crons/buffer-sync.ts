@@ -21,7 +21,7 @@ import { POST_TEXT_COLUMNS } from "../lib/postText";
 import { holdTooLong, overrideOf, prepareSend } from "../lib/postSend";
 import { readSettings } from "../routes/settings";
 import { bufferRequests, getBuffer, type BufferChannel, type BufferClient, type BufferFacebookPage } from "../services/buffer";
-import { emailFrame, sendEmail } from "../services/email";
+import { emailFrame, hasCloudflareMail, sendEmail } from "../services/email";
 import { checkEditor, checkFirecrawl, checkHunter, checkOpenRouter, type KeyCheck } from "../services/keychecks";
 import { API_EDITORS } from "../domain/editors";
 import { writeEditorCheckLight } from "../lib/editorJobs";
@@ -139,7 +139,7 @@ const CONNECTION_COPY: Record<string, { title: string; steps: string[]; guide: s
   [CHANNEL_HEALTH_NAME.instagram]: { title: "Instagram in Buffer", steps: ["Open Buffer and go to Channels.", "Next to Instagram press Reconnect.", "Log in to Instagram and press Allow."], guide: "reconnect-an-account" },
   [CHANNEL_HEALTH_NAME.youtube]: { title: "YouTube in Buffer", steps: ["Open Buffer and go to Channels.", "Next to YouTube press Reconnect.", "Log in to Google, pick your channel and press Allow."], guide: "reconnect-an-account" },
   meta: { title: "Instagram stats", steps: ["In your dashboard open Settings, Connect accounts.", "Under Instagram stats press Reconnect.", "Log in to Instagram and pick your account."], guide: "reconnect-meta" },
-  youtube: { title: "YouTube (full videos)", steps: ["In your dashboard open Settings, Connect accounts.", "Under YouTube · full videos tap Reconnect YouTube.", "Pick your Google account, tap Advanced, then Go to workers.dev (unsafe), then Continue. Until then your full videos wait on Home under Upload it yourself."], guide: "reconnect-youtube" },
+  youtube: { title: "YouTube (full videos)", steps: ["In your dashboard open Settings, Connect accounts.", "Under YouTube · full videos tap Reconnect YouTube.", "Pick your Google account. If Google says it has not verified the app, tap Advanced, then Go to (your studio's address) (unsafe), then Continue. Until then your full videos wait on Home under Upload it yourself."], guide: "reconnect-youtube" },
   google: { title: "YouTube stats", steps: ["In your dashboard open Settings, Connect accounts.", "Under YouTube stats press Reconnect.", "Log in to Google and pick your channel."], guide: "reconnect-google" },
   tiktok: { title: "TikTok stats", steps: ["In your dashboard open Settings, Connect accounts.", "Under TikTok stats press Reconnect.", "Log in to TikTok and press Allow."], guide: "reconnect-tiktok" },
   openrouter: { title: "The AI (OpenRouter)", steps: ["Open OpenRouter and go to Keys.", "Create a new key and copy it.", "In your dashboard open Settings, Connect accounts, paste it under OpenRouter and press Check key."], guide: "reconnect-openrouter" },
@@ -473,7 +473,9 @@ export async function serviceHealthRows(env: Env): Promise<void> {
   // The last real send decides: a refused one keeps the red light sendEmail wrote (with Resend's
   // reason) instead of this check painting it green because a key exists.
   const lastMail = fake ? null : await env.DB.prepare("SELECT provider_id FROM emails_sent ORDER BY sent_at DESC LIMIT 1").first<{ provider_id: string | null }>();
-  if (!fake && !env.RESEND_API_KEY) await setHealth(env.DB, "Email (Resend)", "grey", "Practice mode · emails are listed here, not sent. Set up Email on Setup.", "setup-email");
+  // A 302 studio sends through Cloudflare Email (no Resend key): that is real sending, not practice
+  // (22 Dec 2026: studio1's light said "Practice mode, not sent" while its emails arrived).
+  if (!fake && !env.RESEND_API_KEY && !hasCloudflareMail(env)) await setHealth(env.DB, "Email (Resend)", "grey", "Practice mode · emails are listed here, not sent. Set up Email on Setup.", "setup-email");
   else if (lastMail && !lastMail.provider_id) {
     const row = await env.DB.prepare("SELECT light FROM health WHERE name = 'Email (Resend)'").first<{ light: string }>();
     if (row?.light !== "red") await setHealth(env.DB, "Email (Resend)", "red", "The last email was not delivered", "connect-resend");

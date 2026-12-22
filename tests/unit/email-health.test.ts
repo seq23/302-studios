@@ -56,3 +56,18 @@ describe("Email (Resend) light follows the last real send", () => {
     expect(light()).toBeUndefined();
   });
 });
+
+// 22 Dec 2026: studio1 (a 302 studio: Cloudflare Email, no Resend key) showed "Practice mode · emails are listed here,
+// not sent" while its sign-in email reached a client inbox.
+describe("a studio that sends through Cloudflare Email is not in practice mode", () => {
+  it("the daily check paints it green, not grey practice", async () => {
+    env = { ...env, RESEND_API_KEY: undefined, STUDIO_EMAIL_ADDRESS: "login@my302studio.com", EMAIL: { send: vi.fn(async () => ({})) } } as unknown as Env;
+    await serviceHealthRows(env);
+    expect(light()).toMatchObject({ light: "green", note: "Ready to send" });
+  });
+  it("with neither Resend nor Cloudflare Email it is still practice", async () => {
+    env = { ...env, RESEND_API_KEY: undefined } as unknown as Env;
+    await serviceHealthRows(env);
+    expect(light()).toMatchObject({ light: "grey" });
+  });
+});
