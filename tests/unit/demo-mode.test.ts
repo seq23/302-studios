@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 // The sample studio (Nova Bellamy's pretend studio, registry `demo: true`; worker/lib/demo.ts). Her order, 21 Dec 2026:
 // "a sample studio needs to be fucking open so anyone with a link can see it". Open means: no login, and
 // nothing real reachable. Each test below breaks one promise on purpose in its mutation (PR body).
@@ -17,7 +18,7 @@ import { sqliteD1 } from "./helpers/sqlite-d1";
 // @ts-expect-error plain .mjs, no types
 import { checkPersona, checkRemoteDemoTarget, demoSql, loadManifest, loadPersona, ACCOUNT_SHA256 } from "../../scripts/demo/reset.mjs";
 // @ts-expect-error plain .mjs, no types
-import { assignMedia, mediaProblems } from "../../scripts/demo/media.mjs";
+import { assignMedia, mediaProblems, voiceOverPath } from "../../scripts/demo/media.mjs";
 // @ts-expect-error plain .mjs, no types
 import { demoWranglerText, loadRegistry } from "../../scripts/studio.mjs";
 // @ts-expect-error plain .mjs, no types
@@ -221,6 +222,16 @@ describe("Nova's year", () => {
     expect(missing).toEqual(["cover"]);
     expect(mediaProblems({ ...manifest, sources: [src] }, out, missing).join()).toMatch(/no stock source for kind: cover[\s\S]*over the 2 GB/);
     expect(mediaProblems({ ...manifest, sources: [{ ...src, author: "" }] }, [], []).join()).toMatch(/lacks file, url, author/);
+  });
+  it("no demo clip is silent: every clip and mix names a spoken voice that is in the repo", () => {
+    const manifest = loadManifest();
+    const clips = manifest.sources.filter((s: { kind: string }) => s.kind === "clip" || s.kind === "mix");
+    expect(clips.length).toBeGreaterThan(0);
+    for (const c of clips) expect(existsSync(voiceOverPath(c))).toBe(true);
+    const src = { file: "a.mp4", url: "https://x", author: "A", licence: "Pexels", date: "2026-12-21", kind: "clip", bytes: 1 };
+    expect(mediaProblems({ ...manifest, sources: [src] }, [], []).join()).toMatch(/has no voiceOver/);
+    expect(mediaProblems({ ...manifest, sources: [{ ...src, voiceOver: "nope.mp3" }] }, [], []).join()).toMatch(/not in scripts\/demo\/assets\/voice/);
+    expect(voiceOverPath({ ...src, kind: "cover" })).toBeNull();
   });
 });
 

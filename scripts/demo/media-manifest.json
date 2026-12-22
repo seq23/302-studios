@@ -1,5 +1,5 @@
 {
-  "note": "Every file in the sample studio's R2 bucket is faceless free stock (Pexels or Pixabay licence) listed in `sources` with its URL, author, licence and date. A real face only later, from a 302-filmed person with a signed release. Picked 22 Dec 2026: hands-only kitchen and coffee clips (each thumbnail checked for faces), Pixabay music; narration and voice slots are real spoken voices: 45-second public-domain LibriVox cookbook readings cut into scripts/demo/assets/voice/; the doc is our own one-page brand guide in scripts/demo/assets/.",
+  "note": "Every file in the sample studio's R2 bucket is faceless free stock (Pexels or Pixabay licence) listed in `sources` with its URL, author, licence and date. A real face only later, from a 302-filmed person with a signed release. Picked 22 Dec 2026: hands-only kitchen and coffee clips (each thumbnail checked for faces), Pixabay music; narration and voice slots are real spoken voices: 45-second public-domain LibriVox cookbook readings cut into scripts/demo/assets/voice/; the doc is our own one-page brand guide in scripts/demo/assets/. Every clip and mix gets a spoken voice: the upload mixes one of the LibriVox readings in scripts/demo/assets/voice (named by voiceOver) under the stock footage, so no demo clip is silent.",
   "covers": [
     "clips/",
     "full/",
@@ -20,7 +20,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1097437,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-01.mp3"
     },
     {
       "kind": "clip",
@@ -31,7 +32,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 5104175,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-02.mp3"
     },
     {
       "kind": "clip",
@@ -42,7 +44,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 2391214,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-03.mp3"
     },
     {
       "kind": "clip",
@@ -53,7 +56,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1265172,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-04.mp3"
     },
     {
       "kind": "clip",
@@ -64,7 +68,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 2962771,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-05.mp3"
     },
     {
       "kind": "clip",
@@ -75,7 +80,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 2237233,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-01.mp3"
     },
     {
       "kind": "clip",
@@ -86,7 +92,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 947483,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-02.mp3"
     },
     {
       "kind": "clip",
@@ -97,7 +104,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1722039,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-03.mp3"
     },
     {
       "kind": "clip",
@@ -108,7 +116,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1385353,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-04.mp3"
     },
     {
       "kind": "clip",
@@ -119,7 +128,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1924461,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-05.mp3"
     },
     {
       "kind": "clip",
@@ -130,7 +140,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 2056868,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-01.mp3"
     },
     {
       "kind": "clip",
@@ -141,7 +152,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1666460,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-02.mp3"
     },
     {
       "kind": "clip",
@@ -152,7 +164,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1544028,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-03.mp3"
     },
     {
       "kind": "clip",
@@ -163,7 +176,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 756053,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-04.mp3"
     },
     {
       "kind": "cover",
@@ -273,7 +287,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1722039,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-05.mp3"
     },
     {
       "kind": "mix",
@@ -284,7 +299,8 @@
       "licence": "Pexels License (free commercial use, no attribution required)",
       "date": "2026-12-22",
       "bytes": 1924461,
-      "faceless": true
+      "faceless": true,
+      "voiceOver": "voice-01.mp3"
     },
     {
       "kind": "music",
