@@ -17,6 +17,8 @@ export interface TeamEnv {
   EMAIL?: { send(m: { to: string; from: { email: string; name: string }; subject: string; text: string; html: string }): Promise<unknown> };
   TEAM_SEED?: string;
   TEAM_SESSION_SECRET?: string;
+  /** Shared with every studio (worker/routes/team.ts): signs /team/studios calls. Unset = the list says "Not linked". */
+  TEAM_ADMIN_KEY?: string;
   FAKE_SERVICES?: string;
 }
 

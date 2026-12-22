@@ -2,16 +2,18 @@
 // came from a person or the database goes through esc().
 import type { AuditRow, Member, Role } from "./db";
 import { TEAM_CAP } from "./db";
+import type { Read, StudioAuditRow, StudioEntry } from "./studios";
 
 export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-export type Active = "plan" | "costs" | "admin";
+export type Active = "plan" | "costs" | "admin" | "studios";
 
 function page(title: string, body: string, user?: { email: string; role: Role }, active?: Active): string {
   const nav = user
     ? `<nav class="tnav" aria-label="Team">
 <a href="/team/plan"${active === "plan" ? ' aria-current="page"' : ""}>Plan</a>
 <a href="/team/costs"${active === "costs" ? ' aria-current="page"' : ""}>Costs</a>${user.role === "owner" ? `
+<a href="/team/studios"${active === "studios" ? ' aria-current="page"' : ""}>Studios</a>
 <a href="/team/admin"${active === "admin" ? ' aria-current="page"' : ""}>Admin</a>` : ""}
 <form method="post" action="/team/logout"><button type="submit">Log out</button></form>
 </nav>`
@@ -114,5 +116,55 @@ export function adminPage(user: { email: string; role: Role }, members: Member[]
 <ul class="log">${log}</ul>`,
     user,
     "admin",
+  );
+}
+
+const STUDIO_MSG: Record<string, string> = {
+  pause: "Paused. The client sees a paused notice and nothing runs until you resume it.",
+  resume: "Resumed. The studio works again.",
+  delete: "Set to delete. The studio is paused now, and every file and record is deleted on the date shown.",
+  cancel_delete: "Delete cancelled. The studio is still paused: resume it when you are ready.",
+  confirm: "To delete, type the studio's short name exactly as shown.",
+  unknown: "That studio is not on the list.",
+};
+export const STUDIO_FLASH = Object.keys(STUDIO_MSG);
+
+const size = (b: number | null) => (b == null ? "unknown" : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.round(b / 1e3)} KB`);
+const n = (x: number | null) => (x == null ? "unknown" : String(x));
+const SA: Record<string, string> = { pause: "paused", resume: "resumed", delete: "set to delete", cancel_delete: "cancelled the delete of", export: "downloaded" };
+
+export function studiosPage(user: { email: string; role: Role }, rows: { s: StudioEntry; read: Read }[], audit: StudioAuditRow[], flash?: { key: string; err?: string }): string {
+  const msg = flash?.err ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : flash && STUDIO_MSG[flash.key] ? `<p class="msg${["confirm", "unknown"].includes(flash.key) ? " err" : ""}" role="status">${esc(STUDIO_MSG[flash.key])}</p>` : "";
+  const items = rows
+    .map(({ s, read }) => {
+      const head = `<div class="who2"><span class="em">${esc(s.name)}</span><span class="chip">${esc(s.slug)}</span></div><p class="sub"><a href="${esc(s.url)}">${esc(s.url.replace(/^https:\/\//, ""))}</a></p>`;
+      if (!read.ok) return `<li class="row">${head}<p class="sub">${esc(read.why)}</p></li>`;
+      const u = read.usage;
+      const st = u.state.deletedAt ? `Deleted ${esc(day(u.state.deletedAt))}` : u.state.deleteAt ? `Paused, deleting on ${esc(day(u.state.deleteAt))}` : u.state.paused ? "Paused" : "Running";
+      const facts = `<p class="sub"><b>${st}</b> · ${n(u.dumps)} dumps · ${n(u.clips)} clips · ${n(u.posts)} posts · ${n(u.files)}${u.filesMore ? "+" : ""} files, ${size(u.bytes)}${u.filesMore ? "+" : ""} · last login ${u.lastLogin ? esc(day(u.lastLogin)) : "never"}</p>`;
+      const hidden = `<input type="hidden" name="slug" value="${esc(s.slug)}">`;
+      const btn = (action: string, label: string, danger = false) => `<form method="post" action="/team/studios/act">${hidden}<input type="hidden" name="action" value="${action}"><button class="btn2${danger ? " danger" : ""}" type="submit">${label}</button></form>`;
+      const acts: string[] = [];
+      if (!u.state.deletedAt) {
+        acts.push(`<a class="btn2" href="/team/studios/export?slug=${encodeURIComponent(s.slug)}">Download data</a>`);
+        if (u.state.deleteAt) acts.push(btn("cancel_delete", "Cancel delete"));
+        else {
+          acts.push(u.state.paused ? btn("resume", "Resume") : btn("pause", "Pause"));
+          acts.push(`<details class="rm"><summary class="btn2 danger">Delete</summary><form method="post" action="/team/studios/act">${hidden}<input type="hidden" name="action" value="delete"><p>The studio is paused now. In 30 days every file and record in it is deleted for good. You can cancel until then. Download its data first.</p><label for="c-${esc(s.slug)}">Type <b>${esc(s.slug)}</b> to confirm</label><input id="c-${esc(s.slug)}" name="confirm" autocapitalize="none" autocomplete="off" required><button class="btn2 danger" type="submit">Delete in 30 days</button></form></details>`);
+        }
+      }
+      return `<li class="row">${head}${facts}<div class="acts">${acts.join("")}</div></li>`;
+    })
+    .join("");
+  const log = audit.length ? audit.map((a) => `<li>${esc(day(a.at))}: ${esc(a.actor)} ${esc(SA[a.action] ?? a.action)} ${esc(a.studio)}${a.ok ? "" : " (did not work)"}</li>`).join("") : "<li>Nothing yet.</li>";
+  return page(
+    "Studios",
+    `<h1>Studios</h1>${msg}
+<p class="lede">Every 302 studio, read live. Team login does not open client studios.</p>
+<ul class="rows">${items || "<li>No studios yet.</li>"}</ul>
+<h2>Recent activity</h2>
+<ul class="log">${log}</ul>`,
+    user,
+    "studios",
   );
 }

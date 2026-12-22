@@ -18,6 +18,14 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    team table is empty, and is never committed). The sender is Cloudflare Email Service from
    the `login` sender on my302studio.com (the same one `site/wrangler.jsonc` allows): onboard the domain under Compute > Email Service (the $5 Cloudflare plan already in
    `docs/302/COSTS-AND-SIGNUPS.md` includes 3,000 emails; no new spend). Without the sender, nobody can log in, and the screen says so.
+   **The studio list (/team/studios)** reads each studio over a signed door with one shared key, made once:
+   `openssl rand -hex 32 > ~/.config/302-studios/secrets/TEAM_ADMIN_KEY && chmod 600 ~/.config/302-studios/secrets/TEAM_ADMIN_KEY`,
+   then from `site/`: `npx wrangler secret put TEAM_ADMIN_KEY < ~/.config/302-studios/secrets/TEAM_ADMIN_KEY`; every studio
+   gets it from `npm run studio:secrets <slug>`. Until then the list says "Not linked" and no button does anything.
+   Pause: the client sees "This studio is paused" and nothing scheduled runs. Delete: paused now; on the date
+   (30 days on) the daily run deletes every file in 302's storage and every row in its database (worker/lib/studioState.ts);
+   the empty Worker and database stay until `wrangler delete` by hand. Download: one JSON file with every table
+   (no logins, codes or keys) and a link to every file.
 1. **Porch & Party Studio's own OpenRouter key** (AI writing; owner's word 22 Oct 2026). Creating
    an API key needs the host's logged-in OpenRouter page and shows the key once, so only the host
    can copy it. Until then AI writing on Porch & Party runs on starter text (practice). At

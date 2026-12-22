@@ -52,6 +52,8 @@ import { brandExamples } from "./routes/brandExamples";
 import { ops } from "./routes/ops";
 import { clipping } from "./routes/clipping";
 import { runCron } from "./crons/index";
+import { team } from "./routes/team";
+import { pausedGate, studioState, wipeIfDue } from "./lib/studioState";
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 
@@ -64,10 +66,15 @@ app.use("*", async (c, next) => {
   c.header("Referrer-Policy", "strict-origin-when-cross-origin");
 });
 
+// A studio the 302 team paused or is deleting (worker/lib/studioState.ts): every /api and /media answer
+// except the team's own is a calm 423; the page itself still loads and shows that line.
+app.use("*", pausedGate);
+
 app.get("/healthz", (c) => c.json({ ok: true, fake: fakeServices(c.env), env: envName(c.env), studio: studioSlug(c.env), login: authMode(c.env), build: c.env.BUILD_SHA ?? "" }));
 
 // ROUTE LEDGER (collision slot): every route module is mounted here, one line each.
 // scripts/validators/routes-mounted.mjs checks that every file in worker/routes is mounted.
+app.route("/api/team", team);
 app.route("/api/auth", auth);
 app.route("/api/studio", studio);
 app.route("/api/setup", setup);
@@ -146,6 +153,10 @@ export default {
     }
     ctx.waitUntil(
       hydrate(env).then(async (e) => {
+        // Paused or leaving: no scheduled work at all, except the daily run that deletes a leaving studio's data on its date.
+        const state = await studioState(e.DB).catch(() => null);
+        if (state?.deleteAt && controller.cron === "30 13 * * *") await wipeIfDue(e);
+        if (state?.paused) return;
         await runCron(e, controller.cron);
         await drainPracticeJobs(e);
       }),
