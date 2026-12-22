@@ -18,6 +18,7 @@
 import type { JobHandler } from "./registry";
 import type { Env } from "../env";
 import { fakeServices } from "../env";
+import { mayConnect } from "@shared/connectOnly";
 import { unb64 } from "../lib/crypto";
 import { log } from "../lib/log";
 import { contentRules, finishPack, packOutPrefix, type MadeItem } from "../lib/photoPosts";
@@ -74,7 +75,9 @@ export async function buildPackSpec(env: Env, jobId: string, packId: string) {
  * travels only in this signed spec (as the research job's keys do), is never logged, and the job
  * falls back to the slow zoom on any failure. Pure.
  */
-export function motionSpec(env: Pick<Env, "HF_TOKEN">): { motion?: { engine: "hf-wan2.2"; hf_token: string } } {
+export function motionSpec(env: Pick<Env, "HF_TOKEN" | "STUDIO_KIND">): { motion?: { engine: "hf-wan2.2"; hf_token: string } } {
+  // A 302 client's photos never go to Hugging Face, whatever token is set (shared/connectOnly.ts; privacy page).
+  if (!mayConnect(env, "huggingface")) return {};
   const token = (env.HF_TOKEN ?? "").trim();
   return token ? { motion: { engine: "hf-wan2.2", hf_token: token } } : {};
 }
