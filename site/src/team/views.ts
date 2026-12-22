@@ -4,6 +4,7 @@ import type { AuditRow, Member, Role } from "./db";
 import { TEAM_CAP } from "./db";
 import type { Read, StudioAuditRow, StudioEntry } from "./studios";
 import { isStale, realDay, STEPS, STOPS, todayChicago, type Handover } from "./handover";
+import type { ReferralRow, SignupRow } from "../trial/app";
 
 export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -121,6 +122,7 @@ export function adminPage(user: { email: string; role: Role }, members: Member[]
 }
 
 const STUDIO_MSG: Record<string, string> = {
+  signup_done: "Marked as handed over.",
   pause: "Paused. The client sees a paused notice and nothing runs until you resume it.",
   resume: "Resumed. The studio works again.",
   delete: "Set to delete. The studio is paused now, and every file and record is deleted on the date shown.",
@@ -217,7 +219,31 @@ export function newStudioPage(user: { email: string; role: Role }, requestId: st
   );
 }
 
-export function studiosPage(user: { email: string; role: Role }, rows: { s: StudioEntry; read: Read }[], audit: StudioAuditRow[], flash?: { key: string; err?: string }, handovers: Handover[] = [], at = Date.now()): string {
+
+const SETUP_WORDS: Record<string, string> = {
+  queued: "setup fee queued for day 15",
+  pending: "setup fee not queued yet",
+  failed: "setup fee NOT queued: add it by hand in Stripe before day 15",
+};
+/** Self-serve sign-ups waiting for a person to build the studio, and how many paying referrals each tester code has. */
+function signupRows(list: SignupRow[], refs: ReferralRow[]): string {
+  if (!list.length && !refs.length) return "";
+  const items = list
+    .map((r) => {
+      const done = r.handed_over_at ? `<p class="sub">Handed over ${esc(day(r.handed_over_at))}.</p>` : `<div class="acts"><form method="post" action="/team/signups/done"><input type="hidden" name="id" value="${r.id}"><button class="btn2" type="submit">Mark handed over</button></form></div>`;
+      const bad = r.setup_state !== "queued" ? " err" : "";
+      return `<li class="row"><div class="who2"><span class="em">${esc(r.business)}</span><span class="chip">${esc(r.handed_over_at ? "Handed over" : "Pending hand-over")}</span></div>
+<p class="sub">${esc(r.email)} · signed up ${esc(day(r.created_at))} · ${esc(r.status)}${r.promo_code ? ` · code ${esc(r.promo_code)}` : ""} · ${r.paid_months} paid month${r.paid_months === 1 ? "" : "s"}</p>
+<p class="sub${bad}">${esc(SETUP_WORDS[r.setup_state] ?? r.setup_state)} ($${(r.setup_cents / 100).toFixed(0)})</p>${done}</li>`;
+    })
+    .join("");
+  const codes = refs
+    .map((r) => `<li class="row"><div class="who2"><span class="em">${esc(r.code)}</span></div><p class="sub">${r.referrer ? esc(r.referrer) : "tester not recorded"} · ${r.signups} signed up · <b>${r.qualified} of 10</b> still paying after 2 paid months</p></li>`)
+    .join("");
+  return `<h2 id="signups">Sign-ups (pending hand-over)</h2><ul class="rows">${items || "<li>None yet.</li>"}</ul>${codes ? `<h2>Tester codes</h2><ul class="rows">${codes}</ul>` : ""}`;
+}
+
+export function studiosPage(user: { email: string; role: Role }, rows: { s: StudioEntry; read: Read }[], audit: StudioAuditRow[], flash?: { key: string; err?: string }, handovers: Handover[] = [], at = Date.now(), signups: SignupRow[] = [], referrals: ReferralRow[] = []): string {
   const msg = flash?.err ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : flash && (STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key]) ? `<p class="msg${["confirm", "unknown", "noretry", "brand_nostart"].includes(flash.key) ? " err" : ""}" role="status">${esc(STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key])}</p>` : "";
   const items = rows
     .map(({ s, read }) => {
@@ -247,7 +273,7 @@ export function studiosPage(user: { email: string; role: Role }, rows: { s: Stud
     "Studios",
     `<h1>Studios</h1>${msg}
 <p class="lede">Every 302 studio, read live. Team login does not open client studios.</p>
-<p><a class="btn" href="/team/new">New studio</a></p>${handoverRows(handovers, at)}
+<p><a class="btn" href="/team/new">New studio</a></p>${handoverRows(handovers, at)}${signupRows(signups, referrals)}
 <ul class="rows">${items || "<li>No studios yet.</li>"}</ul>
 <h2>Recent activity</h2>
 <ul class="log">${log}</ul>`,

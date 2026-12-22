@@ -30,6 +30,16 @@
         { "go": "/kit/studio" },
         { "see": "Demo studio. Nova Bellamy, her numbers and the brands shown are made up." }
       ]
+    },
+    {
+      "id": "join-the-signup-waitlist",
+      "site": "home",
+      "who": "A salon owner who heard she can try 302 Studios free for 14 days and wants to be told when sign-up opens. When sign-up opens, change these steps to the open page (docs/302/STRIPE-SETUP.md). It never presses a pay button.",
+      "must": true,
+      "steps": [
+        { "go": "/start" },
+        { "see": "Join the waitlist" }
+      ]
     }
   ]
 }

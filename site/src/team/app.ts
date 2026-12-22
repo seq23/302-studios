@@ -7,6 +7,7 @@ import { addedMail, canSend, codeMail, sendTeamMail } from "./mail";
 import { renderMarkdown } from "./markdown";
 import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage, newStudioPage, STUDIO_FLASH, studiosPage } from "./views";
 import { checkForm, createHandover, dispatchRedeploy, editBrand, getHandover, listHandovers, LOGO_MIME, markRetry, pickAccent, readForm, readLogo, startSetup, type Handover, type HandoverEnv } from "./handover";
+import { listSignups, markHandedOver, referralCounts } from "../trial/app";
 import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, STUDIOS, type Action, type Fetcher, type StudioEntry } from "./studios";
 
 export interface TeamDocs {
@@ -149,6 +150,7 @@ async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
   }
   if (path.startsWith("/team/admin/")) return admin(c, path);
   if (path === "/team/studios/act") return studiosAct(c);
+  if (path === "/team/signups/done") return signupDone(c);
   if (path === "/team/studios/brand") return studiosBrand(c);
   if (path === "/team/new") return newPost(c);
   if (path === "/team/new/retry") return newRetry(c);
@@ -255,7 +257,10 @@ async function studiosGet(c: Ctx, path: string): Promise<Response> {
     const rows = await Promise.all(all.map(async (s) => ({ s, read: await readUsage(key, s, c.f) })));
     const m = c.url.searchParams.get("m") ?? "";
     const err = c.url.searchParams.get("err") ?? "";
-    return respond(studiosPage(o.s, rows, await recentStudioAudit(c.env.DB), err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined, hs), 200);
+    // The sign-up lists never take the studios page down: an unreadable table just shows none.
+    const signups = await listSignups(c.env.DB).catch(() => []);
+    const referrals = await referralCounts(c.env.DB).catch(() => []);
+    return respond(studiosPage(o.s, rows, await recentStudioAudit(c.env.DB), err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined, hs, Date.now(), signups, referrals), 200);
   }
   const studio = findStudio(c.url.searchParams.get("slug") ?? undefined, all);
   if (!studio || !key) return respond(messagePage("Not found", "There is nothing at this address."), 404);
@@ -291,6 +296,16 @@ async function studiosAct(c: Ctx): Promise<Response> {
   const r = await act(c.env.TEAM_ADMIN_KEY, studio, action, c.f);
   await studioAudit(c.env.DB, o.s.email, action, studio.slug, r.ok);
   return redirect(r.ok ? `/team/studios?m=${action}` : `/team/studios?err=${encodeURIComponent(r.message ?? "That did not work.")}`);
+}
+
+/** Mark a self-serve sign-up as handed over (the studio is built). Owners only; it changes nothing at Stripe. */
+async function signupDone(c: Ctx): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  const body = (await readBody(c.request)) ?? {};
+  const id = /^\d{1,12}$/.test(body.id ?? "") ? Number(body.id) : 0;
+  if (id) await markHandedOver(c.env.DB, id, new Date().toISOString());
+  return redirect(id ? "/team/studios?m=signup_done#signups" : "/team/studios?m=unknown");
 }
 
 /** Edit brand: name and colour of ONE handed-over studio. Saved here, then that studio alone is redeployed. */
