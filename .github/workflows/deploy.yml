@@ -63,3 +63,14 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # The team site (my302studio.com and /team): its migrations, then its deploy, from this same reviewed main.
+      # It used to go out only by hand from the Mac's 302 sign-in, so team-page fixes sat landed but not live.
+      - name: Team site (npm run deploy:site)
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::warning::NAMED SKIP [NO_DEPLOY_TOKEN]: no CLOUDFLARE_API_TOKEN; deploy the team site by hand with npm run deploy:site"
+            exit 0
+          fi
+          npm run deploy:site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

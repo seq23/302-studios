@@ -12,10 +12,13 @@ const git = (...a) => run("git", a).stdout.trim();
 if (git("status", "--porcelain")) stop("uncommitted changes; commit and merge first");
 git("fetch", "-q", "origin", "main");
 if (git("rev-parse", "HEAD") !== git("rev-parse", "origin/main")) stop("not on the latest main; only merged code is published");
-const env = { ...process.env, HOME: path.join(homedir(), ".config", "302-cloudflare"), CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
-delete env.CLOUDFLARE_API_TOKEN;
+// On GitHub (deploy.yml, reviewed-main) the repo's 302 deploy token is used; on the Mac, the separate 302 sign-in.
+const onCi = (e = process.env) => e.GITHUB_ACTIONS === "true" && Boolean((e.CLOUDFLARE_API_TOKEN ?? "").trim());
+const ci = onCi();
+const env = ci ? { ...process.env, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } : { ...process.env, HOME: path.join(homedir(), ".config", "302-cloudflare"), CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
+if (!ci) delete env.CLOUDFLARE_API_TOKEN;
 const bin = process.env.WRANGLER || path.resolve("node_modules/.bin/wrangler");
-if (!run(bin, ["whoami"], { env }).stdout?.includes(ACCOUNT)) stop("the 302 Cloudflare sign-in is missing; run wrangler login with HOME=~/.config/302-cloudflare");
+if (!ci && !run(bin, ["whoami"], { env }).stdout?.includes(ACCOUNT)) stop("the 302 Cloudflare sign-in is missing; run wrangler login with HOME=~/.config/302-cloudflare");
 // The team login needs its own D1 and two secrets on 302's account; none of them is created here.
 if (readFileSync("site/wrangler.jsonc", "utf8").includes("TEAM_D1_NOT_CREATED")) stop("[TEAM_D1_NOT_CREATED] the team database does not exist yet; RUNBOOK \"Named stops\" has the create command, then put its id in site/wrangler.jsonc");
 const have = run(bin, ["secret", "list", "--format", "json"], { env, cwd: "site" });
