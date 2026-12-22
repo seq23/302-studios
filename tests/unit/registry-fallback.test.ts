@@ -37,9 +37,9 @@ describe("which registry the checks read", () => {
     expect(() => effectiveWranglerText(r)).toThrow(/wrangler\.jsonc/);
   });
 
-  it("the repo itself (no studios registered) reads the pretend registry, marked as such", () => {
+  it("the repo itself reads its real registry once a studio is registered (302: studio1), never the pretend one", () => {
     const e = loadEffectiveRegistry();
-    expect(e.fixture).toBe(true);
-    expect(e.studios.map((s: { slug: string }) => s.slug)).toEqual(fixtureRegistry().studios.map((s: { slug: string }) => s.slug));
+    expect(e.fixture).toBe(false);
+    expect(e.studios.map((s: { slug: string }) => s.slug)).toContain("studio1");
   });
 });

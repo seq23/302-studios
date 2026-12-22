@@ -51,7 +51,8 @@ export default async function ({ root }) {
   for (const f of (await readdir(studioDir)).filter((n) => n.endsWith(".json") && n !== "themes.json")) {
     const s = JSON.parse(await readFile(path.join(studioDir, f), "utf8"));
     items += 1;
-    if ((s.hostKeys ?? []).includes("OPENROUTER_API_KEY")) keyed += 1;
+    // A studio spends the shared free quota when it reads the host's key, or (302) when it is a real client on 302's own key.
+    if ((s.hostKeys ?? []).includes("OPENROUTER_API_KEY") || (s.demo !== true && String(s.hostname ?? "").endsWith(".my302studio.com"))) keyed += 1;
   }
   if (!perRun) problems.push("worker/lib/wordsPass.ts: WORDS_PER_RUN (clips per hourly words pass) is missing");
   else if (keyed === 0) problems.push("studios/*.json: no studio carries the host OpenRouter key; the words-lane check read nothing");

@@ -9,7 +9,7 @@ import { FIXTURE_ROOT, fixtureRegistry, fixtureWrangler } from "./helpers/regist
 import { dispatchBody } from "@worker/services/github";
 import { envName, studioSlug } from "@worker/env";
 // @ts-expect-error plain .mjs, no types
-import { DEVELOPER_EMAIL_FILE, envBlock, loadRegistry, madeStudios, parseSecretList, PLATFORM_FROM, resolveSource, secretPlan, themeFor, withUrls, wranglerConfig } from "../../scripts/studio.mjs";
+import { DEVELOPER_EMAIL_FILE, envBlock, loadRegistry, madeStudios, parseSecretList, PLATFORM_FROM, resolveSource, secretPlan, themeFor, withUrls, wranglerConfig, loadEffectiveRegistry } from "../../scripts/studio.mjs";
 // @ts-expect-error plain .mjs validator, no types
 import registryNoEmails, { checkRegistryText } from "../../scripts/validators/registry-no-emails.mjs";
 // @ts-expect-error plain .mjs validator, no types
@@ -161,8 +161,9 @@ describe("guard (b): studio A's D1 and R2 are never studio B's", () => {
   it("passes on the repo: every studio has its own Worker, D1, R2 and URL", async () => {
     const r = await studioIsolation({ root });
     expect(r.problems).toEqual([]);
-    expect(r.items).toBe(reg.studios.length);
-    const all = reg.studios.flatMap((s: { d1: { name: string }; r2: { bucket: string } }) => [s.d1.name, s.r2.bucket]);
+    const repoReg = loadEffectiveRegistry(); // the real registry once a studio exists (302: studio1), else the pretend one
+    expect(r.items).toBe(repoReg.studios.length);
+    const all = repoReg.studios.flatMap((s: { d1: { name: string }; r2: { bucket: string } }) => [s.d1.name, s.r2.bucket]);
     expect(new Set(all).size).toBe(all.length);
   });
 

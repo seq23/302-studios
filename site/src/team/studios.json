@@ -4,5 +4,11 @@
     "name": "Nova Bellamy Studio (demo)",
     "url": "https://demo.my302studio.com",
     "demo": true
+  },
+  {
+    "slug": "studio1",
+    "name": "Studio One",
+    "url": "https://studio1.my302studio.com",
+    "demo": false
   }
 ]

@@ -1,0 +1,57 @@
+{
+  "slug": "studio1",
+  "worker": "studio1-302",
+  "hostname": "studio1.my302studio.com",
+  "appName": "Studio One",
+  "ownerName": "Owner",
+  "theme": "slate",
+  "kind": "client",
+  "audienceTimezone": "America/Chicago",
+  "d1": {
+    "name": "studio1-302-db"
+  },
+  "r2": {
+    "bucket": "studio1-302-media"
+  },
+  "photoPosts": {
+    "on": true,
+    "platforms": [
+      "facebook",
+      "instagram",
+      "tiktok",
+      "pinterest"
+    ],
+    "headsUpHours": 24,
+    "postHour": 11
+  },
+  "studioRules": {
+    "cta_phrases": [],
+    "cta_link": "",
+    "bar": 70,
+    "place_words": [],
+    "prices": false,
+    "clip_target": {
+      "min": 6,
+      "max": 10
+    }
+  },
+  "upgrades": {
+    "pausePosting": true,
+    "bulkCalendar": true,
+    "postCheck": true,
+    "smartFill": true,
+    "emailDigest": true,
+    "lanes": true,
+    "workView": true,
+    "keepPartly": true,
+    "calendarQueue": true,
+    "liveFeedback": true,
+    "brandExamples": true,
+    "longEdit": true,
+    "voiceWhenChosen": true,
+    "pinnedModels": true
+  },
+  "hostSecrets": {
+    "GITHUB_DISPATCH_TOKEN": "file:GITHUB_DISPATCH_TOKEN"
+  }
+}

@@ -137,6 +137,77 @@
         "DEMO_MODE": "1",
         "AUTH_MODE": "open"
       }
+    },
+    "studio1": {
+      "name": "studio1-302",
+      "workers_dev": true,
+      "routes": [
+        {
+          "pattern": "studio1.my302studio.com",
+          "custom_domain": true
+        }
+      ],
+      "assets": {
+        "directory": "./dist/client",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": [
+          "/*",
+          "!/assets/*"
+        ]
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "studio1-302-db",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "FILES",
+          "bucket_name": "studio1-302-media"
+        }
+      ],
+      "ai": {
+        "binding": "AI"
+      },
+      "triggers": {
+        "crons": [
+          "0 * * * *",
+          "30 13 * * *",
+          "0 12 * * 1"
+        ]
+      },
+      "vars": {
+        "APP_NAME": "Studio One",
+        "OWNER_NAME": "Owner",
+        "STUDIO_SLUG": "studio1",
+        "STUDIO_KIND": "client",
+        "HOST_KEYS": "",
+        "OPENROUTER_ORDER": "pasted-first",
+        "STUDIO_THEME": "{\"fonts\":\"https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap\",\"chrome\":\"#1e2227\",\"light\":{\"--cream\":\"#f4f4f1\",\"--ivory\":\"#ffffff\",\"--paper\":\"#fbfbfa\",\"--parchment\":\"#ebebe6\",\"--champagne\":\"#d6dbe0\",\"--gold\":\"#3b6c8e\",\"--gold-deep\":\"#2c5470\",\"--gold-ink\":\"#2a5574\",\"--gold-soft\":\"rgba(59, 108, 142, 0.32)\",\"--gold-faint\":\"rgba(59, 108, 142, 0.1)\",\"--gold-line\":\"rgba(59, 108, 142, 0.32)\",\"--gold-glow\":\"rgba(59, 108, 142, 0.24)\",\"--espresso\":\"#1e2227\",\"--espresso-2\":\"#2e343b\",\"--ink\":\"#1b1d21\",\"--ink-soft\":\"rgba(27, 29, 33, 0.8)\",\"--muted\":\"#5b6068\",\"--line\":\"rgba(27, 29, 33, 0.12)\",\"--line-strong\":\"rgba(27, 29, 33, 0.28)\",\"--blush\":\"#a9bccb\",\"--blush-faint\":\"rgba(169, 188, 203, 0.18)\",\"--rose\":\"#9a4a2a\",\"--terracotta\":\"#9c4b22\",\"--teal\":\"#0d7c79\",\"--on-dark\":\"#f6f7f8\",\"--on-dark-soft\":\"rgba(246, 247, 248, 0.8)\",\"--on-dark-faint\":\"rgba(246, 247, 248, 0.1)\",\"--scrim\":\"rgba(27, 29, 33, 0.55)\",\"--glass\":\"rgba(255, 255, 255, 0.92)\",\"--accent-ink\":\"#ffffff\",\"--focus-color\":\"#2c5470\",\"--brand-mark-bg\":\"linear-gradient(145deg, #ffffff, #e6e9ec)\",\"--login-bg\":\"radial-gradient(circle at 85% 10%, rgba(59, 108, 142, 0.16), transparent 32%), linear-gradient(135deg, #ffffff, #f4f4f1)\",\"--shadow-btn\":\"0 8px 18px rgba(59, 108, 142, 0.2)\",\"--font-display\":\"\\\"Source Serif 4\\\", Georgia, \\\"Times New Roman\\\", serif\",\"--font-body\":\"\\\"Public Sans\\\", system-ui, -apple-system, \\\"Segoe UI\\\", sans-serif\",\"--font-script\":\"\\\"Source Serif 4\\\", Georgia, serif\",\"--wordmark-tracking\":\"0\"},\"dark\":{\"--bg\":\"#121417\",\"--surface\":\"#1a1d21\",\"--surface-2\":\"#22262b\",\"--surface-sunk\":\"#0f1114\",\"--text\":\"#eceef0\",\"--text-soft\":\"rgba(236, 238, 240, 0.82)\",\"--text-muted\":\"#a7adb5\",\"--line\":\"rgba(236, 238, 240, 0.12)\",\"--line-strong\":\"rgba(236, 238, 240, 0.3)\",\"--primary\":\"#8fb6d3\",\"--primary-text\":\"#121417\",\"--gold-ink\":\"#8fb6d3\",\"--gold-soft\":\"rgba(143, 182, 211, 0.3)\",\"--gold-faint\":\"rgba(143, 182, 211, 0.12)\",\"--focus-color\":\"#8fb6d3\",\"--glass\":\"rgba(26, 29, 33, 0.92)\",\"--login-bg\":\"radial-gradient(circle at 85% 10%, rgba(143, 182, 211, 0.14), transparent 32%), linear-gradient(135deg, #1a1d21, #121417)\"},\"wordmark\":{\"name\":\"Studio One\",\"mark\":\"▪\"}}",
+        "FAKE_SERVICES": "0",
+        "CUT_BACKUP": "",
+        "PUBLIC_BASE_URL": "https://studio1.my302studio.com",
+        "OAUTH_RETURN_BASE": "https://my302studio.com",
+        "GITHUB_REPO": "",
+        "AUDIENCE_TIMEZONE": "America/Chicago",
+        "PHOTO_POSTS": "{\"on\":true,\"platforms\":[\"facebook\",\"instagram\",\"tiktok\",\"pinterest\"],\"headsUpHours\":24,\"postHour\":11}",
+        "CONTENT_RULES": "",
+        "CLIPPING": "",
+        "STUDIO_SOUND": "",
+        "STUDIO_RULES": "{\"cta_phrases\":[],\"cta_link\":\"\",\"bar\":70,\"place_words\":[],\"prices\":false,\"clip_target\":{\"min\":6,\"max\":10}}",
+        "AUTO_REDO_FROM": "",
+        "STUDIO_AI_BUDGET": "0",
+        "HOST_STORAGE_GB": "0",
+        "SPONSOR_KIND": "experience",
+        "UPGRADES": "{\"pausePosting\":true,\"bulkCalendar\":true,\"postCheck\":true,\"smartFill\":true,\"emailDigest\":true,\"lanes\":true,\"workView\":true,\"keepPartly\":true,\"calendarQueue\":true,\"liveFeedback\":true,\"brandExamples\":true,\"longEdit\":true,\"voiceWhenChosen\":true,\"pinnedModels\":true}",
+        "CLIPS_STUDIO_URL": "",
+        "ENV_NAME": "production",
+        "AUTH_MODE": "code"
+      }
     }
   }
 }
