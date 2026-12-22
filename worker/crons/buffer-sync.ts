@@ -441,11 +441,18 @@ async function writeHealth(env: Env, buf: BufferState, waitingSafely: number): P
  * (found in the Phase 0 live test). */
 export const CLIP_CUTTING = "Clip cutting";
 
-export async function clipCuttingLight(env: Env, justFinished?: { status: "done" | "failed"; at: string }): Promise<void> {
+/** The newest cut ATTEMPT (by when it was started) decides the light: a stuck older job that the reaper fails after a
+ * newer cut already succeeded must not paint it red (studio1, 22 Dec 2026: two good cuts, then an old stuck job
+ * reaped, and Home said "Clip cutting stopped working"). */
+export async function clipCuttingLight(env: Env, justFinished?: { status: "done" | "failed"; at: string; jobId?: string }): Promise<void> {
   await env.DB.prepare("DELETE FROM health WHERE name = 'Cutting'").run(); // the retired duplicate
-  const row = await env.DB.prepare("SELECT status, finished_at, created_at FROM jobs WHERE type = 'cut' AND status IN ('done','failed') ORDER BY COALESCE(finished_at, created_at) DESC LIMIT 1").first<{ status: string; finished_at: string | null; created_at: string }>();
+  const row = await env.DB.prepare("SELECT status, finished_at, created_at FROM jobs WHERE type = 'cut' AND status IN ('done','failed') ORDER BY created_at DESC LIMIT 1").first<{ status: string; finished_at: string | null; created_at: string }>();
   // The job route marks the job done only after the cut is applied, so the cut job passes its own outcome.
-  const last = justFinished ? { status: justFinished.status, finished_at: justFinished.at, created_at: justFinished.at } : row;
+  let last = justFinished ? { status: justFinished.status, finished_at: justFinished.at, created_at: justFinished.at } : row;
+  if (justFinished?.jobId && row) {
+    const mine = await env.DB.prepare("SELECT created_at FROM jobs WHERE id = ?").bind(justFinished.jobId).first<{ created_at: string }>();
+    if (mine && row.created_at > mine.created_at) last = row; // a newer cut already finished: this older job's result does not repaint it
+  }
   const running = (await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE type = 'cut' AND status IN ('queued','dispatched','running')").first<{ n: number }>())?.n ?? 0;
   const others = Math.max(0, running - (justFinished ? 1 : 0));
   const when = (last?.finished_at ?? last?.created_at ?? "").slice(0, 10);
