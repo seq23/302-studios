@@ -431,7 +431,11 @@ function run(cmd, args, { input, quiet, allowFail } = {}) {
   }
 }
 // With handed-over studios the generated config (private names, gitignored) is the one wrangler reads.
-const wrangler = (args, opts) => run("npx", ["wrangler", ...args, ...(existsSync(deployConfigPath()) ? ["--config", DEPLOY_CONFIG] : [])], opts);
+/** Every wrangler call reads the deploy config, written first when a real account is set, so no call (invite, d1, secrets) ever goes to the placeholder account (22 Dec 2026: the invite did, Cloudflare 7003). */
+const wrangler = (args, opts) => {
+  if (ACCOUNT_ID !== ACCOUNT_PLACEHOLDER && !existsSync(deployConfigPath())) writeDeployConfig(loadAllRegistry());
+  return run("npx", ["wrangler", ...args, ...(existsSync(deployConfigPath()) ? ["--config", DEPLOY_CONFIG] : [])], opts);
+};
 
 /** Where secret files live: CS_SECRETS_DIR, else ~/.config/302-studios/secrets. */
 export function secretsDir(env = process.env) {
