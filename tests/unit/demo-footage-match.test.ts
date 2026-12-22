@@ -103,6 +103,21 @@ describe("the sample studio's posts show one thing", () => {
     for (const c of dinner) expect(c.hashtags).not.toMatch(/coffee/);
   });
 
+  it("the coming calendar shows every subject in turn: no two neighbours share one, and all five are in the next ten", () => {
+    const { sql } = demoSql(NOW, persona) as { sql: string };
+    const db = sqliteD1();
+    db.raw.exec(sql);
+    const subjectByTags = (tags: string | null) => Object.keys(persona.subjects).find((s) => persona.subjects[s].hashtags === tags);
+    const upcoming = db.raw
+      .prepare("SELECT p.id, p.scheduled_at, c.hashtags FROM posts p JOIN clips c ON c.id = p.clip_id WHERE p.status IN ('planned','in_buffer') AND p.scheduled_at > ? ORDER BY p.scheduled_at, p.id")
+      .all(NOW.toISOString()) as Row[];
+    const subjects = upcoming.map((u) => subjectByTags(String(u.hashtags)));
+    expect(upcoming.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(upcoming.map((u) => u.scheduled_at)).size).toBe(upcoming.length); // distinct times, so the order is not a tie
+    for (let i = 1; i < subjects.length; i++) expect(`${upcoming[i].id} ${subjects[i]}`).not.toMatch(new RegExp(` ${subjects[i - 1]}$`));
+    expect([...new Set(subjects.slice(0, 10))].sort()).toEqual(Object.keys(persona.subjects).sort());
+  });
+
   it("goes red when a subject's hashtags are swapped (the review clip case)", () => {
     const swapped = { ...persona, subjects: { ...persona.subjects, coffee: { ...persona.subjects.coffee, hashtags: persona.subjects.dinner.hashtags } } };
     expect(drift(swapped, sources).join("\n")).toMatch(/is about coffee but the hashtags are dinner|belong to no subject/);
