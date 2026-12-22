@@ -27,6 +27,8 @@ export interface Handover {
   d1_id: string | null;
   logo_type: LogoKind | null;
   brand_accent: string | null;
+  /** Founding tester: the last free day (YYYY-MM-DD, a plain calendar day). null = an ordinary studio. */
+  tester_free_until: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -128,6 +130,50 @@ export function pickAccent(text: unknown, picker: unknown, use: unknown): string
   return use === "yes" && typeof picker === "string" ? picker : "";
 }
 
+// ------------------------------------------------------------------ founding tester ("free until")
+
+/** A founding tester's free period is three months from hand-over, unless the team picks another day. */
+export const TESTER_MONTHS = 3;
+const TESTER_MAX_MONTHS = 12;
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Today's calendar day in Central time (the team's day), as YYYY-MM-DD. */
+export function todayChicago(at: number = Date.now()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+}
+
+/** A real calendar day written YYYY-MM-DD (never 2027-02-30, never a time), or null. */
+export function realDay(v: unknown): string | null {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const d = new Date(`${v}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || isoDay(d) !== v ? null : v;
+}
+
+/** Add whole months to a day; a month that is too short ends on its last day (31 Dec + 2 months = 28 Feb, not 3 Mar). */
+export function addMonths(day: string, months: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  return isoDay(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(d, last))));
+}
+
+/**
+ * The founding-tester fields of a form. Only the exact word "yes" makes a tester (a forged or half-sent flag is "not a
+ * tester"). A tester with no date gets three months from today. A date must be a real day, not in the past (unless it is
+ * the one already saved) and at most a year away, so a typo can never promise a free year-2207.
+ */
+export function cleanTester(flag: unknown, dateIn: unknown, today: string, saved: string | null = null): { ok: true; until: string | null } | { ok: false; code: string; message: string } {
+  if (flag !== "yes") return { ok: true, until: null };
+  const raw = typeof dateIn === "string" ? dateIn.trim() : "";
+  if (raw === "") return { ok: true, until: addMonths(today, TESTER_MONTHS) };
+  const day = realDay(raw);
+  if (!day) return { ok: false, code: "bad_free_until", message: "Pick a real day for 'free until', or leave it empty for three months from today." };
+  if (day === saved) return { ok: true, until: day };
+  if (day < today) return { ok: false, code: "past_free_until", message: "That 'free until' day has already passed. Pick today or a later day." };
+  if (day > addMonths(today, TESTER_MAX_MONTHS)) return { ok: false, code: "far_free_until", message: "That 'free until' day is more than a year away. Founding testers get three months." };
+  return { ok: true, until: day };
+}
+
 export interface FormInput {
   name: unknown;
   email: unknown;
@@ -136,8 +182,13 @@ export interface FormInput {
   accent?: unknown;
   /** The logo-rights tick: counts only when exactly "yes" is posted. */
   logoRights?: unknown;
+  /** Founding tester: the ticked box ("yes") and the optional last free day. */
+  tester?: unknown;
+  freeUntil?: unknown;
+  /** Today's day (tests set it); the real clock otherwise. */
+  today?: string;
 }
-export type Checked = { ok: true; name: string; email: string; requestId: string; logo: { bytes: Uint8Array; kind: LogoKind } | null; accent: string | null } | Fail;
+export type Checked = { ok: true; name: string; email: string; requestId: string; logo: { bytes: Uint8Array; kind: LogoKind } | null; accent: string | null; testerUntil: string | null } | Fail;
 
 export function checkForm(i: FormInput): Checked {
   const name = cleanName(i.name);
@@ -148,12 +199,14 @@ export function checkForm(i: FormInput): Checked {
   if (!requestId) return fail("bad_form", "That form is out of date. Open New studio again.");
   const a = cleanAccent(i.accent);
   if (!a.ok) return fail("bad_accent", "The brand colour must be a six-digit code like #1a73e8. Leave it empty to keep the standard colours.");
-  if (!i.logo) return { ok: true, name, email, requestId, logo: null, accent: a.accent };
+  const t = cleanTester(i.tester, i.freeUntil, i.today ?? todayChicago());
+  if (!t.ok) return fail(t.code, t.message);
+  if (!i.logo) return { ok: true, name, email, requestId, logo: null, accent: a.accent, testerUntil: t.until };
   const s = sniffLogo(i.logo);
   if (!s.ok) return fail(`logo_${s.why}`, LOGO_WHY[s.why] ?? LOGO_WHY.unknown, s.why === "too_big" ? 413 : 400);
   // A logo is the client's mark: it goes into their studio only when the sender says they may use it.
   if (i.logoRights !== "yes") return fail("logo_rights", "Tick the box that says the client gave us this logo to use, or leave the logo out.");
-  return { ok: true, name, email, requestId, logo: { bytes: i.logo, kind: s.kind }, accent: a.accent };
+  return { ok: true, name, email, requestId, logo: { bytes: i.logo, kind: s.kind }, accent: a.accent, testerUntil: t.until };
 }
 
 /** Read the posted form without trusting its size, its file type or its file name. */
@@ -174,12 +227,12 @@ export async function readForm(request: Request): Promise<{ ok: true; input: For
     if (logo.length !== file.size) return fail("bad_form", "That upload could not be read. Try again.");
   }
   const s = (k: string) => (typeof f.get(k) === "string" ? (f.get(k) as string) : "");
-  return { ok: true, input: { name: s("name"), email: s("email"), requestId: s("request_id"), logo, accent: pickAccent(s("accent_text"), s("accent"), s("use_accent")), logoRights: s("logo_rights") } };
+  return { ok: true, input: { name: s("name"), email: s("email"), requestId: s("request_id"), logo, accent: pickAccent(s("accent_text"), s("accent"), s("use_accent")), logoRights: s("logo_rights"), tester: s("founding_tester"), freeUntil: s("free_until") } };
 }
 
 // ------------------------------------------------------------------ storage
 
-const COLS = "slug, name, status, step, stop, d1_id, logo_type, brand_accent, created_by, created_at, updated_at";
+const COLS = "slug, name, status, step, stop, d1_id, logo_type, brand_accent, tester_free_until, created_by, created_at, updated_at";
 
 function b64(bytes: Uint8Array): string {
   let s = "";
@@ -214,8 +267,8 @@ export async function createHandover(db: D1Database, c: Extract<Checked, { ok: t
     const slug = await nextSlug(db, publicStudios.map((s) => s.slug));
     const stmts = [
       db
-        .prepare("INSERT INTO team_handovers (slug, name, name_key, owner_email, request_id, logo_type, logo_bytes, brand_accent, logo_rights_by, logo_rights_at, status, step, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'creating', 'queued', ?)")
-        .bind(slug, c.name, key, c.email, c.requestId, c.logo?.kind ?? null, c.logo?.bytes.length ?? null, c.accent, c.logo ? actor : null, c.logo ? now() : null, actor),
+        .prepare("INSERT INTO team_handovers (slug, name, name_key, owner_email, request_id, logo_type, logo_bytes, brand_accent, logo_rights_by, logo_rights_at, tester_free_until, status, step, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'creating', 'queued', ?)")
+        .bind(slug, c.name, key, c.email, c.requestId, c.logo?.kind ?? null, c.logo?.bytes.length ?? null, c.accent, c.logo ? actor : null, c.logo ? now() : null, c.testerUntil, actor),
     ];
     for (let i = 0; c.logo && i * CHUNK < c.logo.bytes.length; i++) {
       stmts.push(db.prepare("INSERT INTO team_handover_logo (slug, part, data) VALUES (?, ?, ?)").bind(slug, i, b64(c.logo.bytes.subarray(i * CHUNK, (i + 1) * CHUNK))));
@@ -381,23 +434,28 @@ export type BrandEdit = { ok: true } | Fail;
  * New name and colour for ONE handed-over studio. Nothing else is touched: not the email, the logo, the slug or its status.
  * The name keeps the same rules as the form; a name another studio already has is refused.
  */
-export async function editBrand(db: D1Database, slug: string, nameIn: unknown, accentIn: unknown, publicStudios: StudioEntry[] = STUDIOS): Promise<BrandEdit> {
+export async function editBrand(db: D1Database, slug: string, nameIn: unknown, accentIn: unknown, publicStudios: StudioEntry[] = STUDIOS, tester?: { flag: unknown; date: unknown; today?: string }): Promise<BrandEdit> {
   const name = cleanName(nameIn);
   if (!name) return fail("bad_name", "Type the business name: 2 to 80 letters or numbers (a few marks like & ' - are fine).");
   const a = cleanAccent(accentIn);
   if (!a.ok) return fail("bad_accent", "The brand colour must be a six-digit code like #1a73e8. Leave it empty to keep the standard colours.");
   // The slug is checked by the lookup itself: only a studio handed over from this site has a row, so "../x" or "studio1" finds none.
-  const cur = await db.prepare("SELECT status FROM team_handovers WHERE slug = ?").bind(slug).first<{ status: Status }>();
+  const cur = await db.prepare("SELECT status, tester_free_until FROM team_handovers WHERE slug = ?").bind(slug).first<{ status: Status; tester_free_until: string | null }>();
   if (!cur) return fail("not_found", "That studio was not handed over from this site.", 404);
   // A studio still being made, or one that failed, has nothing online to update yet: Retry it first.
   if (cur.status !== "live" && cur.status !== "invited") return fail("not_online", "That studio is not online yet. Wait for it to finish, then edit its brand.", 409);
+  // The tester fields are touched only when the form that carries them was sent; any other caller leaves them as they are.
+  const t = tester ? cleanTester(tester.flag, tester.date, tester.today ?? todayChicago(), cur.tester_free_until) : null;
+  if (t && !t.ok) return fail(t.code, t.message);
   const key = nameKey(name);
   if (publicStudios.some((s) => nameKey(s.name) === key)) return fail("name_taken", "A studio with that name already exists.", 409);
   const other = await db.prepare("SELECT slug FROM team_handovers WHERE name_key = ? AND slug != ?").bind(key, slug).first();
   if (other) return fail("name_taken", "Another studio already has that name.", 409);
   let r;
   try {
-    r = await db.prepare("UPDATE team_handovers SET name = ?, name_key = ?, brand_accent = ?, updated_at = ? WHERE slug = ?").bind(name, key, a.accent, now(), slug).run();
+    r = t?.ok
+      ? await db.prepare("UPDATE team_handovers SET name = ?, name_key = ?, brand_accent = ?, tester_free_until = ?, updated_at = ? WHERE slug = ?").bind(name, key, a.accent, t.until, now(), slug).run()
+      : await db.prepare("UPDATE team_handovers SET name = ?, name_key = ?, brand_accent = ?, updated_at = ? WHERE slug = ?").bind(name, key, a.accent, now(), slug).run();
   } catch {
     return fail("name_taken", "Another studio already has that name.", 409);
   }

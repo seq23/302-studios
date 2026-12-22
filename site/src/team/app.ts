@@ -299,7 +299,9 @@ async function studiosBrand(c: Ctx): Promise<Response> {
   if (o instanceof Response) return o;
   const body = (await readBody(c.request)) ?? {};
   const slug = typeof body.slug === "string" ? body.slug : "";
-  const saved = await editBrand(c.env.DB, slug, body.name, pickAccent(body.accent_text, body.accent, body.use_accent));
+  // The founding-tester fields travel with a marker, so a caller that does not send them never clears a tester by accident.
+  const tester = body.tester_form === "1" ? { flag: body.founding_tester, date: body.free_until } : undefined;
+  const saved = await editBrand(c.env.DB, slug, body.name, pickAccent(body.accent_text, body.accent, body.use_accent), undefined, tester);
   if (!saved.ok) {
     if (saved.code === "not_found") return redirect("/team/studios?m=unknown");
     return redirect(`/team/studios?err=${encodeURIComponent(saved.message)}`);
@@ -327,10 +329,10 @@ async function newPost(c: Ctx): Promise<Response> {
   const o = await owner(c);
   if (o instanceof Response) return o;
   const form = await readForm(c.request);
-  const refuse = (message: string, status: number, keep?: { name?: string; email?: string; accent?: string }) => respond(newStudioPage(o.s, newId(), { err: message }, keep), status);
+  const refuse = (message: string, status: number, keep?: { name?: string; email?: string; accent?: string; tester?: boolean; freeUntil?: string }) => respond(newStudioPage(o.s, newId(), { err: message }, keep), status);
   if (!form.ok) return refuse(form.message, form.status);
   const checked = checkForm(form.input);
-  const keep = { name: typeof form.input.name === "string" ? form.input.name : "", email: typeof form.input.email === "string" ? form.input.email : "", accent: typeof form.input.accent === "string" ? form.input.accent : "" };
+  const keep = { name: typeof form.input.name === "string" ? form.input.name : "", email: typeof form.input.email === "string" ? form.input.email : "", accent: typeof form.input.accent === "string" ? form.input.accent : "", tester: form.input.tester === "yes", freeUntil: typeof form.input.freeUntil === "string" ? form.input.freeUntil : "" };
   if (!checked.ok) return refuse(checked.message, checked.status, keep);
   const made = await createHandover(c.env.DB, checked, o.s.email);
   if (!made.ok) return refuse(made.message, made.status, keep);
