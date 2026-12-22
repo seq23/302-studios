@@ -22,6 +22,8 @@ concurrency:
 jobs:
   parity:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # It reads TEAM_ADMIN_KEY (the handed-over studios), so it runs in reviewed-main like every key-reading job.
+    environment: reviewed-main
     runs-on: ubuntu-latest
     timeout-minutes: 10    # fault detector (~4x a normal run), never a budget
     permissions:
@@ -32,6 +34,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # Studios made at my302studio.com/team/new live only in the team database (this repo is public): read them
+      # back the same way deploy.yml does, so parity checks every studio deploy:all shipped, not only studio1.
+      - name: Handed-over client studios (signed read)
+        run: node scripts/fetch-private-registry.mjs
+        env:
+          TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}
       - name: Every studio on the deployed commit
         env:
           GH_TOKEN: ${{ github.token }}
