@@ -1,0 +1,18 @@
+.start h1{font-size:clamp(1.9rem,8vw,3rem)}
+.start .doc{padding-bottom:2rem}
+.start .terms{background:var(--tape);border:1px solid var(--line);border-radius:.8rem;padding:1rem 1.1rem;margin:0 0 1.5rem}
+.start .terms h2{font-size:1.2rem;margin-bottom:.6rem}
+.start .terms p:last-child{margin-bottom:0}
+.start .signup{display:grid;gap:.4rem}
+.start label{font-weight:600;margin-top:.7rem}
+.start .opt{font-weight:400;color:var(--soft)}
+.start input:not([type=checkbox]){font:inherit;font-size:1rem;min-height:2.75rem;padding:.5rem .75rem;border:2px solid var(--line);border-radius:.5rem;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
+.start input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.start .agree{display:flex;gap:.75rem;align-items:flex-start;margin:1rem 0 .5rem}
+.start .agree input{width:1.5rem;height:1.5rem;min-width:1.5rem;margin:.3rem 0 0}
+.start .agree label{margin:0;font-weight:400;padding:.3rem 0}
+.start .btn{border:0;cursor:pointer;font-family:inherit;width:100%;max-width:26rem;margin-top:.5rem}
+.start .fine{font-size:.95rem;color:var(--soft);margin-top:.75rem}
+.start .msg{padding:.75rem 1rem;border-radius:.5rem;border:2px solid var(--line)}
+.start .err{border-color:#B91C1C}
+@media(prefers-color-scheme:dark){.start .err{border-color:#F87171}}

@@ -1,13 +1,16 @@
 // my302studio.com: static files, www and http -> https bare domain, and the team area at /team (login-gated).
-// The public pages collect no data; only /team touches D1.
+// The public pages collect no data, except /start (the sign-up, or the waitlist email while it is closed) and the Stripe
+// webhook; those and /team are the only paths that touch D1. A daily cron sends the day-7 and day-12 trial reminders.
 import { handleTeam } from "./team/app";
+import { handleTrial, runReminders } from "./trial/app";
+import type { TrialEnv } from "./trial/stripe";
 import { RELAY_PATH, relayGoogle } from "./oauthRelay";
 const GSC_FILE = "/google692fc648b3ad5b17.html";
 import { handleRegistry, REGISTRY_BASE, type HandoverEnv } from "./team/handover";
 import plan from "../../docs/302/PLAN.md";
 import costs from "../../docs/302/COSTS-AND-SIGNUPS.md";
 
-interface Env extends HandoverEnv {
+interface Env extends HandoverEnv, TrialEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -25,6 +28,12 @@ export default {
     if (url.pathname === GSC_FILE) return new Response(`google-site-verification: ${GSC_FILE.slice(1)}`, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === REGISTRY_BASE || url.pathname.startsWith(`${REGISTRY_BASE}/`)) return handleRegistry(request, env);
     if (url.pathname === "/team" || url.pathname.startsWith("/team/")) return handleTeam(request, env, { plan, costs });
+    if (url.pathname === "/api/stripe/webhook" || url.pathname === "/start" || url.pathname.startsWith("/start/")) return handleTrial(request, env);
     return env.ASSETS.fetch(request);
+  },
+  // Daily (wrangler.jsonc triggers.crons): the trial reminders. Nothing to do while no sign-up exists.
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    const r = await runReminders(env);
+    console.log("trial.reminders", r.sent, r.failed);
   },
 };
