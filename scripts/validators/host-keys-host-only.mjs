@@ -119,11 +119,13 @@ export function checkHostKeys({ studios, cfg, secretPlan, cliList, workerList, s
 
 export default async function ({ root }) {
   const studio = await import(pathToFileURL(path.join(root, "scripts", "studio.mjs")).href);
-  const { studios } = studio.loadRegistry(root);
-  const cfg = parseJsonc(await readFile(path.join(root, "wrangler.jsonc"), "utf8"));
+  const { studios, fixture } = studio.loadEffectiveRegistry(root);
+  const cfg = parseJsonc(studio.effectiveWranglerText(root));
+  // The pretend registry pins its own host studios (tests/fixtures/registry/pins.json); a real registry is pinned by ALLOWED above.
+  const pins = fixture ? JSON.parse(await readFile(path.join(studio.registryRootOf(root), "pins.json"), "utf8")) : { allowed: ALLOWED, hostFirst: HOST_FIRST };
   const hk = await readFile(path.join(root, "worker", "lib", "hostKeys.ts"), "utf8").catch(() => "");
   const workerList = [...(/HOST_FALLBACK_SECRETS = \[([^\]]*)\]/.exec(hk)?.[1] ?? "").matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]);
   const sources = {};
   for (const f of [...(await walk(path.join(root, "worker"))), ...(await walk(path.join(root, "shared")))]) sources[path.relative(root, f)] = await readFile(f, "utf8");
-  return checkHostKeys({ studios, cfg, secretPlan: studio.secretPlan, cliList: studio.HOST_FALLBACK_SECRETS, workerList, sources });
+  return checkHostKeys({ studios, cfg, secretPlan: studio.secretPlan, cliList: studio.HOST_FALLBACK_SECRETS, workerList, sources, allowed: pins.allowed, hostFirst: pins.hostFirst });
 }

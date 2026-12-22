@@ -15,6 +15,7 @@
 //   - the cut job stops logging and returning its calls per provider.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const INTELLIGENCE = ["cut.py", "see.py", "plan.py", "critic.py", "golden.py"];
 
@@ -43,7 +44,8 @@ export default async function ({ root }) {
   const words = await readFile(path.join(root, "worker", "lib", "wordsPass.ts"), "utf8");
   items += 1;
   const perRun = words.match(/^export const WORDS_PER_RUN = (\d+);/m);
-  const studioDir = path.join(root, "studios");
+  // the real registry, or the pretend one while 302 has no studio (scripts/studio.mjs registryRootOf)
+  const studioDir = path.join((await import(pathToFileURL(path.join(root, "scripts", "studio.mjs")).href)).registryRootOf(root), "studios");
   const { readdir } = await import("node:fs/promises");
   let keyed = 0;
   for (const f of (await readdir(studioDir)).filter((n) => n.endsWith(".json") && n !== "themes.json")) {

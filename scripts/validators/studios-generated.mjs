@@ -34,11 +34,11 @@ export function checkHostsUnique(studios) {
 
 export default async function ({ root }) {
   const studio = await import(pathToFileURL(path.join(root, "scripts", "studio.mjs")).href);
-  const reg = studio.loadRegistry(root);
+  const reg = studio.loadEffectiveRegistry(root);
   const problems = checkEntries(reg.studios, reg.themes);
   problems.push(...checkHostsUnique(reg.studios));
   if (!reg.studios.length) problems.push("no studios (Rule 0)");
-  const have = await readFile(path.join(root, "wrangler.jsonc"), "utf8").catch(() => "");
+  const have = studio.hasRealStudios(root) ? await readFile(path.join(root, "wrangler.jsonc"), "utf8").catch(() => "") : studio.wranglerConfig(reg);
   if (have !== studio.wranglerConfig(reg)) problems.push("wrangler.jsonc is not what the registry generates: run node scripts/studio.mjs gen");
   return { items: reg.studios.length + 1, problems };
 }

@@ -1,13 +1,15 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const reader = new URL('../../scripts/pnp-growth-receipts.mjs', import.meta.url);
+// scripts/pnp-growth-receipts.mjs is Porch & Party's ledger reader and is not in the public 302 copy: skipped there (listed in the PR).
+const present = existsSync(reader.pathname);
 for (const rows of [[], [{ id: 'a'.repeat(64), channel: 'instagram', at: '2026-12-09' }]]) {
-  test(`reports ${rows.length} validated receipts to the ledger workflow`, () => {
+  test.skipIf(!present)(`reports ${rows.length} validated receipts to the ledger workflow`, () => {
     const cwd = mkdtempSync(join(tmpdir(), 'studio-receipts-'));
     const output = join(cwd, 'output');
     const mock = 'globalThis.fetch = async () => Response.json(' + JSON.stringify(rows) + ')';

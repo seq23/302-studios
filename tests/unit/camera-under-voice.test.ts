@@ -4,8 +4,6 @@
 // sound under it starts off (music instead) and she can turn it back on per clip. Clips with no voice
 // over keep their camera sound as before. Every studio (no upgrade flag); a saved Sound from before
 // this change never chose it, so the default applies. jobs/tests/test_voice_under.py pins the mix.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import type { Env, Vars } from "@worker/env";
@@ -22,7 +20,7 @@ import { settings as settingsRoute } from "@worker/routes/settings";
 import { setSetting } from "@worker/lib/db";
 import { MUSIC_LIBRARY, SOUND_DEFAULT, cleanSound, soundSettings, underVoiceMix } from "@shared/sound";
 
-const ROOT = path.resolve(__dirname, "..", "..");
+import { fixtureStudioRaw } from "./helpers/registry";
 
 describe("underVoiceMix: what plays under a voice over", () => {
   it("off: the camera's sound goes and her song plays instead", () => {
@@ -54,8 +52,8 @@ describe("Settings → Sound: under_voice", () => {
     expect(soundSettings(reg, { under_voice: "off" }).under_voice).toBe("off");
     expect(cleanSound({ under_voice: "loud" }, SOUND_DEFAULT).under_voice).toBe("off");
   });
-  it("no studio's registry was changed by this: Porch & Party has no underVoice line", () => {
-    const reg = JSON.parse(readFileSync(path.join(ROOT, "studios", "sample1.json"), "utf8")) as { sound: Record<string, unknown> };
+  it("a studio that never set underVoice has none in its registry (fixture studio)", () => {
+    const reg = fixtureStudioRaw("sample1") as { sound: Record<string, unknown> };
     expect(reg.sound.underVoice).toBeUndefined();
   });
   it("the voice job may read her songs (the music played under a voice over)", () => {

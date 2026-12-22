@@ -13,6 +13,7 @@ import { LIMIT_WINDOW_S, VERIFY_PER_IP, auth } from "@worker/routes/auth";
 import { me } from "@worker/routes/me";
 import { senderFor, sendEmail } from "@worker/services/email";
 import { sqliteD1 } from "./helpers/sqlite-d1";
+import { fixtureWrangler } from "./helpers/registry";
 // @ts-expect-error plain .mjs validator, no types
 import loginNeverOpen, { checkLogin } from "../../scripts/validators/login-never-open.mjs";
 // @ts-expect-error plain .mjs validator, no types
@@ -83,15 +84,15 @@ describe("never open", () => {
     const r = await loginNeverOpen({ root });
     expect(r.problems).toEqual([]);
     expect(r.items).toBeGreaterThanOrEqual(10);
-    const cfg = parseJsonc(readFileSync(path.join(root, "wrangler.jsonc"), "utf8"));
+    const cfg = parseJsonc(fixtureWrangler());
     cfg.env.sample1.vars.AUTH_MODE = "open";
-    delete cfg.env.hadiyah.vars.AUTH_MODE;
+    delete cfg.env.clips.vars.AUTH_MODE;
     const env = readFileSync(path.join(root, "worker/env.ts"), "utf8");
     const bad = checkLogin(cfg, { "worker/env.ts": env.replace('=> "code";', '=> (env?.AUTH_MODE === "open" ? "open" : "code");'), "worker/lib/auth.ts": 'if (authMode(c.env) === "open") return owner;' });
     expect(bad.problems).toEqual(
       expect.arrayContaining([
         'env.sample1: AUTH_MODE must be "code" (is "open")',
-        "env.hadiyah: AUTH_MODE must be \"code\" (is undefined)",
+        "env.clips: AUTH_MODE must be \"code\" (is undefined)",
         'worker/lib/auth.ts: has an "open" login branch',
         'worker/env.ts: authMode() must return the constant "code"',
       ]),

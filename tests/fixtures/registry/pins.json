@@ -1,0 +1,34 @@
+{
+  "_why": "What the host-keys-host-only validator pins while the PRETEND registry is read (a real registry is pinned by ALLOWED in the validator itself).",
+  "allowed": {
+    "sample1": [
+      "OPENROUTER_API_KEY",
+      "RESEND_API_KEY",
+      "STUDIO_EMAIL_FROM"
+    ],
+    "clips": [
+      "OPENROUTER_API_KEY",
+      "RESEND_API_KEY",
+      "STUDIO_EMAIL_FROM"
+    ],
+    "fixhost": [
+      "OPENROUTER_API_KEY",
+      "RESEND_API_KEY",
+      "STUDIO_EMAIL_FROM",
+      "FIRECRAWL_API_KEY",
+      "HUNTER_API_KEY"
+    ],
+    "fixfirst": [
+      "OPENROUTER_API_KEY",
+      "RESEND_API_KEY",
+      "STUDIO_EMAIL_FROM"
+    ],
+    "fixmail": [
+      "RESEND_API_KEY",
+      "STUDIO_EMAIL_FROM"
+    ]
+  },
+  "hostFirst": [
+    "fixfirst"
+  ]
+}

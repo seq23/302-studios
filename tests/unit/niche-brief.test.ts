@@ -44,18 +44,16 @@ describe("research runs once, at a new user's first upload, and never again", ()
     expect(h.all("SELECT id FROM niche_briefs")).toHaveLength(1);
   });
 
-  it("an existing studio (dumps before briefs) runs nothing and writes as before; Porch & Party reads its seeded brief", async () => {
+  it("an existing studio (dumps before briefs) runs nothing and writes as before; 302 seeds no brief, so a named studio has none until it researches its own", async () => {
     const h = await harness({}, { brief: false });
     h.db.raw.exec("INSERT INTO dumps (id, door, notes, status, created_at) VALUES ('dmp_old', 'new', '', 'reviewed', '2026-10-01T15:00:00.000Z')");
     await uploadingDump(h, "dmp_new");
     expect((await h.call("POST", "/api/dumps/dmp_new/dump")).status).toBe(200);
     expect(briefJobs(h)).toHaveLength(0);
     expect(await writerGate(h.env)).toEqual({ ok: true, brief: null });
-    const pnp = await harness({ STUDIO_SLUG: "sample1" } as never, { brief: false });
-    const b = await currentBrief(pnp.env);
-    expect(b?.competitors.length).toBeGreaterThanOrEqual(5);
-    expect(b?.avoid.join(" ")).toMatch(/Pinterest/);
-    expect(briefJobs(pnp)).toHaveLength(0);
+    const named = await harness({ STUDIO_SLUG: "sample1" } as never, { brief: false });
+    expect(await currentBrief(named.env)).toBeNull();
+    expect(briefJobs(named)).toHaveLength(0);
   });
 });
 

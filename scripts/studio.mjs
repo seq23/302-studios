@@ -80,6 +80,33 @@ export function loadRegistry(root = ROOT) {
 }
 
 /**
+ * 302 has no studio registered yet (no client's data in a public repo), and a check that reads an empty
+ * registry reads nothing (Rule 0). So until the first real studio is registered, the checks read a
+ * PRETEND registry kept in tests/fixtures/registry (invented studios on example addresses, no real
+ * name, key or email). The day one real studios/<slug>.json exists, the real registry is read and the
+ * fixture is not used by any validator. Tests always read the fixture directly (tests/helpers/registry.ts),
+ * so what they pin never depends on which real studios exist.
+ */
+export const FIXTURE_REGISTRY_REL = path.join("tests", "fixtures", "registry");
+export function hasRealStudios(root = ROOT) {
+  const dir = path.join(root, "studios");
+  return existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(".json") && f !== "themes.json");
+}
+/** The root whose studios/ the checks read: the real one when any studio is registered, else the pretend one. */
+export function registryRootOf(root = ROOT) {
+  return hasRealStudios(root) ? root : path.join(root, FIXTURE_REGISTRY_REL);
+}
+/** The registry the checks read, with `fixture: true` when it is the pretend one. */
+export function loadEffectiveRegistry(root = ROOT) {
+  const at = registryRootOf(root);
+  return { ...loadRegistry(at), fixture: at !== root };
+}
+/** The wrangler.jsonc text the checks read: the committed file for a real registry, else what `gen` would write for the pretend one. */
+export function effectiveWranglerText(root = ROOT) {
+  return hasRealStudios(root) ? readFileSync(path.join(root, "wrangler.jsonc"), "utf8") : wranglerConfig(loadRegistry(registryRootOf(root)));
+}
+
+/**
  * Clipping from the main studio (Creator Studio rebuild phase 5, 15 Dec 2026): a studio's registry
  * may name the clips studio it links to by slug (`"clipsStudio": "clips"`); its address is taken from
  * that studio's hostname, never written by hand, and the clips studio must exist with Clipping on.

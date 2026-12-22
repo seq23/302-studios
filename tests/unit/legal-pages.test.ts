@@ -8,6 +8,7 @@ import worker from "@worker/index";
 import type { Env } from "@worker/env";
 import { GOOGLE_PERMISSIONS_URL } from "@worker/routes/legal";
 import { sqliteD1 } from "./helpers/sqlite-d1";
+import { fixtureWrangler } from "./helpers/registry";
 // @ts-expect-error plain .mjs validator, no types
 import legalPages, { checkLegal, routesToWorker } from "../../scripts/validators/legal-pages.mjs";
 // @ts-expect-error plain .mjs validator, no types
@@ -55,7 +56,7 @@ describe("public legal pages", () => {
   });
 
   it("every studio (and local dev) sends /privacy and /terms to the Worker first", () => {
-    const cfg = read("wrangler.jsonc");
+    const cfg = fixtureWrangler();
     const studios = (cfg.match(/"STUDIO_SLUG"/g) ?? []).length;
     expect(studios).toBeGreaterThanOrEqual(5);
     const parsed = parseJsonc(cfg);
@@ -70,7 +71,7 @@ describe("public legal pages", () => {
 });
 
 describe("validator legal-pages", () => {
-  const good = () => ({ legal: read("worker/routes/legal.ts"), index: read("worker/index.ts"), wrangler: read("wrangler.jsonc"), shell: read("app/components/Shell.tsx"), login: read("app/pages/Login.tsx") });
+  const good = () => ({ legal: read("worker/routes/legal.ts"), index: read("worker/index.ts"), wrangler: fixtureWrangler(), shell: read("app/components/Shell.tsx"), login: read("app/pages/Login.tsx") });
 
   it("passes on the repo and checks every item", async () => {
     const r = await legalPages({ root });

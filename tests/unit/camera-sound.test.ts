@@ -24,6 +24,7 @@ import { notesWithStartOver, startOverPlan } from "@worker/domain/startOver";
 import { setSetting } from "@worker/lib/db";
 import { CAMERA_SOUNDS, MUSIC_LIBRARY, STOCK_VOICES, libraryTrack, soundSettings } from "@shared/sound";
 
+import { fixtureStudioRaw, fixtureWrangler } from "./helpers/registry";
 const ROOT = path.resolve(__dirname, "..", "..");
 
 describe("the built-in music and the stock voices are real files with an open licence", () => {
@@ -65,11 +66,11 @@ describe("Settings → Sound: registry defaults, then what she saved", () => {
     expect(soundSettings(reg, { camera: "loud", stock_voice: "someone_real" })).toMatchObject({ camera: "off", stock_voice: "af_bella" });
     expect(soundSettings("{not json", null).camera).toBe("keep");
   });
-  it("Porch & Party's registry: camera sound off, the first stock voice", () => {
-    const reg = JSON.parse(readFileSync(path.join(ROOT, "studios", "sample1.json"), "utf8")) as { sound: { cameraSound: string; voice: { source: string; stock: string } } };
+  it("a studio's registry can set camera sound off and a stock voice, and both reach wrangler (fixture studio)", () => {
+    const reg = fixtureStudioRaw("sample1") as { sound: { cameraSound: string; voice: { source: string; stock: string } } };
     expect(reg.sound.cameraSound).toBe("off");
-    expect(reg.sound.voice).toEqual({ source: "stock", stock: STOCK_VOICES[0].id });
-    const wrangler = readFileSync(path.join(ROOT, "wrangler.jsonc"), "utf8");
+    expect(reg.sound.voice).toEqual({ source: "stock", stock: "af_heart" });
+    const wrangler = fixtureWrangler();
     expect(wrangler).toContain(`"STUDIO_SOUND": "{\\"cameraSound\\":\\"off\\"`);
     expect(CAMERA_SOUNDS).toEqual(["auto", "keep", "off"]);
   });

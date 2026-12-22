@@ -8,6 +8,7 @@
 //   - the footer links are on every screen: the Shell sidebar foot, the phone Menu sheet, the login card
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseJsonc } from "./studio-isolation.mjs";
 
 export const REQUIRED_PRIVACY = [
@@ -67,7 +68,7 @@ export default async function ({ root }) {
   return checkLegal({
     legal: await r("worker/routes/legal.ts"),
     index: await r("worker/index.ts"),
-    wrangler: await r("wrangler.jsonc"),
+    wrangler: (await import(pathToFileURL(path.join(root, "scripts", "studio.mjs")).href)).effectiveWranglerText(root),
     shell: await r("app/components/Shell.tsx"),
     login: await r("app/pages/Login.tsx"),
   });

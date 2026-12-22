@@ -5,7 +5,6 @@
 // those (HOST_KEYS). A client studio (Sample 2/3) never reads those Worker secrets, even when they are
 // set on its Worker. Driven through the real Worker entry.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import worker from "@worker/index";
 import type { Env } from "@worker/env";
@@ -23,7 +22,8 @@ import { sqliteD1 } from "./helpers/sqlite-d1";
 import { memoryR2 } from "./helpers/r2-memory";
 import { ownerCookie } from "./helpers/owner-session";
 // @ts-expect-error plain .mjs module
-import { HOST_FALLBACK_SECRETS as CLI_LIST, loadRegistry, secretPlan, wranglerConfig } from "../../scripts/studio.mjs";
+import { HOST_FALLBACK_SECRETS as CLI_LIST, secretPlan, wranglerConfig } from "../../scripts/studio.mjs";
+import { fixturePins, fixtureRegistry, fixtureWrangler } from "./helpers/registry";
 // @ts-expect-error plain .mjs module
 import hostKeysValidator, { ALLOWED, HOST_FIRST, checkHostKeys } from "../../scripts/validators/host-keys-host-only.mjs";
 // @ts-expect-error plain .mjs module
@@ -319,10 +319,11 @@ describe("Mercedes (host-first, owner's word 24 Oct 2026): the host's OpenRouter
 });
 
 describe("secret plan and validator host-keys-host-only", () => {
-  const reg = loadRegistry(root);
-  const cfg = () => parseJsonc(readFileSync(path.join(root, "wrangler.jsonc"), "utf8"));
+  const reg = fixtureRegistry();
+  const PINS = fixturePins();
+  const cfg = () => parseJsonc(fixtureWrangler());
 
-  it("the pinned list is exactly hadiyah (all five), sample1 (email + AI writing), sheila (email only), mercedes (email + AI writing host-first, her key the backup, 24 Oct 2026), ashly (all five, 2 Nov 2026), clips (email + AI writing, the host's own clips studio, 11 Dec 2026); sample3 carries none", () => {
+  it("the validator's own pin list (the original fork's studios, kept as it was) is unchanged: which studios hold which host keys, and which is host-first", () => {
     expect(ALLOWED).toEqual({
       clips: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
       ashly: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"],
@@ -332,10 +333,16 @@ describe("secret plan and validator host-keys-host-only", () => {
       mercedes: ["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"],
     });
     expect(HOST_FIRST).toEqual(["mercedes"]);
+  });
+
+  it("the fixture registry's pins: fixhost all five, sample1 and clips and fixfirst email + AI writing, fixmail email only; fixfirst is the one host-first; sample3 carries none", () => {
+    expect(PINS.allowed.fixhost).toEqual(["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM", "FIRECRAWL_API_KEY", "HUNTER_API_KEY"]);
+    expect(PINS.allowed.fixmail).toEqual(["RESEND_API_KEY", "STUDIO_EMAIL_FROM"]);
+    expect(PINS.hostFirst).toEqual(["fixfirst"]);
     const gen = parseJsonc(wranglerConfig(reg));
-    for (const s of reg.studios) expect(gen.env[s.slug].vars.OPENROUTER_ORDER, s.slug).toBe(s.slug === "mercedes" ? "host-first" : "pasted-first");
+    for (const s of reg.studios) expect(gen.env[s.slug].vars.OPENROUTER_ORDER, s.slug).toBe(s.slug === "fixfirst" ? "host-first" : "pasted-first");
     expect(gen.vars.OPENROUTER_ORDER).toBe("pasted-first");
-    expect(reg.studios.filter((s: { kind: string }) => s.kind === "host-accounts").map((s: { slug: string }) => s.slug).sort()).toEqual(["ashly", "clips", "hadiyah", "mercedes", "sample1", "sheila"]);
+    expect(reg.studios.filter((s: { kind: string }) => s.kind === "host-accounts").map((s: { slug: string }) => s.slug).sort()).toEqual(["clips", "fixfirst", "fixhost", "fixmail", "sample1"]);
     for (const slug of ["sample3"]) expect(reg.studios.find((s: { slug: string }) => s.slug === slug).kind, slug).toBe("client");
   });
 
@@ -343,7 +350,7 @@ describe("secret plan and validator host-keys-host-only", () => {
     expect([...CLI_LIST].sort()).toEqual([...HOST_FALLBACK_SECRETS].sort());
     const gen = parseJsonc(wranglerConfig(reg));
     for (const s of reg.studios) {
-      const want: string[] = (ALLOWED as Record<string, string[]>)[s.slug] ?? [];
+      const want: string[] = PINS.allowed[s.slug] ?? [];
       const plan = secretPlan(s);
       expect(CLI_LIST.filter((n: string) => n in plan).sort(), s.slug).toEqual([...want].sort());
       for (const n of want) expect(plan[n], `${s.slug} ${n}`).toMatch(new RegExp(`^studio-file\\??:${n}$`));
@@ -351,8 +358,8 @@ describe("secret plan and validator host-keys-host-only", () => {
       expect(String(gen.env[s.slug].vars.HOST_KEYS).split(",").filter(Boolean).sort(), s.slug).toEqual([...want].sort());
     }
     expect(gen.vars.HOST_KEYS).toBe("");
-    // Hadiyah's are required files, as before (7 Oct 2026).
-    for (const n of CLI_LIST) expect(secretPlan(reg.studios.find((s: { slug: string }) => s.slug === "hadiyah"))[n]).toBe(`studio-file:${n}`);
+    // The all-five studio's are required files, as before (7 Oct 2026).
+    for (const n of CLI_LIST) expect(secretPlan(reg.studios.find((s: { slug: string }) => s.slug === "fixhost"))[n]).toBe(`studio-file:${n}`);
   });
 
   it("secretPlan refuses a host key on a client studio, and one not in a host-accounts studio's hostKeys", () => {
@@ -370,10 +377,10 @@ describe("secret plan and validator host-keys-host-only", () => {
     expect(r.items).toBeGreaterThanOrEqual(100);
   });
 
-  it("negative proof: a client carrying a host key, a wrong STUDIO_KIND, hadiyah missing one, a stray reader, a hydrate without hostBase, and lists that drift each fail", () => {
+  it("negative proof: a client carrying a host key, a wrong STUDIO_KIND, fixhost missing one, a stray reader, a hydrate without hostBase, and lists that drift each fail", () => {
     const studios = structuredClone(reg.studios);
     studios.find((s: { slug: string }) => s.slug === "sample3").hostSecrets = { OPENROUTER_API_KEY: "file:OPENROUTER_API_KEY" };
-    delete studios.find((s: { slug: string }) => s.slug === "hadiyah").hostSecrets.FIRECRAWL_API_KEY;
+    delete studios.find((s: { slug: string }) => s.slug === "fixhost").hostSecrets.FIRECRAWL_API_KEY;
     const c = cfg();
     c.env.sample3.vars.STUDIO_KIND = "host-accounts";
     const sources = {
@@ -381,11 +388,11 @@ describe("secret plan and validator host-keys-host-only", () => {
       "worker/routes/stray.ts": "const k = env.FIRECRAWL_API_KEY;",
       "worker/lib/hostKeys.ts": "env.OPENROUTER_API_KEY",
     };
-    const r = checkHostKeys({ studios, cfg: c, secretPlan, cliList: CLI_LIST, workerList: CLI_LIST.slice(1), sources });
+    const r = checkHostKeys({ studios, cfg: c, secretPlan, cliList: CLI_LIST, workerList: CLI_LIST.slice(1), sources, allowed: PINS.allowed, hostFirst: PINS.hostFirst });
     const text = r.problems.join("\n");
     expect(text).toMatch(/env\.sample3: studios\/sample3\.json: OPENROUTER_API_KEY is the host's own key/);
     expect(text).toMatch(/env\.sample3 \(client\) would carry the host's OPENROUTER_API_KEY/);
-    expect(text).toMatch(/env\.hadiyah \(host-accounts\) is missing FIRECRAWL_API_KEY/);
+    expect(text).toMatch(/env\.fixhost \(host-accounts\) is missing FIRECRAWL_API_KEY/);
     expect(text).toMatch(/wrangler env\.sample3: STUDIO_KIND is host-accounts, registry says client/);
     expect(text).toMatch(/worker\/routes\/stray\.ts: reads FIRECRAWL_API_KEY off the env/);
     expect(text).not.toMatch(/worker\/lib\/hostKeys\.ts: reads/);
@@ -406,34 +413,34 @@ describe("secret plan and validator host-keys-host-only", () => {
     const c = cfg();
     c.env.extra = structuredClone(c.env.sample3);
     c.env.extra.vars.STUDIO_KIND = "host-accounts";
-    c.env.hadiyah.vars.HOST_KEYS = "OPENROUTER_API_KEY";
+    c.env.fixhost.vars.HOST_KEYS = "OPENROUTER_API_KEY";
     const sources = { "worker/lib/practice.ts": "hydrate: const out = hostBase(env);", "worker/lib/hostKeys.ts": "allowedHostKeys(env)" };
-    const r = checkHostKeys({ studios, cfg: c, secretPlan, cliList: CLI_LIST, workerList: CLI_LIST, sources });
+    const r = checkHostKeys({ studios, cfg: c, secretPlan, cliList: CLI_LIST, workerList: CLI_LIST, sources, allowed: PINS.allowed, hostFirst: PINS.hostFirst });
     const text = r.problems.join("\n");
-    expect(text).toMatch(/host-accounts studios are \[ashly,clips,extra,hadiyah,mercedes,sample1,sheila\], the pinned list is \[ashly,clips,hadiyah,mercedes,sample1,sheila\]/);
+    expect(text).toMatch(/host-accounts studios are \[clips,extra,fixfirst,fixhost,fixmail,sample1\], the pinned list is \[clips,fixfirst,fixhost,fixmail,sample1\]/);
     expect(text).toMatch(/env\.sample1 would carry the host's FIRECRAWL_API_KEY, which is not pinned for it/);
     expect(text).toMatch(/studios\/sample1\.json hostKeys .* differ from the pinned/);
     expect(text).toMatch(/studios\/sample3\.json: a client studio has hostKeys/);
-    expect(text).toMatch(/wrangler env\.hadiyah: HOST_KEYS is \[OPENROUTER_API_KEY\]/);
+    expect(text).toMatch(/wrangler env\.fixhost: HOST_KEYS is \[OPENROUTER_API_KEY\]/);
   });
 
   it("negative proof: host-first on an unpinned studio, a dropped host-first, a host-first without the host's OpenRouter, a drifted OPENROUTER_ORDER, and an unwired hostFirst each fail", () => {
     const studios = structuredClone(reg.studios);
-    studios.find((s: { slug: string }) => s.slug === "hadiyah").openrouterOrder = "host-first";
-    delete studios.find((s: { slug: string }) => s.slug === "mercedes").openrouterOrder;
+    studios.find((s: { slug: string }) => s.slug === "fixhost").openrouterOrder = "host-first";
+    delete studios.find((s: { slug: string }) => s.slug === "fixfirst").openrouterOrder;
     const c = cfg();
     c.env.sample1.vars.OPENROUTER_ORDER = "host-first";
     c.vars.OPENROUTER_ORDER = "host-first";
     const sources = { "worker/lib/practice.ts": "hostBase(env)", "worker/lib/hostKeys.ts": "allowedHostKeys(env)" };
-    const r = checkHostKeys({ studios, cfg: c, secretPlan, cliList: CLI_LIST, workerList: CLI_LIST, sources, hostFirst: ["mercedes", "sheila"] });
+    const r = checkHostKeys({ studios, cfg: c, secretPlan, cliList: CLI_LIST, workerList: CLI_LIST, sources, hostFirst: ["fixfirst", "fixmail"], allowed: PINS.allowed });
     const text = r.problems.join("\n");
-    expect(text).toMatch(/studios\/hadiyah\.json: openrouterOrder is host-first, pinned unset/);
-    expect(text).toMatch(/studios\/mercedes\.json: openrouterOrder is unset, pinned host-first/);
-    expect(text).toMatch(/sheila is host-first but the host's OPENROUTER_API_KEY is not pinned for it/);
+    expect(text).toMatch(/studios\/fixhost\.json: openrouterOrder is host-first, pinned unset/);
+    expect(text).toMatch(/studios\/fixfirst\.json: openrouterOrder is unset, pinned host-first/);
+    expect(text).toMatch(/fixmail is host-first but the host's OPENROUTER_API_KEY is not pinned for it/);
     expect(text).toMatch(/wrangler env\.sample1: OPENROUTER_ORDER is host-first, pinned pasted-first/);
     expect(text).toMatch(/top level \(local dev\) OPENROUTER_ORDER is host-first/);
     expect(text).toMatch(/hostFirst no longer reads OPENROUTER_ORDER/);
     expect(text).toMatch(/must pass the host-first studio's own key as the backup/);
-    expect(checkHostKeys({ studios: reg.studios, cfg: cfg(), secretPlan, cliList: CLI_LIST, workerList: CLI_LIST, sources, hostFirst: [] }).problems.join("\n")).toMatch(/no host-first studio pinned/);
+    expect(checkHostKeys({ studios: reg.studios, cfg: cfg(), secretPlan, cliList: CLI_LIST, workerList: CLI_LIST, sources, hostFirst: [], allowed: PINS.allowed }).problems.join("\n")).toMatch(/no host-first studio pinned/);
   });
 });

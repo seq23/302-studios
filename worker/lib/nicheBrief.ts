@@ -6,7 +6,7 @@
 // on its own. A failed run is a NAMED STOP shown in the studio with Try again, and no writer writes
 // for this studio until a brief is ready: never generic copy (writerGate). An existing studio (it had
 // dumps or photo posts before this) runs nothing; Porch & Party's brief is the research behind its
-// captions v3, seeded from studios/briefs/sample1.json. Guards: tests/unit/niche-brief.test.ts.
+// captions v3 (302 has no seeded briefs: SEEDED is empty and every studio researches its own). Guards: tests/unit/niche-brief.test.ts.
 import type { Env } from "../env";
 import { studioSlug } from "../env";
 import { newId, nowIso } from "./ids";
@@ -14,7 +14,6 @@ import { parseJson, setHealth } from "./db";
 import { log } from "./log";
 import { dispatchJob } from "../services/github";
 import { cleanBrief, type NicheBrief } from "@shared/nicheBrief";
-import pnpBrief from "../../studios/briefs/sample1.json";
 
 export const BRIEF_HEALTH = "Your niche brief";
 export const BRIEF_WAITING = "Learning your niche first, about a minute. Your dump goes by itself when it's done.";
@@ -24,7 +23,7 @@ export const BRIEF_FIX_GUIDE = "niche-brief";
 export const BRIEF_STUCK_MS = 45 * 60_000;
 
 /** Briefs written by hand from public research, per studio slug, seeded once (no job runs for them). */
-const SEEDED: Record<string, { researched_on: string; brief: unknown; sources: string[] }> = { sample1: pnpBrief };
+const SEEDED: Record<string, { researched_on: string; brief: unknown; sources: string[] }> = {};
 
 interface BriefRow {
   id: string;
