@@ -54,6 +54,10 @@ export function hostBase(env: Env): Env {
     // 302's platform key stands in for the OpenRouter key a client has not pasted (hydrate lays hers over it).
     const platform = platformKeyFor(env);
     if (platform) out.OPENROUTER_API_KEY = platform;
+    // 302 runs a client's cut jobs on its own repository (secret PLATFORM_JOB_REPO, scripts/studio.mjs secretPlan);
+    // a repo she sets on Setup is laid over it by hydrate. Never on the demo, which dispatches nothing.
+    const jobRepo = (env.PLATFORM_JOB_REPO ?? "").trim();
+    if (jobRepo && !out.GITHUB_REPO && env.DEMO_MODE !== "1") out.GITHUB_REPO = jobRepo;
     return out;
   }
   if (out.RESEND_API_KEY) {
