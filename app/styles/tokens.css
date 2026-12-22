@@ -48,6 +48,7 @@
   --text-muted: var(--muted);
   --heading-color: inherit; /* a theme may colour page and section headings (host2: her red) */
   --wordmark-color: inherit; /* a theme may colour the wordmark name */
+  --logo-tile: #ffffff; /* the white tile a client's logo sits on, so any logo reads in light and dark */
   --primary: var(--espresso);
   --primary-text: var(--ivory);
   --accent: var(--gold);

@@ -1,0 +1,53 @@
+# Redeploy ONE handed-over client studio so a changed name or brand colour shows up. Started by my302studio.com/team/studios
+# ("Edit brand": a workflow_dispatch with the slug only, sent with the same token that can do nothing else). The studio
+# entry, with its new name and colour, is read back from the team site through a signed call (this repo is public and
+# holds no client data); then the same deploy a push to main does: npm run studio:deploy <slug>. Keys: the main-only
+# `reviewed-main` environment (a dispatch is never started by a pull request, so keys-stay-on-main holds).
+name: redeploy-studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "The studio slug, studio<N>"
+        required: true
+        type: string
+
+concurrency:
+  group: redeploy-${{ inputs.slug }}
+  cancel-in-progress: false
+
+jobs:
+  redeploy:
+    environment: reviewed-main
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # One studio deploys in about 1 min; 15 min is a fault detector, never a budget.
+    timeout-minutes: 15
+    steps:
+      - name: Slug is studioN
+        env:
+          SLUG: ${{ inputs.slug }}
+        run: |
+          case "$SLUG" in studio[0-9]|studio[0-9][0-9]|studio[0-9][0-9][0-9]) ;; *) echo "::error::NAMED STOP [BAD_SLUG]: not a studio slug"; exit 1;; esac
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Handed-over client studios (signed read)
+        run: node scripts/fetch-private-registry.mjs
+        env:
+          TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}
+      - name: Deploy this studio
+        run: |
+          if [ ! -f "studios/.private/$SLUG.json" ]; then
+            echo "::error::NAMED STOP [STUDIO_NOT_IN_REGISTRY]: the team site has no studio $SLUG to redeploy"
+            exit 1
+          fi
+          npm run studio:deploy "$SLUG"
+        env:
+          SLUG: ${{ inputs.slug }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

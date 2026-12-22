@@ -6,6 +6,7 @@
 // invite link (Actions logs are public); the invite goes to the owner by the site's own mailer.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyBrandLogo } from "./lib/brand-logo.mjs";
 import { SLUG_RE, fetchPrivateRegistry, signedCall, writePrivateEntries } from "./lib/private-registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,7 +21,7 @@ export const STOP_FOR_STEP = { storage: "STORAGE_FAILED", deploy: "DEPLOY_FAILED
 /**
  * Returns {ok, stop}. Never throws, never prints the name or the link. `createFn` is studio.mjs create (injected in tests).
  */
-export async function provision(slug, { env = process.env, root = ROOT, fetcher = fetch, createFn, say = console.log } = {}) {
+export async function provision(slug, { env = process.env, root = ROOT, fetcher = fetch, createFn, logoTools, say = console.log } = {}) {
   if (!SLUG_RE.test(slug ?? "")) return { ok: false, stop: "UNEXPECTED" };
   const missing = missingKeys(env);
   if (missing.length) {
@@ -60,6 +61,14 @@ export async function provision(slug, { env = process.env, root = ROOT, fetcher 
     say("NAMED STOP INVITE_NOT_SENT: the studio is live but made no invite link");
     return { ok: false, stop: "INVITE_NOT_SENT" };
   }
+  // The client's logo goes into their studio before the invite is sent, so the first thing they open already has it.
+  // Never fatal: a failed copy is logged and the studio keeps its name mark.
+  try {
+    if (logoTools) await copyBrandLogo(slug, { key, fetcher, say, ...logoTools });
+    else say(`${slug}: logo not copied (no storage tools given); the studio shows its name`);
+  } catch (e) {
+    say(`${slug}: logo not copied (${String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 80)}); the studio shows its name`);
+  }
   try {
     const r = await signedCall({ key, method: "POST", pathname: `/api/team/registry/${slug}/invite`, body: { link: result.link }, fetcher });
     if (!r.ok) throw new Error(`the site answered ${r.status}`);
@@ -82,7 +91,9 @@ async function report(env, slug, body, fetcher, say) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { create } = await import("./studio.mjs");
-  const out = await provision(process.argv[2], { createFn: create });
+  const { create, brandLogoTools } = await import("./studio.mjs");
+  // Built when first used, after create() has made the studio's storage.
+  const tools = () => brandLogoTools(process.argv[2]);
+  const out = await provision(process.argv[2], { createFn: create, logoTools: { put: (...a) => tools().put(...a), sql: (q) => tools().sql(q) } });
   process.exit(out.ok ? 0 : 1);
 }

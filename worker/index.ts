@@ -53,6 +53,7 @@ import { ops } from "./routes/ops";
 import { clipping } from "./routes/clipping";
 import { runCron } from "./crons/index";
 import { team } from "./routes/team";
+import { withStudioTitle } from "./lib/pageTitle";
 import { pausedGate, studioState, wipeIfDue } from "./lib/studioState";
 export { CutBox } from "./containers/cutBox";
 
@@ -117,9 +118,9 @@ app.route("/originals", originals);
 app.route("/kit", kitPage);
 app.route("/", legal);
 
-app.notFound((c) => {
+app.notFound(async (c) => {
   if (c.req.path.startsWith("/api/")) return c.json({ error: "Not found." }, 404);
-  return c.env.ASSETS.fetch(c.req.raw);
+  return withStudioTitle(await c.env.ASSETS.fetch(c.req.raw), c.env.APP_NAME);
 });
 
 app.onError((err, c) => {

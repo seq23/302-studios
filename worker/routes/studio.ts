@@ -1,12 +1,14 @@
 // The studio's identity, from its registry entry (studios/<slug>.json → wrangler vars APP_NAME,
 // OWNER_NAME, STUDIO_SLUG, STUDIO_THEME). One codebase, a theme per studio, never a code fork:
-//   GET /api/studio        name, owner's first name and wordmark (public: the login screen needs it)
+//   GET /api/studio        name, owner's first name, wordmark and whether it has a logo (public: the login screen needs it)
+//   GET /api/studio/logo   the studio's own logo picture (public), 404 when there is none
 //   GET /studio-theme.css  the studio's palette and type as CSS custom properties over
 //                          app/styles/tokens.css (index.html links it before the app's own CSS)
 import { Hono } from "hono";
 import type { Env, Vars } from "../env";
 import { studioSlug } from "../env";
 import { parseJson } from "../lib/db";
+import { logoObject } from "../lib/brandLogo";
 
 export interface StudioTheme {
   /** A Google Fonts stylesheet URL for the theme's families. */
@@ -57,15 +59,35 @@ export function themeToCss(theme: StudioTheme): string {
 
 export const studio = new Hono<{ Bindings: Env; Variables: Vars }>();
 
-studio.get("/", (c) => {
+studio.get("/", async (c) => {
   const t = readTheme(c.env);
   return c.json({
     slug: studioSlug(c.env),
     appName: c.env.APP_NAME,
     ownerName: c.env.OWNER_NAME ?? "",
     wordmark: t.wordmark ?? { name: c.env.APP_NAME },
+    logo: (await logoObject(c.env)) !== null,
     chrome: t.chrome ?? null,
     favicon: t.favicon && /^\/assets\/brand\/[a-z0-9-]+\.svg$/.test(t.favicon) ? t.favicon : null,
+  });
+});
+
+/**
+ * The studio's own logo, public (the sign-in screen shows it before anyone is signed in). Served as a picture only:
+ * the type comes from the bytes, `nosniff` (set on every response, worker/index.ts) stops a browser guessing, and a strict CSP means an SVG opened on its own
+ * can run nothing and load nothing. No logo, or one that is not a picture: 404, and the screens fall back to the name.
+ */
+studio.get("/logo", async (c) => {
+  const logo = await logoObject(c.env);
+  if (!logo) return c.text("Not found", 404);
+  const obj = await c.env.FILES.get(logo.key);
+  if (!obj) return c.text("Not found", 404);
+  return new Response(obj.body, {
+    headers: {
+      "Content-Type": logo.type,
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "Cache-Control": "public, max-age=300",
+    },
   });
 });
 

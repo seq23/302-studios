@@ -6,6 +6,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { ACCENT_RE } from "./accent.mjs";
 
 export const SITE = "https://my302studio.com";
 export const PRIVATE_DIR = path.join("studios", ".private");
@@ -32,15 +33,18 @@ export const CLIENT_TEMPLATE = {
 };
 
 /** One registry entry from a site row. Pure. A row that is not shaped right is refused, never half-built. */
-export function buildStudioEntry({ slug, name, d1_id }) {
+export function buildStudioEntry({ slug, name, d1_id, brand_accent }) {
   if (!SLUG_RE.test(slug ?? "")) throw new Error("private registry: a row has a slug that is not studioN");
   if (typeof name !== "string" || name.trim().length < 2 || name.length > 80 || /[\u0000-\u001f<>"`\\]/.test(name)) throw new Error(`private registry: ${slug} has a name that is not valid`);
   if (d1_id != null && !UUID_RE.test(d1_id)) throw new Error(`private registry: ${slug} has a storage id that is not valid`);
+  // The client's colour: only a plain #rrggbb ever reaches a theme (accentVars refuses anything else too).
+  if (brand_accent != null && !ACCENT_RE.test(brand_accent)) throw new Error(`private registry: ${slug} has a brand colour that is not #rrggbb`);
   return {
     slug,
     worker: `${slug}-302`,
     hostname: `${slug}.my302studio.com`,
     appName: name,
+    ...(brand_accent ? { brandAccent: brand_accent } : {}),
     ...CLIENT_TEMPLATE,
     d1: { name: `${slug}-302-db`, ...(d1_id ? { id: d1_id } : {}) },
     r2: { bucket: `${slug}-302-media` },

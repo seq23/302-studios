@@ -13,6 +13,7 @@ const FORM_OVERHEAD = 64 * 1024;
 const CHUNK = 128 * 1024;
 export const REPO = "seq23/302-studios";
 export const WORKFLOW = "provision-studio.yml";
+export const REDEPLOY_WORKFLOW = "redeploy-studio.yml";
 export const STALE_MINUTES = 45;
 const HOST_SUFFIX = ".my302studio.com";
 
@@ -25,6 +26,7 @@ export interface Handover {
   stop: string | null;
   d1_id: string | null;
   logo_type: LogoKind | null;
+  brand_accent: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -108,13 +110,34 @@ const LOGO_WHY: Record<string, string> = {
   active_svg: "That SVG has scripts or outside links in it, so it was refused. Export a plain SVG, or use a PNG.",
 };
 
+/** The brand colour: empty = none (the default look); otherwise exactly #rrggbb, any case, never a name, rgb() or 3 digits. */
+export function cleanAccent(v: unknown): { ok: true; accent: string | null } | { ok: false } {
+  if (v === undefined || v === null) return { ok: true, accent: null };
+  if (typeof v !== "string") return { ok: false };
+  const t = v.trim().toLowerCase();
+  if (t === "") return { ok: true, accent: null };
+  return /^#[0-9a-f]{6}$/.test(t) ? { ok: true, accent: t } : { ok: false };
+}
+
+/**
+ * What the colour fields of a form mean. The pages have no script, so the picker and the code box cannot follow
+ * each other: a code typed in the box wins; else the picker counts only when "Use this colour" is ticked; else none.
+ */
+export function pickAccent(text: unknown, picker: unknown, use: unknown): string {
+  if (typeof text === "string" && text.trim() !== "") return text;
+  return use === "yes" && typeof picker === "string" ? picker : "";
+}
+
 export interface FormInput {
   name: unknown;
   email: unknown;
   requestId: unknown;
   logo: Uint8Array | null;
+  accent?: unknown;
+  /** The logo-rights tick: counts only when exactly "yes" is posted. */
+  logoRights?: unknown;
 }
-export type Checked = { ok: true; name: string; email: string; requestId: string; logo: { bytes: Uint8Array; kind: LogoKind } | null } | Fail;
+export type Checked = { ok: true; name: string; email: string; requestId: string; logo: { bytes: Uint8Array; kind: LogoKind } | null; accent: string | null } | Fail;
 
 export function checkForm(i: FormInput): Checked {
   const name = cleanName(i.name);
@@ -123,10 +146,14 @@ export function checkForm(i: FormInput): Checked {
   if (!email) return fail("bad_email", "Type the owner's full email address, like name@company.com.");
   const requestId = typeof i.requestId === "string" && /^[A-Za-z0-9-]{16,64}$/.test(i.requestId) ? i.requestId : null;
   if (!requestId) return fail("bad_form", "That form is out of date. Open New studio again.");
-  if (!i.logo) return { ok: true, name, email, requestId, logo: null };
+  const a = cleanAccent(i.accent);
+  if (!a.ok) return fail("bad_accent", "The brand colour must be a six-digit code like #1a73e8. Leave it empty to keep the standard colours.");
+  if (!i.logo) return { ok: true, name, email, requestId, logo: null, accent: a.accent };
   const s = sniffLogo(i.logo);
   if (!s.ok) return fail(`logo_${s.why}`, LOGO_WHY[s.why] ?? LOGO_WHY.unknown, s.why === "too_big" ? 413 : 400);
-  return { ok: true, name, email, requestId, logo: { bytes: i.logo, kind: s.kind } };
+  // A logo is the client's mark: it goes into their studio only when the sender says they may use it.
+  if (i.logoRights !== "yes") return fail("logo_rights", "Tick the box that says the client gave us this logo to use, or leave the logo out.");
+  return { ok: true, name, email, requestId, logo: { bytes: i.logo, kind: s.kind }, accent: a.accent };
 }
 
 /** Read the posted form without trusting its size, its file type or its file name. */
@@ -147,12 +174,12 @@ export async function readForm(request: Request): Promise<{ ok: true; input: For
     if (logo.length !== file.size) return fail("bad_form", "That upload could not be read. Try again.");
   }
   const s = (k: string) => (typeof f.get(k) === "string" ? (f.get(k) as string) : "");
-  return { ok: true, input: { name: s("name"), email: s("email"), requestId: s("request_id"), logo } };
+  return { ok: true, input: { name: s("name"), email: s("email"), requestId: s("request_id"), logo, accent: pickAccent(s("accent_text"), s("accent"), s("use_accent")), logoRights: s("logo_rights") } };
 }
 
 // ------------------------------------------------------------------ storage
 
-const COLS = "slug, name, status, step, stop, d1_id, logo_type, created_by, created_at, updated_at";
+const COLS = "slug, name, status, step, stop, d1_id, logo_type, brand_accent, created_by, created_at, updated_at";
 
 function b64(bytes: Uint8Array): string {
   let s = "";
@@ -187,8 +214,8 @@ export async function createHandover(db: D1Database, c: Extract<Checked, { ok: t
     const slug = await nextSlug(db, publicStudios.map((s) => s.slug));
     const stmts = [
       db
-        .prepare("INSERT INTO team_handovers (slug, name, name_key, owner_email, request_id, logo_type, logo_bytes, status, step, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 'creating', 'queued', ?)")
-        .bind(slug, c.name, key, c.email, c.requestId, c.logo?.kind ?? null, c.logo?.bytes.length ?? null, actor),
+        .prepare("INSERT INTO team_handovers (slug, name, name_key, owner_email, request_id, logo_type, logo_bytes, brand_accent, logo_rights_by, logo_rights_at, status, step, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'creating', 'queued', ?)")
+        .bind(slug, c.name, key, c.email, c.requestId, c.logo?.kind ?? null, c.logo?.bytes.length ?? null, c.accent, c.logo ? actor : null, c.logo ? now() : null, actor),
     ];
     for (let i = 0; c.logo && i * CHUNK < c.logo.bytes.length; i++) {
       stmts.push(db.prepare("INSERT INTO team_handover_logo (slug, part, data) VALUES (?, ?, ?)").bind(slug, i, b64(c.logo.bytes.subarray(i * CHUNK, (i + 1) * CHUNK))));
@@ -226,10 +253,10 @@ export async function readLogo(db: D1Database, slug: string): Promise<{ kind: Lo
 export type Dispatch = { ok: true } | { ok: false; stop: "NO_START_KEY" | "COULD_NOT_START" };
 
 /** Ask GitHub to run provision-studio.yml for one slug. Only the slug is sent: no name, no email. */
-export async function dispatchProvision(env: HandoverEnv, slug: string, f: Fetcher = fetch): Promise<Dispatch> {
+export async function dispatchProvision(env: HandoverEnv, slug: string, f: Fetcher = fetch, workflow: string = WORKFLOW): Promise<Dispatch> {
   if (!env.PROVISION_DISPATCH_TOKEN) return { ok: false, stop: "NO_START_KEY" };
   try {
-    const r = await f(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
+    const r = await f(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
       method: "POST",
       headers: { authorization: `Bearer ${env.PROVISION_DISPATCH_TOKEN}`, accept: "application/vnd.github+json", "content-type": "application/json", "user-agent": "my302studio-site" },
       body: JSON.stringify({ ref: "main", inputs: { slug } }),
@@ -283,8 +310,8 @@ export async function handleRegistry(request: Request, env: HandoverEnv & { DB?:
   const rest = url.pathname.slice(REGISTRY_BASE.length).replace(/^\/+|\/+$/g, "");
   try {
     if (request.method === "GET" && rest === "") {
-      // What a deploy needs to build the studio: no email, no logo.
-      const rows = (await db.prepare("SELECT slug, name, status, d1_id FROM team_handovers ORDER BY slug").all<{ slug: string; name: string; status: Status; d1_id: string | null }>()).results ?? [];
+      // What a deploy needs to build the studio: name and colour, no email, no logo (the logo has its own signed route).
+      const rows = (await db.prepare("SELECT slug, name, status, d1_id, brand_accent FROM team_handovers ORDER BY slug").all<{ slug: string; name: string; status: Status; d1_id: string | null; brand_accent: string | null }>()).results ?? [];
       return jsonOut({ studios: rows });
     }
     const m = /^(studio\d+)\/(logo|status|invite)$/.exec(rest);
@@ -346,3 +373,36 @@ async function sendInvite(env: HandoverEnv & { DB: D1Database }, hostname: strin
   await env.DB.prepare("UPDATE team_handovers SET status = 'invited', step = 'ready', stop = NULL, updated_at = ? WHERE slug = ?").bind(now(), h.slug).run();
   return jsonOut({ ok: true });
 }
+
+// ------------------------------------------------------------------ Edit brand (name and colour only)
+
+export type BrandEdit = { ok: true } | Fail;
+/**
+ * New name and colour for ONE handed-over studio. Nothing else is touched: not the email, the logo, the slug or its status.
+ * The name keeps the same rules as the form; a name another studio already has is refused.
+ */
+export async function editBrand(db: D1Database, slug: string, nameIn: unknown, accentIn: unknown, publicStudios: StudioEntry[] = STUDIOS): Promise<BrandEdit> {
+  const name = cleanName(nameIn);
+  if (!name) return fail("bad_name", "Type the business name: 2 to 80 letters or numbers (a few marks like & ' - are fine).");
+  const a = cleanAccent(accentIn);
+  if (!a.ok) return fail("bad_accent", "The brand colour must be a six-digit code like #1a73e8. Leave it empty to keep the standard colours.");
+  // The slug is checked by the lookup itself: only a studio handed over from this site has a row, so "../x" or "studio1" finds none.
+  const cur = await db.prepare("SELECT status FROM team_handovers WHERE slug = ?").bind(slug).first<{ status: Status }>();
+  if (!cur) return fail("not_found", "That studio was not handed over from this site.", 404);
+  // A studio still being made, or one that failed, has nothing online to update yet: Retry it first.
+  if (cur.status !== "live" && cur.status !== "invited") return fail("not_online", "That studio is not online yet. Wait for it to finish, then edit its brand.", 409);
+  const key = nameKey(name);
+  if (publicStudios.some((s) => nameKey(s.name) === key)) return fail("name_taken", "A studio with that name already exists.", 409);
+  const other = await db.prepare("SELECT slug FROM team_handovers WHERE name_key = ? AND slug != ?").bind(key, slug).first();
+  if (other) return fail("name_taken", "Another studio already has that name.", 409);
+  let r;
+  try {
+    r = await db.prepare("UPDATE team_handovers SET name = ?, name_key = ?, brand_accent = ?, updated_at = ? WHERE slug = ?").bind(name, key, a.accent, now(), slug).run();
+  } catch {
+    return fail("name_taken", "Another studio already has that name.", 409);
+  }
+  return ((r as { meta?: { changes?: number } }).meta?.changes ?? 0) > 0 ? { ok: true } : fail("not_found", "That studio was not handed over from this site.", 404);
+}
+
+/** Put one studio's new name and colour online: runs redeploy-studio.yml for that slug only (all other studios are untouched). */
+export const dispatchRedeploy = (env: HandoverEnv, slug: string, f: Fetcher = fetch) => dispatchProvision(env, slug, f, REDEPLOY_WORKFLOW);

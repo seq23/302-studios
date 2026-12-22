@@ -7,6 +7,8 @@ export interface Studio {
   wordmark: { name: string; tag?: string; mark?: string };
   chrome: string | null;
   favicon?: string | null;
+  /** true when the client gave the studio a logo (served at /api/studio/logo) */
+  logo?: boolean;
 }
 
 let current: Studio = { slug: "", appName: "Studio", ownerName: "", wordmark: { name: "Studio" }, chrome: null };

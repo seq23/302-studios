@@ -42,6 +42,10 @@ summary::-webkit-details-marker{display:none}
 .log li{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
 .add{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 .add h2{margin-top:0}
+.colour{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.colour input[type=color]{width:64px;padding:4px}
+label.check{display:flex;gap:10px;align-items:center;font-weight:400;min-height:48px;margin:4px 0}
+label.check input{width:24px;min-height:24px;height:24px;flex:none}
 /* the docs */
 .doc{overflow-wrap:anywhere}
 .doc h1{font-size:1.5rem}.doc h2{font-size:1.25rem}.doc h3{font-size:1.1rem}
