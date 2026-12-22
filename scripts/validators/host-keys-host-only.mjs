@@ -119,13 +119,21 @@ export function checkHostKeys({ studios, cfg, secretPlan, cliList, workerList, s
 
 export default async function ({ root }) {
   const studio = await import(pathToFileURL(path.join(root, "scripts", "studio.mjs")).href);
-  const { studios, fixture } = studio.loadEffectiveRegistry(root);
-  const cfg = parseJsonc(studio.effectiveWranglerText(root));
+  const real = studio.loadEffectiveRegistry(root);
+  // 302 has only client studios: no host-accounts studio exists to pin. Each real studio is checked to bind no host key,
+  // and the code checks below run on the pretend registry (which has host studios), so they never read nothing.
+  const only302Clients = !real.fixture && !real.studios.some((s) => s.kind === "host-accounts");
+  const extra = [];
+  if (only302Clients) for (const s of real.studios) for (const k of Object.keys(studio.secretPlan(s))) if (studio.HOST_FALLBACK_SECRETS.includes(k)) extra.push(`env.${s.slug} would bind the host key ${k}, and 302 has no host-accounts studio`);
+  const fixtureRoot = path.join(root, studio.FIXTURE_REGISTRY_REL);
+  const { studios, fixture } = only302Clients ? { ...studio.loadRegistry(fixtureRoot), fixture: true } : real;
+  const cfg = parseJsonc(only302Clients ? studio.wranglerConfig(studio.loadRegistry(fixtureRoot)) : studio.effectiveWranglerText(root));
   // The pretend registry pins its own host studios (tests/fixtures/registry/pins.json); a real registry is pinned by ALLOWED above.
-  const pins = fixture ? JSON.parse(await readFile(path.join(studio.registryRootOf(root), "pins.json"), "utf8")) : { allowed: ALLOWED, hostFirst: HOST_FIRST };
+  const pins = fixture ? JSON.parse(await readFile(path.join(only302Clients ? fixtureRoot : studio.registryRootOf(root), "pins.json"), "utf8")) : { allowed: ALLOWED, hostFirst: HOST_FIRST };
   const hk = await readFile(path.join(root, "worker", "lib", "hostKeys.ts"), "utf8").catch(() => "");
   const workerList = [...(/HOST_FALLBACK_SECRETS = \[([^\]]*)\]/.exec(hk)?.[1] ?? "").matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]);
   const sources = {};
   for (const f of [...(await walk(path.join(root, "worker"))), ...(await walk(path.join(root, "shared")))]) sources[path.relative(root, f)] = await readFile(f, "utf8");
-  return checkHostKeys({ studios, cfg, secretPlan: studio.secretPlan, cliList: studio.HOST_FALLBACK_SECRETS, workerList, sources, allowed: pins.allowed, hostFirst: pins.hostFirst });
+  const r = checkHostKeys({ studios, cfg, secretPlan: studio.secretPlan, cliList: studio.HOST_FALLBACK_SECRETS, workerList, sources, allowed: pins.allowed, hostFirst: pins.hostFirst });
+  return { items: r.items + (only302Clients ? real.studios.length : 0), problems: [...r.problems, ...extra] };
 }

@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findIdentifiers } from "./lib/owner-identifiers.mjs";
-import { effectiveWranglerText, hasRealStudios } from "./studio.mjs";
+import { effectiveWranglerText, hasRealStudios, loadEffectiveRegistry } from "./studio.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -38,8 +38,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // a throwaway file beside the code (wrangler resolves main and assets from the config's folder), never committed.
   const fixtureCfg = path.join(ROOT, "wrangler.fixture.jsonc");
   const real = hasRealStudios(ROOT);
+  // The pretend registry's client is sample1; a real registry (302) scans its first real client studio, never the sample.
+  const scanEnv = real ? (loadEffectiveRegistry(ROOT).studios.find((s) => s.kind === "client" && s.demo !== true)?.slug ?? "sample1") : "sample1";
   if (!real) await writeFile(fixtureCfg, effectiveWranglerText(ROOT));
-  const r = spawnSync("npx", ["wrangler", "deploy", "--dry-run", ...(real ? [] : ["--config", fixtureCfg]), "--env", "sample1", "--outdir", out], { cwd: ROOT, encoding: "utf8" });
+  const r = spawnSync("npx", ["wrangler", "deploy", "--dry-run", ...(real ? [] : ["--config", fixtureCfg]), "--env", scanEnv, "--outdir", out], { cwd: ROOT, encoding: "utf8" });
   if (!real) await rm(fixtureCfg, { force: true });
   if (r.status !== 0) {
     console.error(`bundle-scan: the Worker bundle did not build (${(r.stderr || r.stdout || "").split("\n").slice(-3).join(" ")})`);
