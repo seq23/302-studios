@@ -223,6 +223,7 @@ function demoEnvBlock(s, themes) {
       STUDIO_THEME: JSON.stringify(themeFor(s, themes)),
       FAKE_SERVICES: "1",
       PUBLIC_BASE_URL: s.url,
+      ...(s.hostname.endsWith(".my302studio.com") ? { OAUTH_RETURN_BASE: "https://my302studio.com" } : {}),
       GITHUB_REPO: "",
       AUDIENCE_TIMEZONE: s.audienceTimezone ?? "America/New_York",
       PHOTO_POSTS: s.photoPosts ? JSON.stringify(s.photoPosts) : "",
@@ -295,6 +296,9 @@ export function envBlock(s, themes) {
       // "containers": a video job GitHub cannot take goes to the backup cutter (cutBackupBlock); "" = GitHub only.
       CUT_BACKUP: s.cutBackup === true ? "containers" : "",
       PUBLIC_BASE_URL: s.url,
+      // A studio on my302studio.com sends Google sign-ins back through the site's one return address
+      // (worker/lib/googleReturn.ts, site/src/oauthRelay.ts), so the Google app lists one address for all.
+      ...(s.hostname.endsWith(".my302studio.com") ? { OAUTH_RETURN_BASE: "https://my302studio.com" } : {}),
       ...(s.previousHostnames?.length ? { PREVIOUS_HOSTNAMES: s.previousHostnames.join(",") } : {}),
       GITHUB_REPO: s.githubRepo ?? "",
       AUDIENCE_TIMEZONE: s.audienceTimezone ?? "America/New_York",

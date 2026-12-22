@@ -50,6 +50,8 @@ export interface Env {
   STUDIO_THEME?: string;
   FAKE_SERVICES: string;
   PUBLIC_BASE_URL: string;
+  /** 302 studios: the one Google return address (https://my302studio.com), relayed to this studio by the site (lib/googleReturn.ts). */
+  OAUTH_RETURN_BASE?: string;
   /** A renamed studio's old custom hostnames, comma separated: their pages 301 to PUBLIC_BASE_URL (lib/canonical-host.ts). */
   PREVIOUS_HOSTNAMES?: string;
   GITHUB_REPO: string;

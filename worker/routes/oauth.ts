@@ -28,6 +28,7 @@ import { fail } from "../lib/http";
 import { newId } from "../lib/ids";
 import { log, safeError } from "../lib/log";
 import { hasAllScopes, markBroken as markYouTubeBroken, writeLight as writeYouTubeLight, YT_UPLOAD_SCOPES } from "../lib/youtubeDirect";
+import { googleRedirectUri, googleState } from "../lib/googleReturn";
 
 export const oauth = new Hono<{ Bindings: Env; Variables: Vars }>();
 oauth.use("*", requireUser);
@@ -52,7 +53,7 @@ function isProvider(p: string): p is StatsProvider {
   return p === "meta" || p === "google";
 }
 
-const redirectUri = (env: Env, p: StatsProvider) => `${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/api/oauth/${p}/callback`;
+const redirectUri = (env: Env, p: StatsProvider) => (p === "google" ? googleRedirectUri(env) : `${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/api/oauth/${p}/callback`);
 const back = (q: string) => `/settings/connections?${q}`;
 
 function appCredentials(env: Env, p: StatsProvider): { id: string; secret: string } | null {
@@ -92,7 +93,7 @@ oauth.get("/youtube/start", requireOwner, async (c) => {
     log.warn("oauth.not_set_up", { provider: "youtube" });
     return c.redirect(back("oauth_error=not_set_up&provider=youtube"));
   }
-  const state = newId("st", 32);
+  const state = googleState(c.env, newId("st", 32));
   setCookie(c, STATE_COOKIE, `youtube.${state}`, { httpOnly: true, secure: c.env.PUBLIC_BASE_URL.startsWith("https://"), sameSite: "Lax", path: "/api/oauth", maxAge: 600 });
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.searchParams.set("client_id", app.id);
@@ -134,7 +135,7 @@ oauth.get("/:provider/start", requireOwner, async (c) => {
     log.warn("oauth.not_set_up", { provider: p });
     return c.redirect(back(`oauth_error=not_set_up&provider=${p}`));
   }
-  const state = newId("st", 32);
+  const state = p === "google" ? googleState(c.env, newId("st", 32)) : newId("st", 32);
   setCookie(c, STATE_COOKIE, `${p}.${state}`, { httpOnly: true, secure: c.env.PUBLIC_BASE_URL.startsWith("https://"), sameSite: "Lax", path: "/api/oauth", maxAge: 600 });
   const u =
     p === "meta"
