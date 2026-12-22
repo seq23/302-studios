@@ -74,7 +74,7 @@ studio.get("/", async (c) => {
 
 /**
  * The studio's own logo, public (the sign-in screen shows it before anyone is signed in). Served as a picture only:
- * the type comes from the bytes, `nosniff` stops a browser guessing, and a strict CSP means an SVG opened on its own
+ * the type comes from the bytes, `nosniff` (set on every response, worker/index.ts) stops a browser guessing, and a strict CSP means an SVG opened on its own
  * can run nothing and load nothing. No logo, or one that is not a picture: 404, and the screens fall back to the name.
  */
 studio.get("/logo", async (c) => {
@@ -85,7 +85,6 @@ studio.get("/logo", async (c) => {
   return new Response(obj.body, {
     headers: {
       "Content-Type": logo.type,
-      "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
       "Cache-Control": "public, max-age=300",
     },

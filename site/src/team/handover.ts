@@ -382,11 +382,11 @@ export type BrandEdit = { ok: true } | Fail;
  * The name keeps the same rules as the form; a name another studio already has is refused.
  */
 export async function editBrand(db: D1Database, slug: string, nameIn: unknown, accentIn: unknown, publicStudios: StudioEntry[] = STUDIOS): Promise<BrandEdit> {
-  if (!/^studio\d+$/.test(slug)) return fail("not_found", "That studio was not handed over from this site.", 404);
   const name = cleanName(nameIn);
   if (!name) return fail("bad_name", "Type the business name: 2 to 80 letters or numbers (a few marks like & ' - are fine).");
   const a = cleanAccent(accentIn);
   if (!a.ok) return fail("bad_accent", "The brand colour must be a six-digit code like #1a73e8. Leave it empty to keep the standard colours.");
+  // The slug is checked by the lookup itself: only a studio handed over from this site has a row, so "../x" or "studio1" finds none.
   const cur = await db.prepare("SELECT status FROM team_handovers WHERE slug = ?").bind(slug).first<{ status: Status }>();
   if (!cur) return fail("not_found", "That studio was not handed over from this site.", 404);
   // A studio still being made, or one that failed, has nothing online to update yet: Retry it first.

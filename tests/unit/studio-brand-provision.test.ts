@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 // @ts-expect-error plain .mjs, no types
-import { copyBrandLogo, currentLogoKey, LOGO_KEY, sniffImageType } from "../../scripts/lib/brand-logo.mjs";
+import { copyBrandLogo, currentLogoKey, LOGO_KEY, sniffImageType, WRITE_SQL } from "../../scripts/lib/brand-logo.mjs";
 // @ts-expect-error plain .mjs, no types
 import { provision } from "../../scripts/provision.mjs";
 import { sqliteD1 } from "./helpers/sqlite-d1";
@@ -79,9 +79,19 @@ describe("copyBrandLogo", () => {
     expect((await run({ put: async () => { throw new Error("r2 down"); } })).copied).toBe(false);
     expect(raw.prepare("SELECT 1 FROM settings WHERE key='studio_rules'").get()).toBeUndefined(); // put failed: the key is not pointed at an object that is not there
     expect((await run({ sql: async () => { throw new Error("d1 down"); } })).copied).toBe(false);
-    expect((await run({ sql: async () => "garbled output" })).copied).toBe(false);
+    // rules that cannot be read are "unknown": skipped for that reason, never taken for "no logo yet" and never for "already set"
+    expect(await run({ sql: async () => "garbled output" })).toEqual({ copied: false, why: "could not read the studio's rules" });
     expect(puts).toEqual([]);
     expect(said.every((m) => !m.includes("Boutique"))).toBe(true);
+  });
+
+  it("the write itself never replaces a key that is already there, even if the read before it was stale (a race)", async () => {
+    setRules({ logo_r2_key: "brand/logo/theirs" });
+    raw.exec(WRITE_SQL);
+    expect(rules().logo_r2_key).toBe("brand/logo/theirs");
+    setRules({ logo_r2_key: "" });
+    raw.exec(WRITE_SQL);
+    expect(rules().logo_r2_key).toBe(LOGO_KEY);
   });
 
   it("bytes that are not a picture are refused, whatever the site said", async () => {
