@@ -806,12 +806,31 @@ async function smokeDemo(s, body, want) {
   console.log(`smoke ${s.slug}: ok (${s.url})`);
 }
 
+/**
+ * fetch, retried while the network itself fails (DNS or TLS not ready on a brand-new hostname). An HTTP answer of any
+ * status is returned at once: only "could not reach it" is retried, so a real 500 or 404 is still judged by the caller.
+ */
+export async function fetchSoon(url, init, { tries = 12, waitMs = 10000, fetcher = fetch } = {}) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fetcher(url, init);
+    } catch (e) {
+      last = e;
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, waitMs));
+    }
+  }
+  throw new Error(`could not reach ${url} after ${tries} tries: ${String(last?.message ?? last)}`);
+}
+
 async function smoke(s) {
   const want = `"studio":"${s.slug}"`;
   let body = "";
   // A brand-new Worker's workers.dev name can take a minute to answer (7 Oct 2026: sample2's first
-  // smoke read nothing at 40 s and 200 a minute later): read for up to ~2 minutes before judging.
-  for (let i = 0; i < 24; i++) {
+  // smoke read nothing at 40 s and 200 a minute later), and a brand-new custom hostname longer (22 Dec 2026:
+  // studio2's first hand-over deployed fine, then "fetch failed" at 2 minutes and 200 a minute later):
+  // read for up to ~5 minutes before judging.
+  for (let i = 0; i < 60; i++) {
     try {
       body = await (await fetch(`${s.url}/healthz`)).text();
     } catch {
@@ -823,13 +842,13 @@ async function smoke(s) {
   const problems = [];
   if (s.demo === true) return smokeDemo(s, body, want);
   if (!body.includes('"fake":false') || !body.includes(want) || !body.includes('"login":"code"')) problems.push(`/healthz: ${body.slice(0, 120)}`);
-  const me = await fetch(`${s.url}/api/me`);
+  const me = await fetchSoon(`${s.url}/api/me`);
   if (me.status !== 401) problems.push(`/api/me answered ${me.status} with no login (want 401: the login is on)`);
-  const page = await fetch(`${s.url}/`);
+  const page = await fetchSoon(`${s.url}/`);
   if (page.status !== 200) problems.push(`/ answered ${page.status}`);
-  const css = await (await fetch(`${s.url}/studio-theme.css`)).text();
+  const css = await (await fetchSoon(`${s.url}/studio-theme.css`)).text();
   if (!css.includes(":root")) problems.push("/studio-theme.css has no theme");
-  const st = (await (await fetch(`${s.url}/api/studio`)).json().catch(() => ({})));
+  const st = (await (await fetchSoon(`${s.url}/api/studio`)).json().catch(() => ({})));
   if (st.appName !== s.appName) problems.push(`/api/studio names "${st.appName}", want "${s.appName}"`);
   // The old workers.dev address answers with a 301 to the studio's own hostname, path kept.
   const old = await fetch(`${s.workersDevUrl}/dump?x=1`, { redirect: "manual" }).catch(() => null);
