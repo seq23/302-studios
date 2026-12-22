@@ -28,7 +28,9 @@ import { refusedHostKeys } from "./lib/owner-identifiers.mjs";
 import { privateDirOf, readPrivateEntries } from "./lib/private-registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "SET_302_ACCOUNT_ID";
+/** The committed wrangler.jsonc always carries this placeholder (the repo is public); only the gitignored deploy config gets the real account. */
+export const ACCOUNT_PLACEHOLDER = "SET_302_ACCOUNT_ID";
+const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || ACCOUNT_PLACEHOLDER;
 const HOST_REPO = "seq23/302-studios";
 /**
  * The platform sender (README "Platform sender"): the host's Resend, login codes only. The address
@@ -358,7 +360,7 @@ export function envBlock(s, themes) {
 }
 
 /** The whole wrangler.jsonc: a local-dev top level (fakes on, local D1) plus one env per studio. Pure. */
-export function wranglerConfig({ studios, themes }) {
+export function wranglerConfig({ studios, themes }, { account = ACCOUNT_PLACEHOLDER } = {}) {
   const slate = themeFor({ slug: "dev", appName: "Your Studio", theme: "slate" }, themes);
   const cfg = {
     $schema: "node_modules/wrangler/config-schema.json",
@@ -366,7 +368,7 @@ export function wranglerConfig({ studios, themes }) {
     main: "worker/index.ts",
     compatibility_date: "2026-09-01",
     compatibility_flags: ["nodejs_compat"],
-    account_id: ACCOUNT_ID,
+    account_id: account,
     workers_dev: false,
     observability: { enabled: true },
     assets: { directory: "./dist/client", binding: "ASSETS", not_found_handling: "single-page-application", run_worker_first: RUN_WORKER_FIRST },
@@ -429,7 +431,11 @@ function run(cmd, args, { input, quiet, allowFail } = {}) {
   }
 }
 // With handed-over studios the generated config (private names, gitignored) is the one wrangler reads.
-const wrangler = (args, opts) => run("npx", ["wrangler", ...args, ...(existsSync(deployConfigPath()) ? ["--config", DEPLOY_CONFIG] : [])], opts);
+/** Every wrangler call reads the deploy config, written first when a real account is set, so no call (invite, d1, secrets) ever goes to the placeholder account (22 Dec 2026: the invite did, Cloudflare 7003). */
+const wrangler = (args, opts) => {
+  if (ACCOUNT_ID !== ACCOUNT_PLACEHOLDER && !existsSync(deployConfigPath())) writeDeployConfig(loadAllRegistry());
+  return run("npx", ["wrangler", ...args, ...(existsSync(deployConfigPath()) ? ["--config", DEPLOY_CONFIG] : [])], opts);
+};
 
 /** Where secret files live: CS_SECRETS_DIR, else ~/.config/302-studios/secrets. */
 export function secretsDir(env = process.env) {
@@ -530,11 +536,16 @@ export function siteStudiosJson(reg) {
   return `${JSON.stringify(reg.studios.map((s) => ({ slug: s.slug, name: s.appName, url: s.url, demo: s.demo === true })), null, 2)}\n`;
 }
 
-/** wrangler.deploy.jsonc: the config with handed-over studios in it. Gitignored; removed when there are none, so a stale one never deploys. */
-function writeDeployConfig(reg) {
-  const publicSlugs = new Set(loadRegistry().studios.map((x) => x.slug));
-  if (reg.studios.some((x) => !publicSlugs.has(x.slug))) writeFileSync(deployConfigPath(), wranglerConfig(reg), { mode: 0o600 });
-  else if (existsSync(deployConfigPath())) unlinkSync(deployConfigPath());
+/**
+ * wrangler.deploy.jsonc: the config a deploy reads, with the real Cloudflare account and any handed-over studios in it.
+ * Gitignored and 0600. The committed wrangler.jsonc keeps the placeholder account (a deploy once wrote the real one
+ * into it, 22 Dec 2026). Removed when there is neither a real account nor a handed-over studio, so a stale one never deploys.
+ */
+export function writeDeployConfig(reg, root = ROOT, account = ACCOUNT_ID) {
+  const publicSlugs = new Set(loadRegistry(root).studios.map((x) => x.slug));
+  const handedOver = reg.studios.some((x) => !publicSlugs.has(x.slug));
+  if (handedOver || account !== ACCOUNT_PLACEHOLDER) writeFileSync(deployConfigPath(root), wranglerConfig(reg, { account }), { mode: 0o600 });
+  else if (existsSync(deployConfigPath(root))) unlinkSync(deployConfigPath(root));
 }
 
 function gen() {
