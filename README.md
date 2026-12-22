@@ -133,7 +133,7 @@ are never rotated, and one with no source here is kept as the Worker has it).
 
 The owner's login email is **never committed** (this repo is public): it is a deploy-time Worker
 secret `OWNER_EMAIL`, set by `npm run studio:secrets <slug>` from the 0600 file
-`~/.config/creator-studios/secrets/<slug>/OWNER_EMAIL` (or the env var `OWNER_EMAIL_<SLUG>`). A
+`~/.config/302-studios/secrets/<slug>/OWNER_EMAIL` (or the env var `OWNER_EMAIL_<SLUG>`). A
 host-run studio (Hadiyah) needs it: without the file, `studio:secrets`/`studio:create` stop, naming
 the file. A client studio normally has none: its owner claims it with the first-login link (the
 claimed address, in its D1, wins over `OWNER_EMAIL`). To change an owner email: write the file, then
@@ -154,7 +154,7 @@ address typed there becomes the owner login.
 
 **Developer login.** Every studio (claimed or not) also lets the host developer in with the same
 email code, full access: the Worker secret `DEVELOPER_EMAIL`, set by `npm run studio:secrets <slug>`
-from the shared 0600 file `~/.config/creator-studios/secrets/DEVELOPER_EMAIL` (a per-studio
+from the shared 0600 file `~/.config/302-studios/secrets/DEVELOPER_EMAIL` (a per-studio
 `<slug>/DEVELOPER_EMAIL` overrides it; env `DEVELOPER_EMAIL_<SLUG>` or `DEVELOPER_EMAIL` also work),
 never committed. It never claims a studio or changes its owner: on an unclaimed sample she logs in
 and the first-login link stays valid for the owner (typed into the link itself, it only sends her a
@@ -261,7 +261,7 @@ The slug, Worker, D1 and R2 names never change (renaming them would orphan the d
 Never in the repo. `npm run studio:secrets <slug>` sets what a studio is missing, values piped
 straight into `wrangler secret put` on stdin, never printed and never from the macOS Keychain.
 A value comes from an environment variable of the same name, else a 0600 file
-`~/.config/creator-studios/secrets/<NAME>` (directory overridable with `CS_SECRETS_DIR`); a missing
+`~/.config/302-studios/secrets/<NAME>` (directory overridable with `CS_SECRETS_DIR`); a missing
 one is a NAMED STOP naming the file to create. Generated secrets are made with crypto randomness and
 kept in 0600 files `<secrets dir>/<slug>/<NAME>`. Files: `PLATFORM_RESEND_API_KEY` (all),
 `<slug>/OWNER_EMAIL` (host-run studios; optional for a client), and for

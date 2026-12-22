@@ -16,7 +16,7 @@ const RESERVED = /(?:^|\.)(?:example|test|invalid|localhost)$|^example\.(?:com|n
 /** Exact addresses that are not a person: the platform sender, the provider's test sender, form placeholders, role-address test fixtures. */
 export const ALLOWED = [
   // 302 Studios' own public contact: a role mailbox (info@) the front page, 404, privacy and terms publish on purpose (site/public).
-  "info@302digitaladvisory.com",
+  "info@my302studio.com",
   // 302 Studios' team-login sender (a role mailbox on its own domain) and the form placeholder shown on the team admin.
   "login@my302studio.com",
   "name@company.com",
@@ -53,7 +53,7 @@ export function checkText(file, text, secrets = []) {
 }
 
 /** The values of the email secret files on this machine (DEVELOPER_EMAIL, <slug>/OWNER_EMAIL, …), never printed. */
-export async function localSecretEmails(dir = process.env.CS_SECRETS_DIR || path.join(os.homedir(), ".config", "creator-studios", "secrets")) {
+export async function localSecretEmails(dir = process.env.CS_SECRETS_DIR || path.join(os.homedir(), ".config", "302-studios", "secrets")) {
   if (!existsSync(dir)) return [];
   const out = [];
   const read = async (f) => {

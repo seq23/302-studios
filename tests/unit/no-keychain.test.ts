@@ -43,8 +43,8 @@ describe("no Keychain route anywhere in the repo", () => {
 describe("secrets come from env vars or 0600 files, never the Keychain", () => {
   const dirOf = () => mkdtempSync(path.join(tmpdir(), "cs-secrets-"));
 
-  it("the directory defaults to ~/.config/creator-studios/secrets and CS_SECRETS_DIR overrides it", () => {
-    expect(secretsDir({ HOME: "/h" } as NodeJS.ProcessEnv)).toMatch(/\.config\/creator-studios\/secrets$/);
+  it("the directory defaults to ~/.config/302-studios/secrets and CS_SECRETS_DIR overrides it", () => {
+    expect(secretsDir({ HOME: "/h" } as NodeJS.ProcessEnv)).toMatch(/\.config\/302-studios\/secrets$/);
     expect(secretsDir({ CS_SECRETS_DIR: "/x/y" } as NodeJS.ProcessEnv)).toBe("/x/y");
   });
 
