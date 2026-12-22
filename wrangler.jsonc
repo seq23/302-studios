@@ -173,6 +173,14 @@
       "ai": {
         "binding": "AI"
       },
+      "send_email": [
+        {
+          "name": "EMAIL",
+          "allowed_sender_addresses": [
+            "login@my302studio.com"
+          ]
+        }
+      ],
       "triggers": {
         "crons": [
           "0 * * * *",
@@ -182,6 +190,7 @@
       },
       "vars": {
         "APP_NAME": "Studio One",
+        "STUDIO_EMAIL_ADDRESS": "login@my302studio.com",
         "OWNER_NAME": "Owner",
         "STUDIO_SLUG": "studio1",
         "STUDIO_KIND": "client",
