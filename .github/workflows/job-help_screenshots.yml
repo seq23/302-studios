@@ -9,9 +9,17 @@ name: job-help_screenshots
 on:
   repository_dispatch:
     types: [help_screenshots]
+  # The same signed job, started with an Actions-only key (worker/services/github.ts): main only.
+  workflow_dispatch:
+    inputs:
+      job_id: { type: string, required: false }
+      nonce: { type: string, required: false }
+      ts: { type: string, required: false }
+      sig: { type: string, required: false }
+      worker_url: { type: string, required: false }
+      studio: { type: string, required: false }
   release:
     types: [published]
-  workflow_dispatch:
 
 concurrency:
   group: job-help_screenshots
