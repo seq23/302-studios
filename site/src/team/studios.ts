@@ -33,9 +33,9 @@ export function findStudio(slug: string | undefined, studios = STUDIOS): StudioE
 }
 
 /** One signed call to a studio's team door. */
-export async function callStudio(key: string, s: StudioEntry, method: "GET" | "POST", pathAndQuery: string, f: Fetcher = fetch): Promise<Response> {
+export async function callStudio(key: string, s: StudioEntry, method: "GET" | "POST", pathAndQuery: string, f: Fetcher = fetch, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const full = `/api/team${pathAndQuery}`;
-  return f(`${s.url}${full}`, { method, headers: await teamSign(key, method, full), signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return f(`${s.url}${full}`, { method, headers: await teamSign(key, method, full), signal: AbortSignal.timeout(timeoutMs) });
 }
 
 export async function readUsage(key: string | undefined, s: StudioEntry, f: Fetcher = fetch): Promise<Read> {
@@ -53,15 +53,19 @@ export async function readUsage(key: string | undefined, s: StudioEntry, f: Fetc
 
 export type Action = "pause" | "resume" | "delete" | "cancel_delete" | "reset";
 const ACTION_PATH: Record<Action, string> = { pause: "/pause?on=1", resume: "/pause?on=0", delete: "/delete", cancel_delete: "/delete?cancel=1", reset: "/reset" };
+/** A reset empties every table and 302's storage: it runs past 8 s (studio2, 22 Dec 2026: the page said "did not work" while the studio finished). */
+export const ACTION_TIMEOUT_MS: Record<Action, number> = { pause: TIMEOUT_MS, resume: TIMEOUT_MS, delete: TIMEOUT_MS, cancel_delete: TIMEOUT_MS, reset: 60_000 };
 
 export async function act(key: string | undefined, s: StudioEntry, action: Action, f: Fetcher = fetch): Promise<{ ok: boolean; message?: string }> {
   if (!key) return { ok: false, message: "This site has no TEAM_ADMIN_KEY, so it cannot reach the studios." };
   try {
-    const r = await callStudio(key, s, "POST", ACTION_PATH[action], f);
+    const r = await callStudio(key, s, "POST", ACTION_PATH[action], f, ACTION_TIMEOUT_MS[action]);
     if (r.ok) return { ok: true };
     const body = (await r.json().catch(() => ({}))) as { error?: string };
     return { ok: false, message: body.error ?? `The studio answered ${r.status}.` };
-  } catch {
+  } catch (e) {
+    // A timeout means the studio got the request and may still be working: never claim nothing changed.
+    if ((e as { name?: string })?.name === "TimeoutError") return { ok: false, message: "The studio is still working on it. Refresh this page in a minute to see if it finished." };
     return { ok: false, message: "The studio did not answer. Nothing changed." };
   }
 }
