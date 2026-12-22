@@ -16,7 +16,7 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    `openssl rand -hex 32 | npx wrangler secret put TEAM_SESSION_SECRET`, and
    `npx wrangler secret put TEAM_SEED` (paste the two owner emails separated by a comma; it is read only while the
    team table is empty, and is never committed). The sender is Cloudflare Email Service from
-   `login@my302studio.com`: onboard the domain under Compute > Email Service (the $5 Cloudflare plan already in
+   the `login` sender on my302studio.com (the same one `site/wrangler.jsonc` allows): onboard the domain under Compute > Email Service (the $5 Cloudflare plan already in
    `docs/302/COSTS-AND-SIGNUPS.md` includes 3,000 emails; no new spend). Without the sender, nobody can log in, and the screen says so.
 1. **Porch & Party Studio's own OpenRouter key** (AI writing; owner's word 22 Oct 2026). Creating
    an API key needs the host's logged-in OpenRouter page and shows the key once, so only the host
