@@ -46,6 +46,8 @@ jobs:
           TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}
           PLATFORM_OPENROUTER_API_KEY: ${{ secrets.PLATFORM_OPENROUTER_API_KEY }}
           DEVELOPER_EMAIL: ${{ secrets.DEVELOPER_EMAIL }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           # Actions cannot hold a secret named GITHUB_*: the repo secret is STUDIO_DISPATCH_TOKEN.
           GITHUB_DISPATCH_TOKEN: ${{ secrets.STUDIO_DISPATCH_TOKEN }}
           # Writes the studio's JOB_SHARED_SECRET_<SLUG> repo secret (a token with secrets:write on this repo only).
