@@ -203,7 +203,7 @@
         "OAUTH_RETURN_BASE": "https://my302studio.com",
         "GITHUB_REPO": "",
         "AUDIENCE_TIMEZONE": "America/Chicago",
-        "PHOTO_POSTS": "{\"on\":true,\"platforms\":[\"facebook\",\"instagram\",\"tiktok\",\"pinterest\"],\"headsUpHours\":24,\"postHour\":11}",
+        "PHOTO_POSTS": "{\"on\":false,\"platforms\":[\"facebook\",\"instagram\",\"tiktok\",\"pinterest\"],\"headsUpHours\":24,\"postHour\":11}",
         "CONTENT_RULES": "",
         "CLIPPING": "",
         "STUDIO_SOUND": "",
