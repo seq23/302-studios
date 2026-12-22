@@ -127,6 +127,11 @@ jobs:
       - run: pip install -q -r jobs/requirements.txt pillow
       - run: npm ci
       - run: npm run build
+      # With no client studio yet, wrangler.jsonc is not committed: write the local-dev config from the
+      # pretend registry, the same step e2e.yml runs.
+      - name: Local config from the pretend registry when no studio exists
+        run: |
+          [ -f wrangler.jsonc ] || node --input-type=module -e "import { effectiveWranglerText } from './scripts/studio.mjs'; import { writeFileSync } from 'node:fs'; writeFileSync('wrangler.jsonc', effectiveWranglerText());"
       - name: Local Worker (fresh local D1 and R2; fake Buffer, model and email)
         run: |
           nohup bash tests/e2e/serve.sh > worker.log 2>&1 &
