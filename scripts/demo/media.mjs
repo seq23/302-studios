@@ -6,7 +6,7 @@
 // The coordinator runs --upload with 302's own Cloudflare login (CLOUDFLARE_ACCOUNT_ID set); it refuses any other target
 // with the same checks as demo:reset --remote-demo.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -36,11 +36,22 @@ export function assignMedia(media, sources) {
   return { out, missing: [...missing] };
 }
 
+/** The spoken voice a clip or mix carries (a LibriVox reading in assets/voice), or null for other kinds. Pure. */
+export function voiceOverPath(source) {
+  if (source.kind !== "clip" && source.kind !== "mix") return null;
+  return source.voiceOver ? path.join(ROOT, "scripts", "demo", "assets", "voice", path.basename(source.voiceOver)) : "";
+}
+
 /** Why the upload must not run (null = fine). Pure. */
 export function mediaProblems(manifest, assigned, missing) {
   const bad = [];
   if (!manifest.sources?.length) return ["NAMED STOP [MEDIA_SOURCES_EMPTY]: media-manifest.json lists no stock clip yet; pick faceless Pexels or Pixabay clips and list each with url, author, licence and date"];
   for (const s of manifest.sources) if (!s.file || !s.url || !s.author || !s.licence || !s.date || !s.kind || !Number(s.bytes)) bad.push(`source ${s.file ?? "?"} lacks file, url, author, licence, date, kind or bytes`);
+  for (const s of manifest.sources) {
+    const v = voiceOverPath(s);
+    if (v === "") bad.push(`clip ${s.file} has no voiceOver: every demo clip carries a spoken voice`);
+    else if (v && !existsSync(v)) bad.push(`clip ${s.file} names voiceOver ${s.voiceOver}, which is not in scripts/demo/assets/voice`);
+  }
   if (missing.length) bad.push(`no stock source for kind: ${missing.join(", ")}`);
   const total = assigned.reduce((n, a) => n + Number(a.source.bytes || 0), 0);
   if (total > (manifest.maxBytes ?? 2e9)) bad.push(`the bucket would hold ${(total / 1e9).toFixed(2)} GB, over the ${(manifest.maxBytes / 1e9).toFixed(0)} GB cap`);
@@ -82,7 +93,13 @@ async function main() {
       const f = path.join(dir, path.basename(a.source.file));
       writeFileSync(f, Buffer.from(await res.arrayBuffer()));
       if (statSync(f).size > Number(a.source.bytes) * 1.1) throw new Error(`${a.source.file} is bigger than its manifest bytes`);
-      got.set(a.source.file, f);
+      const voice = voiceOverPath(a.source);
+      if (voice) {
+        // The stock footage is silent: lay the spoken reading under it, cut to the clip's length.
+        const voiced = f.replace(/\.mp4$/, "-voiced.mp4");
+        execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", f, "-stream_loop", "-1", "-i", voice, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart", voiced], { stdio: "pipe" });
+        got.set(a.source.file, voiced);
+      } else got.set(a.source.file, f);
     }
     execFileSync("npx", ["wrangler", "r2", "object", "put", `${R2}/${a.key}`, "--remote", "--file", got.get(a.source.file)], { stdio: "pipe", env: { ...process.env, CI: "1" } });
   }
