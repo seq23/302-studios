@@ -8,7 +8,8 @@ import { fakeServices } from "../env";
 import { allowedRole, createSession, developerEmail, ownerEmail, destroySession, ensureUser, meFor, userFromRequest } from "../lib/auth";
 import { sha256Hex } from "../lib/crypto";
 import { fail, isEmail, readJson } from "../lib/http";
-import { newId, nowIso } from "../lib/ids";
+import { nowIso } from "../lib/ids";
+import { LIMIT_WINDOW_S, VERIFY_PER_IP, checkCode, consumeCode, devCodeField, mintCode, underIpLimit } from "@shared/emailCode";
 import { setSetting } from "../lib/db";
 import { log } from "../lib/log";
 import { emailFrame, sendEmail } from "../services/email";
@@ -24,60 +25,24 @@ auth.use("*", async (c, next) => {
 });
 
 
-const CODE_TTL_MS = 10 * 60 * 1000;
-const MAX_ATTEMPTS = 5;
-// Per connection (cf-connecting-ip, set by Cloudflare and not forgeable by the caller): at most this
-// many code checks in a 15-minute window. A stranger's tries count against their own connection,
-// never the owner's, so the owner logging in from her own connection is never held by them.
-export const VERIFY_PER_IP = 20;
-export const LIMIT_WINDOW_S = 15 * 60;
+// Mint, verify and the limits are the ONE shared email-code module (shared/emailCode.ts), also used by
+// the my302studio.com team login. Re-exported here for the studio's tests.
+export { LIMIT_WINDOW_S, VERIFY_PER_IP };
 
-/**
- * One more call from this connection on this route, counted in ONE statement (so parallel calls
- * cannot all read "under the limit"): true while within `max` for the current window. A store that
- * fails is a refusal (false), never a free pass.
- */
-async function underIpLimit(c: Context<{ Bindings: Env; Variables: Vars }>, route: string, max: number): Promise<boolean> {
-  const ip = c.req.header("cf-connecting-ip") ?? "no-ip";
-  const now = Math.floor(Date.now() / 1000);
-  const window = now - (now % LIMIT_WINDOW_S);
-  try {
-    const row = await c.env.DB.prepare(
-      `INSERT INTO auth_limits (key, window_start, count) VALUES (?, ?, 1)
-       ON CONFLICT (key) DO UPDATE SET count = CASE WHEN auth_limits.window_start = excluded.window_start THEN auth_limits.count + 1 ELSE 1 END,
-         window_start = excluded.window_start
-       RETURNING count`,
-    ).bind(`${route}:${await sha256Hex(`ip:${ip}`)}`, window).first<{ count: number }>();
-    return !!row && row.count <= max;
-  } catch (err) {
-    log.warn("auth.limit.store_failed", { route, error: err instanceof Error ? err.message : String(err) });
-    return false;
-  }
-}
-
-function sixDigits(): string {
-  const n = new Uint32Array(1);
-  crypto.getRandomValues(n);
-  return String(n[0] % 1_000_000).padStart(6, "0");
-}
+const ipLimit = (c: Context<{ Bindings: Env; Variables: Vars }>, route: string, max: number) =>
+  underIpLimit(c.env.DB, route, c.req.header("cf-connecting-ip"), max, undefined, (err) => log.warn("auth.limit.store_failed", { route, error: err instanceof Error ? err.message : String(err) }));
 
 /** Mint, store and send a login code. Shared by /request and /invite. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function sendCode(c: Context<{ Bindings: Env; Variables: Vars }, any>, email: string) {
-  const recent = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM login_codes WHERE email = ? AND created_at > ?")
-    .bind(email, new Date(Date.now() - 15 * 60 * 1000).toISOString())
-    .first<{ n: number }>();
-  if ((recent?.n ?? 0) >= 5) return fail(c, 429, "Too many codes requested. Wait 15 minutes and try again.");
-  const code = sixDigits();
-  const expires = new Date(Date.now() + CODE_TTL_MS).toISOString();
-  await c.env.DB.prepare("INSERT INTO login_codes (id, email, code_hash, expires_at) VALUES (?, ?, ?, ?)")
-    .bind(newId("otp"), email, await sha256Hex(`${email}:${code}`), expires)
-    .run();
+  const minted = await mintCode(c.env.DB, "login_codes", email);
+  if (!minted.ok) return fail(c, 429, "Too many codes requested. Wait 15 minutes and try again.");
+  const code = minted.code;
   const { html, text } = emailFrame(`Your ${c.env.APP_NAME} code`, [`Your login code is ${code}.`, "It works for 10 minutes. If you did not ask for it, ignore this email."]);
   const sent = await sendEmail(c.env, { kind: "login_code", to: [email], subject: `${code} is your ${c.env.APP_NAME} code`, html, text });
   if (!sent.ok) return fail(c, 502, "We could not send your code just now. Try again in a minute; if it keeps failing, the email service needs fixing.", "i-didnt-get-an-email");
   log.info("auth.code.sent", { accepted: !!sent.providerId });
-  return c.json({ ok: true, ...(fakeServices(c.env) && c.env.DEMO_MODE !== "1" ? { dev_code: code } : {}) });
+  return c.json({ ok: true, ...devCodeField(fakeServices(c.env) && c.env.DEMO_MODE !== "1", c.req.url, code) });
 }
 
 /** Is there an owner yet? A sample studio has none until its invite link is used. */
@@ -132,25 +97,13 @@ auth.post("/verify", async (c) => {
   const email = body?.email?.trim().toLowerCase();
   const code = body?.code?.replace(/\D/g, "");
   if (!isEmail(email) || !code || code.length !== 6) return fail(c, 400, "Enter the 6-digit code from your email.");
-  if (!(await underIpLimit(c, "verify", VERIFY_PER_IP))) return fail(c, 429, "Too many tries from here. Wait 15 minutes, then request a new code.");
-  const row = await c.env.DB.prepare("SELECT id, code_hash, expires_at, attempts, used_at FROM login_codes WHERE email = ? ORDER BY created_at DESC LIMIT 1")
-    .bind(email)
-    .first<{ id: string; code_hash: string; expires_at: string; attempts: number; used_at: string | null }>();
-  if (!row || row.used_at || row.expires_at < nowIso()) return fail(c, 401, "That code has expired. Request a new one.");
-  // The try is taken BEFORE the code is compared, in one statement: at most MAX_ATTEMPTS checks of a
-  // code ever happen, however many calls arrive at once (the old read-then-write let parallel calls
-  // all read attempts < 5 before any increment landed).
-  const taken = await c.env.DB.prepare("UPDATE login_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < ? AND used_at IS NULL RETURNING attempts")
-    .bind(row.id, MAX_ATTEMPTS)
-    .first<{ attempts: number }>();
-  if (!taken) return fail(c, 429, "Too many tries. Request a new code.");
-  const ok = row.code_hash === (await sha256Hex(`${email}:${code}`));
-  if (!ok) return fail(c, 401, "That code does not match. Check the email and try again.");
+  if (!(await ipLimit(c, "verify", VERIFY_PER_IP))) return fail(c, 429, "Too many tries from here. Wait 15 minutes, then request a new code.");
+  const checked = await checkCode(c.env.DB, "login_codes", email, code);
+  if (!checked.ok) return fail(c, checked.status, checked.message);
   const role = await allowedRole(c.env, email);
   if (!role) return fail(c, 403, "This email is not allowed to log in.");
   // Used once: only the call that marks it gets the session.
-  const used = await c.env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE id = ? AND used_at IS NULL RETURNING id").bind(nowIso(), row.id).first<{ id: string }>();
-  if (!used) return fail(c, 401, "That code has expired. Request a new one.");
+  if (!(await consumeCode(c.env.DB, "login_codes", checked.id))) return fail(c, 401, "That code has expired. Request a new one.");
   const user = await ensureUser(c.env, email, role);
   await createSession(c, user);
   log.info("auth.login", { role });
