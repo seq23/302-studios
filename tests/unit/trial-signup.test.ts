@@ -47,15 +47,15 @@ function stripe(f: Fake = {}) {
       const p = u.pathname;
       if (p === "/v1/promotion_codes") return ok({ data: f.promo === null ? [] : [f.promo ?? { code: "NOVA50", active: true, promotion: { coupon: "TESTERHALF" }, metadata: { tester_email: "nova@example.test" } }] });
       if (p.startsWith("/v1/coupons/")) return ok({ id: "TESTERHALF", valid: true, percent_off: f.couponPercent ?? 50 });
-      if (p === "/v1/prices/price_monthlyTest1") return ok({ unit_amount: f.monthlyAmount ?? 9900, currency: "usd", recurring: { interval: "month", interval_count: 1 } });
-      if (p === "/v1/prices/price_setupTest1") return ok({ unit_amount: 15000, currency: "usd", recurring: null });
+      if (p === "/v1/prices/price_monthlyTest1") return ok({ unit_amount: f.monthlyAmount ?? 5000, currency: "usd", recurring: { interval: "month", interval_count: 1 } });
+      if (p === "/v1/prices/price_setupTest1") return ok({ unit_amount: 50000, currency: "usd", recurring: null });
       if (p === "/v1/checkout/sessions") return ok({ id: "cs_test_1", url: "https://checkout.stripe.com/c/pay/cs_test_1" });
       if (p.startsWith("/v1/subscriptions/")) return ok({ id: p.split("/").pop(), status: f.subStatus ?? "trialing", trial_end: f.subTrialEnd ?? Math.floor(NOW / 1000) + 14 * 86400 });
       if (p === "/v1/invoiceitems" && method === "POST") {
         if (f.failItems) return ok({ error: { code: "api_error" } }, 500);
         const id = items.get(idem ?? "") ?? `ii_${items.size + 1}`;
         items.set(idem ?? id, id);
-        return ok({ id, invoice: f.itemInvoice ?? null, amount: f.itemAmount ?? 15000 });
+        return ok({ id, invoice: f.itemInvoice ?? null, amount: f.itemAmount ?? 50000 });
       }
       if (p.startsWith("/v1/invoiceitems/") && method === "DELETE") return ok({ id: p.split("/").pop(), deleted: true });
       if (p === "/v1/billing_portal/sessions") return ok({ url: "https://billing.stripe.com/p/session/test_1" });
@@ -97,9 +97,9 @@ describe("no path charges on day 1", () => {
     expect(Object.keys(p).filter((k) => k.startsWith("line_items[1]"))).toEqual([]);
     expect(Object.values(p)).not.toContain("price_setupTest1");
     expect(p["subscription_data[trial_settings][end_behavior][missing_payment_method]"]).toBe("cancel");
-    expect(p["custom_text[submit][message]"]).toContain("$249");
+    expect(p["custom_text[submit][message]"]).toContain("$550");
   });
-  it("the setup fee is a pending invoice item on a trialing subscription, with an idempotency key, at $150", async () => {
+  it("the setup fee is a pending invoice item on a trialing subscription, with an idempotency key, at $500", async () => {
     const s = stripe();
     const r = await addSetupFee(env(), s.deps, { customer: "cus_1", subscription: "sub_1", tester: false });
     expect(r.state).toBe("queued");
@@ -122,8 +122,8 @@ describe("no path charges on day 1", () => {
       expect(s.count("POST", "/v1/invoiceitems")).toBe(0);
     }
   });
-  it("takes the item back out when Stripe attached it to an invoice already, or the amount is not $150", async () => {
-    for (const f of [{ itemInvoice: "in_now" }, { itemAmount: 9900 }] as Fake[]) {
+  it("takes the item back out when Stripe attached it to an invoice already, or the amount is not $500", async () => {
+    for (const f of [{ itemInvoice: "in_now" }, { itemAmount: 5000 }] as Fake[]) {
       const s = stripe(f);
       const r = await addSetupFee(env(), s.deps, { customer: "cus_1", subscription: "sub_1", tester: false });
       expect(r.state).toBe("failed");
@@ -160,11 +160,11 @@ describe("the webhook", () => {
     expect((await hook(checkoutEvent(), env(), s.deps)).status).toBe(200);
     const r = rows("SELECT * FROM trial_signups");
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ business: "Marisol Hair", email: "marisol@example.test", setup_cents: 15000, setup_state: "queued", status: "trialing", handed_over_at: null, promo_code: null });
+    expect(r[0]).toMatchObject({ business: "Marisol Hair", email: "marisol@example.test", setup_cents: 50000, setup_state: "queued", status: "trialing", handed_over_at: null, promo_code: null });
     expect(outbox).toHaveLength(1);
     expect(outbox[0].text).toContain("nothing has been charged");
     expect(outbox[0].text).toMatch(/https:\/\/my302studio\.com\/start\/manage\?t=1\./);
-    expect(outbox[0].text).toContain("$249");
+    expect(outbox[0].text).toContain("$550");
   });
   it("a replayed event records nothing twice: one sign-up, one setup item, one email", async () => {
     const s = stripe();
@@ -194,11 +194,11 @@ describe("the webhook", () => {
     expect(rows("SELECT setup_state, setup_item FROM trial_signups")).toEqual([{ setup_state: "failed", setup_item: "attached_to_invoice" }]);
     expect(s.count("DELETE", "/v1/invoiceitems/")).toBe(1);
   });
-  it("a tester sign-up stores the promo code, the $75 setup and the tester's email", async () => {
+  it("a tester sign-up stores the promo code, the $250 setup and the tester's email", async () => {
     const s = stripe();
     await hook(checkoutEvent("evt_t", { metadata: { business: "Marisol Hair", tester: "1", promo_code: "nova50", referrer: "Nova@Example.test" } }), env(), s.deps);
-    expect(rows("SELECT promo_code, referrer_email, setup_cents FROM trial_signups")).toEqual([{ promo_code: "NOVA50", referrer_email: "nova@example.test", setup_cents: 7500 }]);
-    expect(outbox[0].text).toContain("$174");
+    expect(rows("SELECT promo_code, referrer_email, setup_cents FROM trial_signups")).toEqual([{ promo_code: "NOVA50", referrer_email: "nova@example.test", setup_cents: 25000 }]);
+    expect(outbox[0].text).toContain("$300");
   });
   it("a checkout this page did not create (no business metadata) is ignored", async () => {
     const s = stripe();
@@ -209,7 +209,7 @@ describe("the webhook", () => {
   it("paid invoices are counted once each, and a cancelled subscription is marked", async () => {
     const s = stripe();
     await hook(checkoutEvent(), env(), s.deps);
-    const inv = (id: string, evt: string, paid = 24900) => JSON.stringify({ id: evt, type: "invoice.paid", data: { object: { id, subscription: "sub_1", amount_paid: paid } } });
+    const inv = (id: string, evt: string, paid = 55000) => JSON.stringify({ id: evt, type: "invoice.paid", data: { object: { id, subscription: "sub_1", amount_paid: paid } } });
     await hook(inv("in_1", "evt_i1"), env(), s.deps);
     await hook(inv("in_1", "evt_i1b"), env(), s.deps); // same invoice, new event id
     await hook(inv("in_0", "evt_i0", 0), env(), s.deps); // a $0 invoice is not a paid month
@@ -221,7 +221,7 @@ describe("the webhook", () => {
   it("reads the subscription id from the newer invoice shape too", async () => {
     const s = stripe();
     await hook(checkoutEvent(), env(), s.deps);
-    await hook(JSON.stringify({ id: "evt_n", type: "invoice.paid", data: { object: { id: "in_n", amount_paid: 9900, parent: { subscription_details: { subscription: "sub_1" } } } } }), env(), s.deps);
+    await hook(JSON.stringify({ id: "evt_n", type: "invoice.paid", data: { object: { id: "in_n", amount_paid: 5000, parent: { subscription_details: { subscription: "sub_1" } } } } }), env(), s.deps);
     expect(rows("SELECT * FROM trial_invoices")).toHaveLength(1);
   });
   it("answers 405 to a GET and 413 to a huge body", async () => {
@@ -276,7 +276,7 @@ describe("closed means a waitlist, and nothing can charge", () => {
     expect(t).toContain("nothing was charged");
     expect(rows("SELECT * FROM trial_signups")).toEqual([]);
   });
-  it("Stripe prices that are not $99 and $150 refuse to open a checkout", async () => {
+  it("Stripe prices that are not $50 and $500 refuse to open a checkout", async () => {
     const s = stripe({ monthlyAmount: 4900 });
     const r = await post("/start/go", goBody(), env(), s.deps);
     expect(r.headers.get("location")).toBeNull();
@@ -333,7 +333,7 @@ describe("the sign-up button", () => {
     const sess = okS.calls.find((x) => x.path === "/v1/checkout/sessions")!;
     expect(sess.params.get("metadata[promo_code]")).toBe("NOVA50");
     expect(sess.params.get("metadata[referrer]")).toBe("nova@example.test");
-    expect(sess.params.get("custom_text[submit][message]")).toContain("$174");
+    expect(sess.params.get("custom_text[submit][message]")).toContain("$300");
     const bads: Fake[] = [
       { promo: { code: "NOVA50", active: true, promotion: { coupon: "SOMEOTHER" } } },
       { promo: { code: "NOVA50", active: true, promotion: { coupon: "TESTERHALF" }, expires_at: Math.floor(NOW / 1000) - 1 } },
@@ -354,7 +354,7 @@ describe("the sign-up button", () => {
     await post("/start/go", goBody({ tester: "1", promo_code: "FREE", setup: "0", referrer: "me@example.test" }), env(), s.deps);
     const sess = s.calls.find((x) => x.path === "/v1/checkout/sessions")!;
     expect(sess.params.get("metadata[tester]")).toBeNull();
-    expect(sess.params.get("custom_text[submit][message]")).toContain("$249");
+    expect(sess.params.get("custom_text[submit][message]")).toContain("$550");
   });
   it("the old-API promotion code shape (coupon on the code) is honoured too", async () => {
     const r = await checkPromo(env(), stripe({ promo: { code: "NOVA50", active: true, coupon: { id: "TESTERHALF" } } }).deps, "NOVA50");
@@ -379,18 +379,18 @@ describe("the sign-up button", () => {
 });
 
 describe("the page says what is true", () => {
-  it("the open page prints the date Stripe will use, the $249 first charge, the $174 tester charge, how to cancel, and the unticked box", () => {
+  it("the open page prints the date Stripe will use, the $550 first charge, the $300 tester charge, how to cancel, and the unticked box", () => {
     const html = startPage({ now: NOW });
-    expect(html).toContain("Free until 6 Jan. On 6 Jan we charge $249 ($150 one-time setup + $99 first month), then $99 every month until you cancel.");
-    expect(html).toContain("$174");
+    expect(html).toContain("Free until 6 Jan. On 6 Jan we charge $550 ($500 one-time setup + $50 first month), then $50 every month until you cancel.");
+    expect(html).toContain("$300");
     expect(html).toContain("Cancel online any time before 6 Jan and you pay nothing");
-    expect(html).toContain("Free for 14 days. Then $99 a month. Cancel in two taps.");
+    expect(html).toContain("Free for 14 days. Then $50 a month. Cancel in two taps.");
     expect(html).toContain("Start my free 14 days");
     expect(html).toContain("Nothing is charged today");
     expect(html).toMatch(/<input id="a" type="checkout"|<input id="a" type="checkbox" name="agree" value="yes" required>/);
     expect(html).not.toMatch(/checked/);
-    expect(firstCharge(false)).toBe(24900);
-    expect(firstCharge(true)).toBe(17400);
+    expect(firstCharge(false)).toBe(55000);
+    expect(firstCharge(true)).toBe(30000);
   });
   it("the date on the page is the date sent to Stripe", async () => {
     const s = stripe();
@@ -439,7 +439,7 @@ describe("the cancel link", () => {
 
 describe("referrals and reminders", () => {
   const add = (id: number, o: { email: string; ref?: string | null; status?: string; paid?: number; code?: string | null }) => {
-    site.raw.prepare("INSERT INTO trial_signups (id, created_at, business, email, promo_code, referrer_email, checkout_session, customer, subscription, status, setup_cents) VALUES (?, '2026-12-01T00:00:00Z', 'B', ?, ?, ?, ?, 'c', ?, ?, 7500)").run(id, o.email, o.code === undefined ? "NOVA50" : o.code, o.ref === undefined ? "nova@example.test" : o.ref, `cs_${id}`, `sub_${id}`, o.status ?? "active");
+    site.raw.prepare("INSERT INTO trial_signups (id, created_at, business, email, promo_code, referrer_email, checkout_session, customer, subscription, status, setup_cents) VALUES (?, '2026-12-01T00:00:00Z', 'B', ?, ?, ?, ?, 'c', ?, ?, 25000)").run(id, o.email, o.code === undefined ? "NOVA50" : o.code, o.ref === undefined ? "nova@example.test" : o.ref, `cs_${id}`, `sub_${id}`, o.status ?? "active");
     for (let i = 0; i < (o.paid ?? 0); i++) site.raw.prepare("INSERT INTO trial_invoices (invoice_id, signup_id, paid_at) VALUES (?, ?, 'x')").run(`in_${id}_${i}`, id);
   };
   it("counts a sign-up for its code only after 2 paid months and while active, never the tester's own email", async () => {
@@ -454,7 +454,7 @@ describe("referrals and reminders", () => {
   });
   const trialing = (id: number, daysAgo: number, trialEndIn = 14 - daysAgo) => {
     const created = new Date(NOW - daysAgo * 86_400_000).toISOString();
-    site.raw.prepare("INSERT INTO trial_signups (id, created_at, business, email, checkout_session, customer, subscription, status, trial_end, setup_cents) VALUES (?, ?, 'Salon', ?, ?, 'c', ?, 'trialing', ?, 15000)").run(id, created, `t${id}@example.test`, `cs_${id}`, `sub_${id}`, new Date(NOW + trialEndIn * 86_400_000).toISOString());
+    site.raw.prepare("INSERT INTO trial_signups (id, created_at, business, email, checkout_session, customer, subscription, status, trial_end, setup_cents) VALUES (?, ?, 'Salon', ?, ?, 'c', ?, 'trialing', ?, 50000)").run(id, created, `t${id}@example.test`, `cs_${id}`, `sub_${id}`, new Date(NOW + trialEndIn * 86_400_000).toISOString());
   };
   it("sends day 7 and day 12 once each, with the right date and a cancel link; not before, not after the trial", async () => {
     trialing(1, 6);
@@ -469,7 +469,7 @@ describe("referrals and reminders", () => {
     const d7 = outbox.find((m) => m.to === "t2@example.test")!;
     expect(d7.subject).toContain("7 days left");
     expect(d7.text).toMatch(/start\/manage\?t=2\./);
-    expect(d7.text).toContain("$249");
+    expect(d7.text).toContain("$550");
     expect(outbox.find((m) => m.to === "t3@example.test")!.subject).toContain("ends in 2 days");
   });
   it("a day-7 reminder that was missed is skipped once it is day 12: one email, the day-12 one", async () => {

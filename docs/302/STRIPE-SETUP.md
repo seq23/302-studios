@@ -4,16 +4,16 @@ Built 22 Dec 2026 in Stripe TEST shape with placeholders (`site/src/trial/`). Un
 `/start` shows a waitlist and **nothing can charge anyone**. The switch is `TRIAL_SIGNUP_ENABLED` in `site/wrangler.jsonc`
 (`"0"`); the ids there are `PLACEHOLDER` values and the code treats a placeholder as "not ready".
 
-Terms of the offer (her yes 22 Dec 2026): 14 days free with a card on file; on day 15 we charge $150 setup + $99 first month
-($249), then $99 a month until cancelled. A tester's code makes setup $75 (first charge $174). 10 referred customers who each
+Terms of the offer (her price 22 Dec 2026: "$500 flat and $50 per month"; trial and tester discount kept): 14 days free with a card on file; on day 15 we charge $500 setup + $50 first month
+($550), then $50 a month until cancelled. A tester's code makes setup $250 (first charge $300). 10 referred customers who each
 pay 2 full months earn a tester a free year (counted on the Studios page; the grant is by hand).
 **The flip waits for: the partner agreement signed, a Tennessee lawyer's read of the new terms (`TERMS-TRIAL-DRAFT.md`), and
 Stripe's account (302 Digital Advisory LLC) live.**
 
 ## 1. In Stripe (TEST mode first, then the same again in live mode)
 
-1. **Product "302 Studios monthly"**: recurring price, $99.00 USD, every 1 month. Copy its `price_...` id.
-2. **Product "302 Studios setup"**: one-time price, $150.00 USD. Copy its `price_...` id. The code checks both amounts at
+1. **Product "302 Studios monthly"**: recurring price, $50.00 USD, every 1 month. Copy its `price_...` id.
+2. **Product "302 Studios setup"**: one-time price, $500.00 USD. Copy its `price_...` id. The code checks both amounts at
    Stripe before every sign-up and refuses if either differs (a fat-fingered price cannot go live).
 3. **Coupon "Tester setup half off"**: 50% off, duration once. Copy its coupon id (set the id yourself, e.g. `TESTER_HALF`).
 4. **One promotion code per tester** on that coupon (e.g. `NOVA50`), with metadata `tester_email` = that tester's email
@@ -40,7 +40,7 @@ wrangler secret put STRIPE_WEBHOOK_SECRET  # the whsec_ from step 1.5
 Then in `site/wrangler.jsonc` `vars`, replace the three PLACEHOLDER values: `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_SETUP`,
 `STRIPE_TESTER_COUPON`. (`TEAM_SESSION_SECRET` already exists; the cancel links are signed with it.) Test keys first: run a
 whole sign-up with Stripe's test card, watch the webhook arrive, check the pending setup item on the customer in Stripe, then use
-a test clock to jump past the trial and confirm ONE invoice of $249 (or $174 with a code).
+a test clock to jump past the trial and confirm ONE invoice of $550 (or $300 with a code).
 
 ## 3. The flip (only after the three waits above)
 
@@ -57,7 +57,7 @@ a test clock to jump past the trial and confirm ONE invoice of $249 (or $174 wit
 ## 4. Running it
 
 - A sign-up arrives as a row under **Studios > Sign-ups (pending hand-over)**. Build the studio from the Team page as today,
-  then press "Mark handed over". The row shows the setup-fee state: if it says it was NOT queued, add the $150 (or $75)
+  then press "Mark handed over". The row shows the setup-fee state: if it says it was NOT queued, add the $500 (or $250)
   invoice item to that customer in Stripe by hand before day 15.
 - Cancel before day 14: the trial ends with no charge. Cancel after: pause the studio, 30 days to download, then delete.
 - Stripe down at sign-up: the page shows the waitlist message and nothing is charged. Stripe down for a webhook: Stripe retries.
