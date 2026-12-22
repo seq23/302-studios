@@ -80,7 +80,9 @@ test.describe("home and dump", () => {
       await expect(page.locator("[data-primary]")).toHaveCount(1);
       await expect(page.getByRole("link", { name: "How to do this" })).toHaveAttribute("href", /^\/help\//);
       if ((await page.locator("[data-start-step]").getAttribute("data-start-step")) === "1") {
-        await expect(page.locator("[data-place]")).toHaveCount(3);
+        // Instagram, TikTok, then YouTube and Facebook, both optional (YouTube was added in #11, 21 Dec 2026).
+        await expect(page.locator("[data-place]")).toHaveCount(4);
+        await expect(page.locator('[data-place="youtube"]')).toContainText("Optional");
         await expect(page.locator('[data-place="facebook"]')).toContainText("Optional");
         await page.locator("[data-start-next]").click();
         await expect(page.locator("[data-start-step]")).toHaveAttribute("data-start-step", "2");
@@ -105,11 +107,12 @@ test.describe("home and dump", () => {
     }
   });
 
-  test("add: four tabs; the kind is picked for her; old posts sit under More options; a small file uploads in chunks and goes at once (nothing held)", async ({ page }) => {
+  test("add: the phone bar (Home, Add, Posts, Review, More); the kind is picked for her; old posts sit under More options; a small file uploads in chunks and goes at once (nothing held)", async ({ page }) => {
     await page.goto("/dump");
-    // Four tabs on a phone: Home, Add, Posts and More. No Dump, Photos, Review or Calendar tab.
+    // The phone's bar: Home, Add, Posts, Review (its count after it) and More. Review became a tab on 21 Dec 2026
+    // (#11, app/components/Shell.tsx TABS), so a new post to look at is one tap away, not under More. No Dump, Photos or Calendar tab.
     if (test.info().project.name === "phone") {
-      await expect(page.locator(".tabbar a")).toHaveText([/Home/, /Add/, /Posts/]);
+      await expect(page.locator(".tabbar a")).toHaveText([/^Home/, /^Add/, /^Posts/, /^Review/]);
       await expect(page.locator(".tabbar [data-menu]")).toContainText("More");
     }
     await expect(page.getByRole("heading", { name: "Add photos and videos" })).toBeVisible();
@@ -169,6 +172,17 @@ test.describe("home and dump", () => {
     await expect(more).toBeDisabled();
     await page.getByRole("button", { name: "Fewer YouTube Shorts posts per week" }).click();
     await expect(page.locator(".toast").first()).toContainText("Saved");
+  });
+
+  test("connect: a 302 client sees only Buffer, her channels and her own AI key; the editors and premium voice are not on her screen", async ({ page }) => {
+    await page.goto("/settings/connections");
+    await expect(page.getByRole("heading", { name: /Your own AI/ }).first()).toBeVisible();
+    for (const gone of ["CapCut", "InShot", "ElevenLabs", "Voice overs · premium"]) await expect(page.locator("main")).not.toContainText(gone);
+    await expect(page.locator("main")).toContainText("Claude (Anthropic)");
+    await expect(page.locator("[data-handoff]")).toHaveCount(0);
+    // and the server refuses it too, not only the screen
+    const r = await page.request.post("/api/connections/elevenlabs/key", { data: { key: "good-e2e-client" } });
+    expect(r.ok()).toBe(false);
   });
 
   test("connect: a bad Buffer key is refused with a fix link, a good one lists channels", async ({ page }) => {

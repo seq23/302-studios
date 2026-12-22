@@ -10,6 +10,12 @@ const STORAGE = "test-results/.auth/owner.json";
 // help:screenshots` sets HELP_SHOTS=1 (e2e.yml job help-screenshots, job-help_screenshots.yml).
 // The rest of the suite leaves them out so it stays fast.
 const HELP = process.env.HELP_SHOTS ? [] : [/help-screenshots\.spec\.ts/];
+// Two kinds of studio, two runs. A 302 CLIENT studio (the default here, as wrangler.jsonc) connects only Buffer,
+// YouTube and her own AI key (shared/connectOnly.ts), so the screens for ElevenLabs, CapCut/InShot and the
+// other keys do not exist there. Those screens live on in a host-accounts studio, which this suite runs
+// second (E2E_STUDIO_KIND=host-accounts, `npm run e2e:host`) on just these specs.
+const HOST_KIND = process.env.E2E_STUDIO_KIND === "host-accounts";
+const HOST_ONLY = [/voice-engines\.spec\.ts/, /editors\.spec\.ts/, /setup-unused-step\.spec\.ts/];
 const PORT = Number(process.env.E2E_PORT ?? 8787); // E2E_PORT lets parallel worktrees each run the suite
 
 export default defineConfig({
@@ -37,7 +43,7 @@ export default defineConfig({
   },
   projects: [
     { name: "setup", testMatch: /auth\.setup\.ts/ },
-    { name: "phone", use: { ...devices["iPhone 13"], browserName: "chromium", storageState: STORAGE }, dependencies: ["setup"], testIgnore: [/auth\.setup\.ts/, /open-mode\.spec\.ts/, ...HELP] },
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 820 }, storageState: STORAGE }, dependencies: ["setup"], testIgnore: [/auth\.setup\.ts/, /open-mode\.spec\.ts/, ...HELP] },
+    { name: "phone", use: { ...devices["iPhone 13"], browserName: "chromium", storageState: STORAGE }, dependencies: ["setup"], testMatch: HOST_KIND ? HOST_ONLY : undefined, testIgnore: [/auth\.setup\.ts/, /open-mode\.spec\.ts/, ...HELP, ...(HOST_KIND ? [] : HOST_ONLY)] },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 820 }, storageState: STORAGE }, dependencies: ["setup"], testMatch: HOST_KIND ? HOST_ONLY : undefined, testIgnore: [/auth\.setup\.ts/, /open-mode\.spec\.ts/, ...HELP, ...(HOST_KIND ? [] : HOST_ONLY)] },
   ],
 });

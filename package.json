@@ -14,6 +14,7 @@
     "validate": "node scripts/validate.mjs && node node_modules/search-loop/bin/model-call-check.mjs",
     "check": "npm run typecheck && npm run test && npm run validate && npm run build && node scripts/bundle-scan.mjs",
     "e2e": "playwright test",
+    "e2e:host": "E2E_STUDIO_KIND=host-accounts E2E_PORT=8790 playwright test",
     "db:migrate:local": "wrangler d1 migrations apply creator-studios-dev-db --local",
     "help:screenshots": "HELP_SHOTS=1 playwright test tests/e2e/help-screenshots.spec.ts",
     "studio:gen": "node scripts/studio.mjs gen",

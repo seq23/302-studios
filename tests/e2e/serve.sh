@@ -23,6 +23,7 @@ npx wrangler d1 migrations apply creator-studios-dev-db --local >/dev/null
 npx wrangler d1 execute creator-studios-dev-db --local --file tests/e2e/seed-brief.sql >/dev/null
 PORT="${E2E_PORT:-8787}"
 # Several worktrees run this suite side by side: each gets its own port and inspector port.
+# E2E_STUDIO_KIND=host-accounts runs the studio the owner runs for herself (every service connectable): the second run, npm run e2e:host.
 # --test-scheduled: a spec can run a cron lane (GET /cdn-cgi/handler/scheduled?cron=…), e.g. the day-358 daily lane.
 # Every studio logs in with the email code; there is no other mode (validator login-never-open).
-exec npx wrangler dev --test-scheduled --port "$PORT" --ip 127.0.0.1 --inspector-port "$((PORT + 1000))" --var FAKE_SERVICES:1
+exec npx wrangler dev --test-scheduled --port "$PORT" --ip 127.0.0.1 --inspector-port "$((PORT + 1000))" --var FAKE_SERVICES:1 ${E2E_STUDIO_KIND:+--var STUDIO_KIND:$E2E_STUDIO_KIND}
