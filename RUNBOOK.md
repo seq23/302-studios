@@ -178,6 +178,7 @@ cat "${CS_SECRETS_DIR:-$HOME/.config/302-studios/secrets}/PLATFORM_RESEND_API_KE
 | `GITHUB_DISPATCH_TOKEN` | `gh auth token` (host's GitHub) | hadiyah |
 | `YOUTUBE_API_KEY` | secret file `YOUTUBE_API_KEY` (host's Google project, Sheila's key) | hadiyah |
 | `OPENROUTER_API_KEY` | secret file `hadiyah/OPENROUTER_API_KEY` (host's personal OpenRouter, key `creator-studios-hadiyah`, $10 credit limit) | hadiyah only |
+| `PLATFORM_OPENROUTER_API_KEY` | 302's own OpenRouter key: a 0600 file `<secrets dir>/<slug>/PLATFORM_OPENROUTER_API_KEY` per client studio, set at `studio:create` / `studio:secrets` (a missing file stops creation; never the demo or a host-accounts studio, which get none). It is what runs a client's AI on the cheapest capable model (`shared/models.json` `paid`) until the client pastes their own Claude, OpenAI or Gemini API key on Connect, which then runs first on that provider's cheapest model; a failing own key falls back to this one and shows red on Connect. | client studios only |
 | `RESEND_API_KEY` | secret file `hadiyah/RESEND_API_KEY` (host's personal Resend, sending-only key `creator-studios-hadiyah-email`, domain `mail.spryexecutiveos.com`) | hadiyah only |
 | `STUDIO_EMAIL_FROM` | secret file `hadiyah/STUDIO_EMAIL_FROM` (the studio sender `Hadiyah Studio` on `mail.spryexecutiveos.com`; replies go to `DEVELOPER_EMAIL`) | hadiyah only |
 | `FIRECRAWL_API_KEY` | secret file `hadiyah/FIRECRAWL_API_KEY` (host's personal Firecrawl) | hadiyah only |
@@ -300,3 +301,7 @@ and on dispatch: `gh workflow run e2e.yml --ref main`. A red e2e is fixed first.
 - **Login code not arriving**: the Email light does not cover login codes (platform sender). Check
   step 2 above: no `provider_id` means Resend refused it; `npx wrangler tail --env <slug>` shows
   `email.send` with `ok:false`.
+
+## Own AI key and migration 0066
+
+Connect accepts an Anthropic, OpenAI or Gemini API key (stored encrypted like every pasted key, never logged, never sent back to the browser). `migrations/0066_connections_own_ai.sql` rebuilds `connections` to allow the three services; if another PR claims 0066 first, renumber this one before merge.

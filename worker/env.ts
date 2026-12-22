@@ -83,6 +83,8 @@ export interface Env {
    * email from a studio uses that studio's own Resend (Setup → Email). See README "Platform sender".
    */
   PLATFORM_RESEND_API_KEY?: string;
+  /** 302's own OpenRouter key for every non-demo CLIENT studio's AI (worker/lib/hostKeys.ts platformKeyFor). Never on the demo. */
+  PLATFORM_OPENROUTER_API_KEY?: string;
   /** The platform sender's From line, e.g. "Studio login <login@example.com>". A secret so no config names it. */
   PLATFORM_EMAIL_FROM?: string;
   /** Filled at request time by worker/lib/practice.ts: the setup services with no key yet (practice mode). */

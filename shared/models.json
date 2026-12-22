@@ -69,5 +69,38 @@
     "_why": "The floor that always answers: open models run on the GitHub runner's CPU (public repo, free minutes), no account, no quota, installed only when every named model failed (jobs/ai.py). Apache-2.0 licences read on huggingface.co 21 Dec 2026.",
     "words": "Qwen/Qwen2.5-1.5B-Instruct",
     "frames": "Qwen/Qwen2-VL-2B-Instruct"
+  },
+  "paid": {
+    "_why": "302's own OpenRouter key (PLATFORM_OPENROUTER_API_KEY) asks these first, then the free list below as the fallback. One cheap model that reads pictures and returns JSON serves both kinds of work: mistralai/mistral-small-3.2-24b-instruct, $0.06 in / $0.16 out per 1M tokens, text+image, from OpenRouter's public GET /api/v1/models on 22 Dec 2026. A client's own pasted OpenRouter key never asks a paid model (it could bill her). The demo studio never asks any.",
+    "words": [
+      "mistralai/mistral-small-3.2-24b-instruct"
+    ],
+    "frames": [
+      "mistralai/mistral-small-3.2-24b-instruct"
+    ]
+  },
+  "own": {
+    "_why": "A client's own key, tried first, each on that company's cheapest current model that reads pictures. Read from each provider's current docs 22 Dec 2026: Anthropic claude-haiku-5-5 ($0.10/$0.50 per 1M; platform.claude.com/docs/en/models/haiku-5-5/overview), OpenAI gpt-6-luna ($0.10/$0.50; developers.openai.com/api/docs/models), Google gemini-3.1-flash-lite ($0.25/$1.50, the cheapest model the models page marks Stable that new keys can use; gemini-2.5-flash-lite is cheaper but 'limited to users who used them in the past'). No response_format is sent to any of them: the answer is checked for JSON by the caller, so a provider that rejects the field cannot fail the call.",
+    "order": [
+      "anthropic",
+      "openai",
+      "gemini"
+    ],
+    "anthropic": {
+      "model": "claude-haiku-5-5",
+      "url": "https://api.anthropic.com/v1/messages",
+      "version": "2026-10-21",
+      "check": "https://api.anthropic.com/v1/models"
+    },
+    "openai": {
+      "model": "gpt-6-luna",
+      "url": "https://api.openai.com/v1/chat/completions",
+      "check": "https://api.openai.com/v1/models"
+    },
+    "gemini": {
+      "model": "gemini-3.1-flash-lite",
+      "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      "check": "https://generativelanguage.googleapis.com/v1beta/models"
+    }
   }
 }

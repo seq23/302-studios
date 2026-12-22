@@ -35,6 +35,7 @@ const HOST_REPO = "seq23/creator-studios";
  * (every studio, the host's and every client's, sends its login codes through it).
  */
 const PLATFORM_RESEND = "file:PLATFORM_RESEND_API_KEY";
+const PLATFORM_OPENROUTER = "file:PLATFORM_OPENROUTER_API_KEY";
 export const PLATFORM_FROM = "Studio sign-in <login@mail.spryexecutiveos.com>";
 /** The account's workers.dev subdomain: every studio's old address, which now 301s to its own hostname. */
 const WORKERS_DEV = "seq-taylor.workers.dev";
@@ -78,7 +79,23 @@ export function loadRegistry(root = ROOT) {
     .filter((f) => f.endsWith(".json") && f !== "themes.json")
     .sort()
     .map((f) => withUrls(JSON.parse(readFileSync(path.join(dir, f), "utf8"))));
-  return { studios: withClipsStudio(studios), themes };
+  // The pretend registry (tests/fixtures/registry) keeps a Clipping studio so the retired engine's own tests still run.
+  const real = !path.resolve(root).endsWith(FIXTURE_REGISTRY_REL);
+  return { studios: withClipsStudio(real ? noCampaignClipping(studios) : studios), themes };
+}
+
+/**
+ * 302 Studios has no campaign Clipping (plan ruling 21 Dec 2026: "No campaign Clipping. Clients keep clips cut
+ * from their own videos"). A registry entry that turns the Clipping tab on, or links to a clips studio, is refused
+ * here, so no 302 studio is ever generated or deployed with it; the engine code stays, switched off (retire, never
+ * kill). Clips cut from the client's own dumps are not Clipping and are untouched. Pure.
+ */
+export function noCampaignClipping(studios) {
+  for (const s of studios) {
+    if (s.clipping?.on === true) throw new Error(`studios/${s.slug}.json: 302 Studios has no campaign Clipping; remove "clipping" (clients keep clips cut from their own videos)`);
+    if (s.clipsStudio !== undefined) throw new Error(`studios/${s.slug}.json: 302 Studios has no clips studio; remove "clipsStudio"`);
+  }
+  return studios;
 }
 
 /**
@@ -541,6 +558,8 @@ export function secretPlan(s) {
     JOB_SHARED_SECRET: "generate:hex-32",
     // The platform sender: the ONE shared piece (login codes only).
     PLATFORM_RESEND_API_KEY: PLATFORM_RESEND,
+    // 302's own OpenRouter key for a client studio's AI (worker/lib/hostKeys.ts platformKeyFor), the same shared-file way.
+    PLATFORM_OPENROUTER_API_KEY: PLATFORM_OPENROUTER,
     PLATFORM_EMAIL_FROM: `literal:${PLATFORM_FROM}`,
     // Shared with my302studio.com's team area (site/src/team/studios.ts): signs the team's usage, pause, export and delete calls.
     TEAM_ADMIN_KEY: "file:TEAM_ADMIN_KEY",

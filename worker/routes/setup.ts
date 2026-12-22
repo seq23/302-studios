@@ -90,12 +90,12 @@ export async function setupView(env: Env, isOwner: boolean): Promise<SetupView> 
     if (s.secrets.length && hasEnvKey(env, s.id)) return { id: s.id, state: "provided", shown: {}, last_error: null };
     return { id: s.id, state: "practice", shown: {}, last_error: null };
   });
-  const github = steps.find((s) => s.id === "github")!;
+  const github = steps.find((s) => s.id === "github");
   return {
     steps,
     redirects: { google: `${env.PUBLIC_BASE_URL}/api/oauth/google/callback`, meta: `${env.PUBLIC_BASE_URL}/api/oauth/meta/callback` },
     // The job repository's JOB_SHARED_SECRET: only the owner sees it, and only when she runs her own job repository.
-    job_secret: isOwner && github.state !== "provided" ? env.JOB_SHARED_SECRET : null,
+    job_secret: isOwner && github && github.state !== "provided" ? env.JOB_SHARED_SECRET : null,
   };
 }
 
@@ -116,13 +116,13 @@ setup.post("/brief/retry", async (c) => {
   return c.json({ ok: r.ok, message: r.message }, r.ok ? 200 : 409);
 });
 
-function stepOr404(id: string | undefined): SetupServiceId | null {
-  return id && setupStep(id) ? (id as SetupServiceId) : null;
+function stepOr404(id: string | undefined, env: Env): SetupServiceId | null {
+  return id && setupStep(id) && !unusedServices(env).has(id as SetupServiceId) ? (id as SetupServiceId) : null;
 }
 
 /** Test key: one live read-only probe; nothing is stored. */
 setup.post("/:service/test", requireOwner, async (c) => {
-  const id = stepOr404(c.req.param("service"));
+  const id = stepOr404(c.req.param("service"), c.env);
   if (!id) return fail(c, 404, "Unknown setup step.");
   const body = (await readJson<{ fields?: Record<string, string> }>(c)) ?? {};
   const parsed = storedValue(id, body.fields ?? {});
@@ -134,7 +134,7 @@ setup.post("/:service/test", requireOwner, async (c) => {
 
 /** Save: the same probe, then the value is stored encrypted. A key that fails is never stored. */
 setup.post("/:service/save", requireOwner, async (c) => {
-  const id = stepOr404(c.req.param("service"));
+  const id = stepOr404(c.req.param("service"), c.env);
   if (!id) return fail(c, 404, "Unknown setup step.");
   const body = (await readJson<{ fields?: Record<string, string> }>(c)) ?? {};
   const parsed = storedValue(id, body.fields ?? {});
@@ -151,7 +151,7 @@ setup.post("/:service/save", requireOwner, async (c) => {
 
 /** Remove: the stored key is deleted; the feature goes back to practice (or to the host's key). */
 setup.post("/:service/remove", requireOwner, async (c) => {
-  const id = stepOr404(c.req.param("service"));
+  const id = stepOr404(c.req.param("service"), c.env);
   if (!id) return fail(c, 404, "Unknown setup step.");
   await disconnect(c.env, id as Service);
   await setHealth(c.env.DB, LIGHT[id] ?? id, "grey", "Practice mode", setupStep(id)!.guide);

@@ -7,6 +7,8 @@ import { disconnect, listConnections, saveConnection, type Service } from "../li
 import { recordEvent, setHealth } from "../lib/db";
 import { fail, readJson } from "../lib/http";
 import { log } from "../lib/log";
+import { mayConnect } from "@shared/connectOnly";
+import { checkOwnKey } from "../services/ownAi";
 import { checkBufferKey, checkEditor, checkElevenLabs, checkFirecrawl, checkHunter, checkOpenRouter } from "../services/keychecks";
 import { API_EDITORS, isApiEditor } from "../domain/editors";
 import { writeEditorCheckLight } from "../lib/editorJobs";
@@ -25,12 +27,17 @@ export const CHECKS: Partial<Record<Service, (env: Env, key: string) => Promise<
   firecrawl: checkFirecrawl,
   hunter: checkHunter,
   elevenlabs: checkElevenLabs,
+  // The client's own AI account (optional): a free read of the account, never a billed call.
+  anthropic: checkOwnKey("anthropic"),
+  openai: checkOwnKey("openai"),
+  gemini: checkOwnKey("gemini"),
   ...Object.fromEntries(API_EDITORS.map((e) => [e, checkEditor(e)])),
 };
 
 /** Paste a key → live check → stored encrypted only if it works. */
 connections.post("/:service/key", requireOwner, async (c) => {
   const service = c.req.param("service") as Service;
+  if (!mayConnect(c.env, service)) return fail(c, 404, "302 Studios runs this for you; there is nothing to connect.");
   const check = CHECKS[service];
   if (!check) return fail(c, 404, "That service does not take a pasted key.");
   const body = await readJson<{ key?: string }>(c);
@@ -111,7 +118,7 @@ connections.post("/:service/disconnect", requireOwner, async (c) => {
 });
 
 connections.post("/disconnect-all", requireOwner, async (c) => {
-  const all: Service[] = ["buffer", "openrouter", "firecrawl", "resend", "hunter", "meta", "google", "tiktok", "github", "elevenlabs", "youtube", ...API_EDITORS];
+  const all: Service[] = ["buffer", "openrouter", "firecrawl", "resend", "hunter", "meta", "google", "tiktok", "github", "elevenlabs", "youtube", "anthropic", "openai", "gemini", ...API_EDITORS];
   await dropPremiumVoice(c.env, "disconnect");
   for (const s of all) {
     await disconnect(c.env, s);

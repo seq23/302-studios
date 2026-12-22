@@ -16,6 +16,8 @@ export interface Me {
   authMode: "open" | "code";
   /** True only in the sample studio (worker/lib/demo.ts): the app shows the sample banner and hides the screens that need real keys. */
   demo?: true;
+  /** A 302 client studio: Connect shows only Buffer, the channels, YouTube and the optional own-AI keys (shared/connectOnly.ts). */
+  bufferOnly?: true;
   /** The owner's first name from the studio registry ("" for a sample studio). */
   ownerName: string;
   /** Setup services still in practice mode (no key yet): the app labels them on every screen. */
@@ -306,7 +308,7 @@ export interface SettingsShape {
 }
 
 export interface ConnectionView {
-  service: "buffer" | "openrouter" | "firecrawl" | "resend" | "hunter" | "meta" | "google" | "tiktok" | "github" | "elevenlabs" | "opusclip" | "vizard" | "klap" | "submagic" | "descript" | "youtube" | "youtube_api" | "google_app" | "meta_app" | "facebook" | "pinterest" | "huggingface";
+  service: "buffer" | "openrouter" | "firecrawl" | "resend" | "hunter" | "meta" | "google" | "tiktok" | "github" | "elevenlabs" | "opusclip" | "vizard" | "klap" | "submagic" | "descript" | "youtube" | "youtube_api" | "google_app" | "meta_app" | "facebook" | "pinterest" | "huggingface" | "anthropic" | "openai" | "gemini";
   status: "missing" | "ok" | "error" | "disconnected";
   meta: Record<string, unknown>;
   last_ok_at: string | null;

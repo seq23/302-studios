@@ -40,9 +40,11 @@ const KEY_SERVICES: {
   name: string;
   why: string;
   steps: string[];
-  guide: string;
+  guide?: string;
   optional?: boolean;
   editor?: boolean;
+  /** An AI provider's API key (not a sign-in): where to get one, shown as a plain link. */
+  getKey?: { label: string; href: string };
 }[] = [
   {
     service: "buffer",
@@ -62,7 +64,7 @@ const KEY_SERVICES: {
     service: "openrouter",
     title: "AI · OpenRouter",
     name: "OpenRouter",
-    why: "Writes captions, hooks, your Research Brief and pitch drafts. Free models by default.",
+    why: "Writes captions, hooks, your Research Brief and pitch drafts. Your studio already runs on the studio's own OpenRouter account, so you do not need this. Paste your own OpenRouter key only if you want your own account to run it.",
     steps: [
       "Open openrouter.ai → Keys",
       "Create key, copy it",
@@ -115,6 +117,31 @@ const KEY_SERVICES: {
     optional: true,
     editor: true,
   })),
+  // The client's own AI account (optional). An API key, not a sign-in: the studio never signs in to anything.
+  {
+    service: "anthropic",
+    title: "Your own AI · Claude",
+    name: "Claude (Anthropic)",
+    why: "Optional. An API key (not a sign-in) from your own Anthropic account. Your studio's AI work then runs on your account, on Anthropic's cheapest capable model, and you pay Anthropic for it.",
+    steps: ["Open platform.claude.com → Settings → API keys", "Create a key and copy it", "Paste it here"],
+    getKey: { label: "Get an Anthropic API key", href: "https://platform.claude.com/settings/keys" },
+  },
+  {
+    service: "openai",
+    title: "Your own AI · OpenAI",
+    name: "OpenAI",
+    why: "Optional. An API key (not a sign-in, and not a ChatGPT login) from your own OpenAI account. Your studio's AI work then runs on your account, on OpenAI's cheapest capable model, and you pay OpenAI for it.",
+    steps: ["Open platform.openai.com → API keys", "Create a secret key and copy it", "Paste it here"],
+    getKey: { label: "Get an OpenAI API key", href: "https://platform.openai.com/api-keys" },
+  },
+  {
+    service: "gemini",
+    title: "Your own AI · Gemini",
+    name: "Google Gemini",
+    why: "Optional. An API key (not a sign-in) from your own Google AI Studio account. Your studio's AI work then runs on your account, on Gemini's cheapest capable model.",
+    steps: ["Open aistudio.google.com → Get API key", "Create a key and copy it", "Paste it here"],
+    getKey: { label: "Get a Gemini API key", href: "https://aistudio.google.com/apikey" },
+  },
 ];
 
 export function Connect() {
@@ -128,6 +155,8 @@ export function Connect() {
   const oauthNote = oauthMessage(params);
   const byService = (s: Service) => data?.find((c) => c.service === s) ?? null;
   const owner = me?.role === "owner";
+  // A 302 client connects only Buffer, the channels and YouTube, plus her own AI key if she wants (shared/connectOnly.ts).
+  const only = me?.bufferOnly === true;
   // The screen's one next step: the first thing not connected yet, in the order she sets them up.
   // With everything connected, Buffer's "Check again" (posting is what matters most).
   // The stats sign-ins are optional extra detail (owner decision 25 Sep 2026), never the next step.
@@ -258,7 +287,8 @@ export function Connect() {
             </Card>
           </Section>
 
-          <Section n={4} title="AI and research">
+          <Section n={4} title={only ? "Your own AI · optional" : "AI and research"}>
+            {only ? null : (
             <div className="grid cols-2">
               <KeyCard
                 def={KEY_SERVICES[1]}
@@ -275,8 +305,30 @@ export function Connect() {
                 onChange={reload}
               />
             </div>
+            )}
+            {only ? null : <h3 style={{ marginTop: "1.25rem" }}>Use your own AI account (optional)</h3>}
+            <p className="soft">
+              By default your studio&rsquo;s AI work runs on the cheapest capable model through the studio&rsquo;s own
+              account. If you would rather it ran on your own Claude, OpenAI or Gemini account, paste an API key
+              below. It is a key, not a sign-in. If your key stops working, the studio goes back to its own AI
+              and says so here.
+            </p>
+            <div className="grid cols-2">
+              {KEY_SERVICES.filter((d) => d.getKey).map((d) => (
+                <KeyCard
+                  key={d.service}
+                  def={d}
+                  conn={byService(d.service)}
+                  owner={owner}
+                  primary={false}
+                  onChange={reload}
+                />
+              ))}
+            </div>
           </Section>
 
+          {only ? null : (
+          <>
           <Section n={5} title="Brand deals · optional">
             <KeyCard
               def={KEY_SERVICES[3]}
@@ -338,7 +390,10 @@ export function Connect() {
             </div>
           </Section>
 
-          {owner ? (
+          </>
+          )}
+
+          {owner && !only ? (
             <section className="section" data-own-services>
               <h2>Your own services and keys · optional</h2>
               <p className="soft">
@@ -546,9 +601,15 @@ function KeyCard({
             </button>
           </div>
           <div className="row between wrap">
-            <Link to={`/help/${def.guide}`} className="link-btn">
-              Picture-by-picture guide
-            </Link>
+            {def.guide ? (
+              <Link to={`/help/${def.guide}`} className="link-btn">
+                Picture-by-picture guide
+              </Link>
+            ) : def.getKey ? (
+              <a href={def.getKey.href} className="link-btn" target="_blank" rel="noopener noreferrer">
+                {def.getKey.label}
+              </a>
+            ) : null}
             {/* A stored key that stopped working is still stored: she must be able to remove it
                 (live test 25 Sep 2026: a revoked Buffer key left no way to disconnect it). */}
             {owner && conn?.status === "error" ? (

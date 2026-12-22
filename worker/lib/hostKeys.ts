@@ -51,6 +51,9 @@ export function hostBase(env: Env): Env {
   for (const k of HOST_FALLBACK_SECRETS) if (!allowed.has(k)) delete (out as unknown as Record<string, unknown>)[k];
   if (!hostAccounts(env)) {
     delete out.RESEND_REPLY_TO;
+    // 302's platform key stands in for the OpenRouter key a client has not pasted (hydrate lays hers over it).
+    const platform = platformKeyFor(env);
+    if (platform) out.OPENROUTER_API_KEY = platform;
     return out;
   }
   if (out.RESEND_API_KEY) {
@@ -62,8 +65,23 @@ export function hostBase(env: Env): Env {
   return out;
 }
 
-/** The host's key for a service when none is stored on Setup: host-accounts studios only, else null. */
-export function hostKeyFor(env: Pick<Env, "STUDIO_KIND" | "HOST_KEYS" | "OPENROUTER_API_KEY" | "FIRECRAWL_API_KEY" | "HUNTER_API_KEY">, service: string): string | null {
+/**
+ * 302's own OpenRouter key, for a CLIENT studio's AI when its client pasted none (owner's word 22 Dec 2026:
+ * "the cheapest most capable model to do the work"). One shared secret (scripts/studio.mjs secretPlan,
+ * a 0600 file like PLATFORM_RESEND). Never on the demo (it has no secret at all and uses free models only)
+ * and never on a host-accounts studio (those have their own host key above).
+ */
+export function platformKeyFor(env: Pick<Env, "STUDIO_KIND" | "DEMO_MODE" | "PLATFORM_OPENROUTER_API_KEY">): string | null {
+  if (hostAccounts(env) || env.DEMO_MODE === "1") return null;
+  return (env.PLATFORM_OPENROUTER_API_KEY ?? "").trim() || null;
+}
+
+/** True when this exact key is 302's platform key (so the call may ask a paid model). A pasted key never is. */
+export const isPlatformKey = (env: Pick<Env, "STUDIO_KIND" | "DEMO_MODE" | "PLATFORM_OPENROUTER_API_KEY">, key: string | null | undefined): boolean => !!key && key === platformKeyFor(env);
+
+/** The host's key for a service when none is stored on Setup: host-accounts studios, else (OpenRouter only) 302's platform key on a client, else null. */
+export function hostKeyFor(env: Pick<Env, "STUDIO_KIND" | "DEMO_MODE" | "HOST_KEYS" | "OPENROUTER_API_KEY" | "FIRECRAWL_API_KEY" | "HUNTER_API_KEY" | "PLATFORM_OPENROUTER_API_KEY">, service: string): string | null {
+  if (service === "openrouter" && !hostAccounts(env)) return platformKeyFor(env);
   if (!hostAccounts(env) || !isHostKeyService(service)) return null;
   const name = HOST_KEY_SERVICES[service];
   if (!allowedHostKeys(env).has(name)) return null;
@@ -75,6 +93,6 @@ export function hostKeyFor(env: Pick<Env, "STUDIO_KIND" | "HOST_KEYS" | "OPENROU
  * host-accounts studio whose registry says openrouterOrder "host-first", and the host key is
  * allowed (HOST_KEYS) and set. Anything else keeps the default: a pasted key wins.
  */
-export function hostFirst(env: Pick<Env, "STUDIO_KIND" | "HOST_KEYS" | "OPENROUTER_API_KEY" | "FIRECRAWL_API_KEY" | "HUNTER_API_KEY" | "OPENROUTER_ORDER">, service: string): boolean {
-  return service === "openrouter" && env.OPENROUTER_ORDER === "host-first" && !!hostKeyFor(env, service);
+export function hostFirst(env: Pick<Env, "STUDIO_KIND" | "DEMO_MODE" | "HOST_KEYS" | "OPENROUTER_API_KEY" | "FIRECRAWL_API_KEY" | "HUNTER_API_KEY" | "OPENROUTER_ORDER" | "PLATFORM_OPENROUTER_API_KEY">, service: string): boolean {
+  return service === "openrouter" && hostAccounts(env) && env.OPENROUTER_ORDER === "host-first" && !!hostKeyFor(env, service);
 }

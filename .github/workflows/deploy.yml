@@ -47,6 +47,12 @@ jobs:
             echo "::notice::NAMED SKIP [NO_STUDIOS]: no client studio in the registry yet, nothing to deploy"
             exit 0
           fi
+          # 302's Cloudflare account has no deploy token in this repo yet (a token is an action on the account
+          # holder's login): studios are deployed by hand with npm run studio:deploy <slug> from 302's sign-in.
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::warning::NAMED SKIP [NO_DEPLOY_TOKEN]: no CLOUDFLARE_API_TOKEN in the reviewed-main environment; deploy each studio by hand (RUNBOOK) until one is added"
+            exit 0
+          fi
           npm run deploy:all
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

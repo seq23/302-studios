@@ -8,6 +8,7 @@
 // GOOGLE_CLIENT_*, META_APP_*, GITHUB_DISPATCH_TOKEN + GITHUB_REPO, OPENROUTER_ / FIRECRAWL_ / HUNTER_API_KEY) and lists the services still in
 // practice in env.PRACTICE. Nothing here logs a key.
 import { filesFor, ownStorageConfig, S3Files, StudioFiles, type OwnStorageFields } from "../services/s3files";
+import { CLIENT_CONNECTS, connectsOnly } from "@shared/connectOnly";
 import { hostCapBytes } from "../domain/tidy";
 import { parsePhotoPosts } from "@shared/photoPosts";
 import type { Env } from "../env";
@@ -195,8 +196,10 @@ async function placeFiles(env: Env, out: Env, row: Row | undefined): Promise<voi
  * no Pinterest, "its too local"): Pinterest when the studio's photo posts are on and do not go to Pinterest. Display
  * only; the service still answers practice() so nothing ever calls it. Pure.
  */
-export function unusedServices(env: Pick<Env, "PHOTO_POSTS">): Set<SetupServiceId> {
+export function unusedServices(env: Pick<Env, "PHOTO_POSTS" | "STUDIO_KIND">): Set<SetupServiceId> {
   const out = new Set<SetupServiceId>();
+  // A 302 client connects only Buffer (shared/connectOnly.ts); 302 runs the rest, so it is never asked for or labelled.
+  if (connectsOnly(env)) for (const s of SETUP_STEPS) if (!CLIENT_CONNECTS.has(s.id)) out.add(s.id);
   const cfg = parsePhotoPosts(env.PHOTO_POSTS);
   // Only a studio whose photo posts are on and leave Pinterest out; every other studio is unchanged.
   if (cfg.on && !cfg.platforms.includes("pinterest")) out.add("pinterest");

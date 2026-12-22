@@ -21,10 +21,11 @@ export function geminiKeyFor(env: Env): string | null {
 }
 
 /** What a job spec carries about models: nothing with the upgrade off. */
-export function aiModelsSpec(env: Env): { ai_models?: { pinned: true; gemini: boolean }; gemini_key?: string } {
+export function aiModelsSpec(env: Env, opts: { paid?: boolean } = {}): { ai_models?: { pinned: true; gemini: boolean; paid?: true }; gemini_key?: string } {
   if (!pinnedModels(env)) return {};
   const key = geminiKeyFor(env);
-  return { ai_models: { pinned: true, gemini: !!key }, ...(key ? { gemini_key: key } : {}) };
+  // `paid`: the job's OpenRouter key is 302's platform key, so jobs/ai.py asks the paid picks first (shared/models.json `paid`).
+  return { ai_models: { pinned: true, gemini: !!key, ...(opts.paid ? { paid: true as const } : {}) }, ...(key ? { gemini_key: key } : {}) };
 }
 
 /** The Worker's own small calls (pitch drafts, brief edits): pinned words models, or null for the old router. */
