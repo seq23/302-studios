@@ -5,7 +5,7 @@
 // Guard: tests/unit/review-fixes.test.ts.
 
 export const FIXES = {
-  end_on_finished: { label: "End on the finished room", words: "end on the most finished, steady shot and hold it for at least 2 seconds" },
+  end_on_finished: { label: "End on the finished result", words: "end on the most finished, steady shot and hold it for at least 2 seconds" },
   less_blur: { label: "Less blur", words: "use only sharp, steady shots; drop the blurry or shaky ones" },
   different_opening: { label: "Different opening", words: "open with a different shot: show the finished result in the first second" },
   shorter: { label: "Shorter", words: "make it shorter and faster" },

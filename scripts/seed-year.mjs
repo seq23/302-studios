@@ -348,7 +348,7 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
   // Posts: most approved clips went out on one or two platforms; a few failed or were taken off.
   const PLAT = ["tiktok", "instagram", "youtube"];
   // The sample's coming week shows every subject in turn, never the same one twice running: the newest approved
-  // clips of each subject take the next slots round-robin, one post each, hours apart so the order is exact.
+  // clips of each subject take the next slots round-robin, one post each, at daytime slots so the order is exact.
   const runway = new Map();
   if (sample) {
     const bySubject = new Map();
@@ -372,7 +372,8 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
     for (let p = 0; p < count; p++) {
       const plat = PLAT[(p + Math.floor(r() * 3)) % 3];
       let at = (fresh ? T : c.at) + between(1, 6) * DAY + 19 * 3600_000;
-      if (runway.has(c.id)) at = T + DAY + runway.get(c.id) * 15 * 3600_000;
+      // Two a day from tomorrow, at 11:00 and 18:00 Central (UTC-6), never in the small hours (3:09 AM, 22 Dec).
+      if (runway.has(c.id)) { const k = runway.get(c.id); const ct = new Date(T - 6 * 3600_000); at = Date.UTC(ct.getUTCFullYear(), ct.getUTCMonth(), ct.getUTCDate()) + 6 * 3600_000 + (1 + Math.floor(k / 2)) * DAY + (k % 2 ? 18 : 11) * 3600_000; }
       const pid = `yr_post_${c.id}_${p}`;
       const y = r();
       // The sample shows no failed posts: three red "posts did not go out" lights read as broken to a visitor.

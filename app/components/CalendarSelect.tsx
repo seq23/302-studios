@@ -143,7 +143,7 @@ function Ask({ action, count, busy, onRun, onClose }: { action: BulkAction; coun
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); go({ notes }); }}>
           <p>Each clip comes off the calendar and is made again, steered by what you write. The new version waits for your OK in New posts.</p>
-          <label className="field">What to change<textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Open on the finished room. Shorter. No text over faces." required /></label>
+          <label className="field">What to change<textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Open on the finished result. Shorter. No text over faces." required /></label>
           <button className="btn" data-primary disabled={busy || !notes.trim()}>Make again</button>
         </form>
       )}
