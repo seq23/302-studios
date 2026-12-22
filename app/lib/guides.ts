@@ -27,9 +27,12 @@ export const INDEX = index.guides as IndexGuide[];
 export const isLoginGuide = (g: Pick<IndexGuide, "screen">) => g.screen === "login";
 
 /** The guides this deployment shows: all of them, minus the login guides in open mode. */
-export function visibleGuides(mode: "open" | "code" | undefined): IndexGuide[] {
-  return mode === "open" ? INDEX.filter((g) => !isLoginGuide(g)) : INDEX;
+export function visibleGuides(mode: "open" | "code" | undefined, bufferOnly = false): IndexGuide[] {
+  return INDEX.filter((g) => !(mode === "open" && isLoginGuide(g)) && !(bufferOnly && CANNOT_CONNECT_GUIDES.has(g.slug)));
 }
+
+/** Guides about connecting a service a 302 client cannot connect (shared/connectOnly.ts): not in her list or her search. */
+export const CANNOT_CONNECT_GUIDES: ReadonlySet<string> = new Set(["connect-elevenlabs", "reconnect-elevenlabs"]);
 
 const cache = new Map<string, ParsedGuide>();
 
@@ -82,12 +85,12 @@ function forms(w: string): string[] {
  * the guides matching the most words are shown instead, so a question never comes back empty
  * when some guide is about it. Best match first.
  */
-export function searchGuides(q: string, mode?: "open" | "code"): IndexGuide[] {
+export function searchGuides(q: string, mode?: "open" | "code", bufferOnly = false): IndexGuide[] {
   const raw = q.toLowerCase().replace(/[^a-z0-9#@\s-]/g, " ").split(/\s+/).filter(Boolean);
   if (!raw.length) return [];
   const words = raw.filter((w) => !STOP.has(w));
   const terms = words.length ? words : raw;
-  const visible = new Set(visibleGuides(mode).map((g) => g.slug));
+  const visible = new Set(visibleGuides(mode, bufferOnly).map((g) => g.slug));
   const scored = allGuides()
     .filter(({ entry }) => visible.has(entry.slug))
     .map(({ entry, parsed }) => {

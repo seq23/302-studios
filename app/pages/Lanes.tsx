@@ -1,7 +1,7 @@
 // Lanes (Creator Studio rebuild, phase 2; per-studio switch "lanes"). One card per content type:
 // long-form YouTube, YouTube Shorts, Instagram Reels, Instagram posts and carousels, TikTok and
 // Clipping campaigns. Each shows its queue, next post, what is held, the last 30 days and how many
-// approved clips could still go there, with its own rules (posts on its own, longest clip, opening
+// approved clips could still go there, with its own rules (approved posts go out at their times, longest clip, opening
 // line style, caption length, hashtag count) and the way to Add, Look at new posts and its Calendar.
 // Every rule starts hands-off: she changes one only if she wants to.
 import { useState } from "react";
@@ -74,7 +74,7 @@ function LaneCard({ lane, tz, onSaved }: { lane: LaneSummary; tz: string; onSave
     <section className="card lane-card" data-lane={lane.key} aria-label={lane.label}>
       <header className="lane-card-head">
         <h2>{lane.label}</h2>
-        <span className={`lane-auto${lane.rules.auto ? " on" : ""}`}>{lane.key === "clipping" ? "Clipping switch" : lane.rules.auto ? "Posts on its own" : "You put posts on"}</span>
+        <span className={`lane-auto${lane.rules.auto ? " on" : ""}`}>{lane.key === "clipping" ? "Clipping switch" : lane.rules.auto ? "Approved posts go out at their times" : "You put posts on"}</span>
       </header>
       <p className="hint">{lane.holds}</p>
       <ul className="lane-stats">
@@ -130,7 +130,7 @@ function LaneCard({ lane, tz, onSaved }: { lane: LaneSummary; tz: string; onSave
           }}
         >
           {lane.key !== "clipping" ? (
-            <Switch checked={draft.auto} onChange={(v) => setDraft({ ...draft, auto: v })} label="Posts on its own" hint="Off: the hourly planner leaves this lane alone, and Fill the calendar still fills it when you press it." />
+            <Switch checked={draft.auto} onChange={(v) => setDraft({ ...draft, auto: v })} label="Approved posts go out at their times" hint="Off: the hourly planner leaves this lane alone, and Fill the calendar still fills it when you press it." />
           ) : null}
           <label>
             Longest clip, in seconds

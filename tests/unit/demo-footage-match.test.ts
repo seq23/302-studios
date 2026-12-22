@@ -152,4 +152,34 @@ describe("the sample studio's posts show one thing", () => {
   it("goes red when a subject has no footage at all", () => {
     expect(drift(persona, sources.filter((s) => s.subject !== "coffee")).join("\n")).toMatch(/no stock footage for: .*coffee/);
   });
+
+  it("each dump's clips show different footage and carry different titles, and the first ten coming posts repeat neither", () => {
+    const { sql, media } = demoSql(NOW, persona) as { sql: string; media: Media[] };
+    const { out } = assignMedia(media, sources) as { out: { key: string; source: Source }[] };
+    const fileOf = new Map(out.map((o) => [o.key, o.source.file]));
+    const db = sqliteD1();
+    db.raw.exec(sql);
+    const clips = db.raw.prepare("SELECT id, dump_id, hook_text, r2_key FROM clips WHERE id LIKE 'yr\\_%' ESCAPE '\\' AND full_video = 0 AND status != 'deleted'").all() as Row[];
+    const byDump = new Map<string, Row[]>();
+    for (const c of clips) byDump.set(String(c.dump_id), [...(byDump.get(String(c.dump_id)) ?? []), c]);
+    const bad: string[] = [];
+    for (const [d, rows] of byDump) {
+      if (new Set(rows.map((r) => fileOf.get(String(r.r2_key)))).size !== rows.length) bad.push(`${d}: two clips use the same footage file`);
+      if (new Set(rows.map((r) => r.hook_text)).size !== rows.length) bad.push(`${d}: two clips share a title`);
+    }
+    expect(bad).toEqual([]);
+    expect([...byDump.values()].filter((r) => r.length >= 9).length).toBeGreaterThan(10); // the nine-clip case is real, not a dump of three
+    const first = db.raw
+      .prepare("SELECT c.hook_text, c.r2_key FROM posts p JOIN clips c ON c.id = p.clip_id WHERE p.status IN ('planned','in_buffer') AND p.scheduled_at > ? ORDER BY p.scheduled_at, p.id LIMIT 10")
+      .all(NOW.toISOString()) as Row[];
+    expect(first.length).toBe(10);
+    expect(new Set(first.map((f) => f.hook_text)).size).toBe(10);
+    expect(new Set(first.map((f) => fileOf.get(String(f.r2_key)))).size).toBe(10);
+  });
+
+  it("the persona's footage counts are the manifest's (the dump ring cannot outrun the files)", () => {
+    for (const [name, x] of Object.entries(persona.subjects) as [string, { files?: number }][]) {
+      expect(sources.filter((s) => s.kind === "clip" && s.subject === name).length).toBe(x.files);
+    }
+  });
 });

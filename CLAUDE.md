@@ -32,7 +32,7 @@ Read `~/Brains/spry.md` before any work (business facts, priorities, voice, sett
 - Two kinds of studio: **host-accounts** (Hadiyah: the services the host gave Sheila on the host's
   own accounts, plus studio email, OpenRouter, Firecrawl and Hunter on the host's personal accounts
   by owner decision 7 Oct 2026 (`worker/lib/hostKeys.ts`, validator `host-keys-host-only`); README
-  "Hadiyah: whose account runs what") and **client**
+  "A host-run studio: whose account runs what") and **client**
   (Sample 2/3: none of the host's software, keys, data, emails or links; every service is the
   client's own, pasted on Setup). Porch & Party Studio (slug `sample1`) became host-accounts on the
   owner's word 22 Oct 2026 for studio email, AI writing and the job runner only: a host-accounts

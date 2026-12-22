@@ -11,7 +11,7 @@ import { memoryR2 } from "./helpers/r2-memory";
 import { ownerCookie } from "./helpers/owner-session";
 import { harness } from "./helpers/studio-fix-env";
 import { parseUpgrades } from "@shared/upgrades";
-import { applyLaneLimits, cleanAllLaneRules, cleanLaneRules, countTags, fitsLane, laneOfClipPost, laneOfPhotoPost, lanesOfClip, wordsGuideFor, wordsGuideLine, LANE_KEYS } from "@shared/lanes";
+import { applyLaneLimits, cleanAllLaneRules, cleanLaneRules, countTags, fitsLane, lanesShown, laneOfClipPost, laneOfPhotoPost, lanesOfClip, wordsGuideFor, wordsGuideLine, LANE_KEYS } from "@shared/lanes";
 import { workFraction, workStages, type WorkInput } from "@shared/work";
 import { trimTarget, TRIM_MIN_SECONDS } from "@worker/routes/clips";
 import { laneLine } from "@worker/lib/wordsPass";
@@ -28,6 +28,11 @@ const only = (...keys: string[]) => JSON.stringify(Object.fromEntries(keys.map((
 // ---------------------------------------------------------------- pure rules
 
 describe("lanes (pure)", () => {
+  it("lanesShown: the Clipping lane (and its Posts chip) exists only where Clipping is on", () => {
+    expect(lanesShown(false).map((l) => l.key)).toEqual(LANE_KEYS.filter((k) => k !== "clipping"));
+    expect(lanesShown(true).map((l) => l.key)).toEqual([...LANE_KEYS]);
+  });
+
   it("each post lands in one lane: campaign clips are Clipping, a full video is long-form, photos by kind", () => {
     expect(laneOfClipPost({ platform: "youtube", full_video: 1 })).toBe("youtube_long");
     expect(laneOfClipPost({ platform: "youtube", full_video: 0 })).toBe("youtube_shorts");
@@ -196,7 +201,7 @@ describe("Lanes screen and rules (switch lanes)", () => {
     raw.exec(`INSERT INTO posts (id, clip_id, platform, scheduled_at) VALUES ('pst_1', 'clp_0', 'tiktok', '${soon()}')`);
     const list = await call<{ lanes: { key: string; queued: number; rules: { auto: boolean } }[] }>("GET", "/api/lanes");
     expect(list.status).toBe(200);
-    expect(list.json.lanes.map((l) => l.key)).toEqual([...LANE_KEYS]);
+    expect(list.json.lanes.map((l) => l.key)).toEqual(LANE_KEYS.filter((k) => k !== "clipping"));
     expect(list.json.lanes.find((l) => l.key === "tiktok")!.queued).toBe(1);
 
     const first = await call<{ rules: { hashtag_max: number; caption_max: number } }>("PATCH", "/api/lanes/tiktok", { hashtag_max: 99, caption_max: 300 });
@@ -210,7 +215,19 @@ describe("Lanes screen and rules (switch lanes)", () => {
 
     expect((await call("PATCH", "/api/lanes/nope", { auto: false })).status).toBe(404);
     expect((await call("PATCH", "/api/lanes/tiktok", { max_seconds: null })).status).toBe(422);
+    // no Clipping in this studio: its lane does not exist, so there is nothing to change
+    expect((await call("PATCH", "/api/lanes/clipping", { auto: false })).status).toBe(404);
+  });
+
+  it("the Clipping lane is listed (and its rules answer) only where Clipping is on", async () => {
+    env = makeEnv(only("lanes"));
+    const off = await call<{ lanes: { key: string }[] }>("GET", "/api/lanes");
+    expect(off.json.lanes.some((l) => l.key === "clipping")).toBe(false);
+    env = { ...makeEnv(only("lanes")), CLIPPING: JSON.stringify({ on: true }) } as Env;
+    const on = await call<{ lanes: { key: string }[] }>("GET", "/api/lanes");
+    expect(on.json.lanes.map((l) => l.key)).toEqual([...LANE_KEYS]);
     expect((await call("PATCH", "/api/lanes/clipping", { auto: false })).status).toBe(422);
+    expect((await call("PATCH", "/api/lanes/clipping", { caption_max: 300 })).status).toBe(200);
   });
 
   it("only the owner changes a lane's rules", async () => {

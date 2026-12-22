@@ -16,6 +16,11 @@ describe("realistic motion: no token, no call", () => {
     for (const t of [undefined, "", "   "]) expect(motionSpec({ HF_TOKEN: t } as Env), String(t)).toEqual({});
   });
 
+  it("a client studio (and the sample) never sends its photos to Hugging Face, even with a token", () => {
+    expect(motionSpec({ HF_TOKEN: "hf_test", STUDIO_KIND: "client" } as Env)).toEqual({});
+    expect(motionSpec({ HF_TOKEN: "hf_test", STUDIO_KIND: "host-accounts" } as Env)).toEqual({ motion: { engine: "hf-wan2.2", hf_token: "hf_test" } });
+  });
+
   it("a token → the Wan 2.2 motion block carrying it", () => {
     expect(motionSpec({ HF_TOKEN: "hf_test" } as Env)).toEqual({ motion: { engine: "hf-wan2.2", hf_token: "hf_test" } });
   });

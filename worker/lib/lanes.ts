@@ -4,7 +4,8 @@
 import type { Env } from "../env";
 import { getSetting } from "./db";
 import { upgradesFor } from "./upgrades";
-import { cleanAllLaneRules, LANES, laneOfClipPost, laneOfPhotoPost, type AllLaneRules, type LaneKey, type LaneRules } from "@shared/lanes";
+import { parseClipping } from "@shared/clipping";
+import { cleanAllLaneRules, lanesShown, LANES, laneOfClipPost, laneOfPhotoPost, type AllLaneRules, type LaneKey, type LaneRules } from "@shared/lanes";
 
 export const LANE_RULES_KEY = "lane_rules";
 
@@ -113,5 +114,7 @@ export async function laneSummaries(env: Env, now = new Date()): Promise<LaneSum
       }
     }
   }
-  return out;
+  // A studio with no Clipping (registry "clipping" off) has no Clipping lane to show.
+  const shown = new Set(lanesShown(parseClipping(env.CLIPPING).on).map((l) => l.key));
+  return out.filter((l) => shown.has(l.key));
 }

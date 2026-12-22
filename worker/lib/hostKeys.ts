@@ -1,5 +1,5 @@
 // The host's own OpenRouter, Resend, Firecrawl and Hunter, for a host-accounts studio ONLY (owner
-// decisions 7 Oct 2026, README "Hadiyah: whose account runs what"; Porch & Party Studio (slug sample1)
+// decisions 7 Oct 2026, README "A host-run studio: whose account runs what"; Porch & Party Studio (slug sample1)
 // joined on the owner's word 22 Oct 2026 for email and AI writing only). Hadiyah's studio runs AI
 // writing, studio email, web research and brand contacts on the host's personal accounts when she
 // has not pasted her own on Setup; a client studio

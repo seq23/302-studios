@@ -203,6 +203,12 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
   const SUBJECTS = P.subjects ?? {};
   const TOPICS_IN = P.topics.map((t) => (typeof t === "string" ? { t, subject: null } : { t: t.t, subject: t.subject }));
   for (const e of TOPICS_IN) if (e.subject && !SUBJECTS[e.subject]) throw new Error(`topic "${e.t}" names subject "${e.subject}", which the persona does not define`);
+  // A dump is a camera roll: its clips show DIFFERENT footage. The ring lists every stock file once (a subject's
+  // `files` = how many the manifest holds for it), interleaved across subjects; a dump takes the next run of
+  // the ring from its own start, so no two clips of a dump share a file, and none repeat a title.
+  const RING = [];
+  const mostFiles = Math.max(0, ...Object.values(SUBJECTS).map((x) => x.files ?? 0));
+  for (let round = 0; round < mostFiles; round++) for (const [name, x] of Object.entries(SUBJECTS)) if (round < (x.files ?? 0)) RING.push({ subject: name, slot: round });
   const pick = (xs) => xs[Math.floor(r() * xs.length)];
   const between = (a, b) => a + Math.floor(r() * (b - a + 1));
   const iso = (t) => new Date(t).toISOString();
@@ -255,7 +261,7 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
     else if (i === ABANDONED) status = "uploading";
     else if (LEFT_OPEN.has(i) || HELD.has(i) || i >= P.recentFrom) status = "ready";
     stats.dumps++;
-    out.push(row("dumps", { id, door, kind: full ? "full_video" : "clips", notes: full ? `Full video: ${topic} start to finish` : `${topic}${i % 3 === 0 ? ", keep it cosy" : ""}`, status, error_summary: FAILED.get(i) ?? null, clips_made: 0, created_at: iso(created), dumped_at: status === "uploading" ? null : iso(created + 5 * 60_000), ready_at: ["reviewed", "ready", "failed"].includes(status) ? iso(ready) : null }));
+    out.push(row("dumps", { id, door, kind: full ? "full_video" : "clips", notes: full ? `Full video: ${topic} start to finish` : RING.length ? `Camera roll from the ${topic.toLowerCase()} day` : `${topic}${i % 3 === 0 ? ", keep it cosy" : ""}`, status, error_summary: FAILED.get(i) ?? null, clips_made: 0, created_at: iso(created), dumped_at: status === "uploading" ? null : iso(created + 5 * 60_000), ready_at: ["reviewed", "ready", "failed"].includes(status) ? iso(ready) : null }));
     if (status !== "uploading") email(status === "failed" ? "posting_problem" : "clips_ready", status === "failed" ? "A dump needs a look" : "Your clips are ready", ready, id);
     event("dump.sent", id, created + 5 * 60_000, { door, files: 1 });
     // The sample keeps the job behind each dump, so "Clip cutting" reads the last cut, not "No clips cut yet".
@@ -298,7 +304,8 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       continue;
     }
 
-    const n = i === LAST && P.newestVisible ? P.newestVisible + 3 : between(P.clipsPerDump[0], P.clipsPerDump[1]);
+    let n = i === LAST && P.newestVisible ? P.newestVisible + 3 : between(P.clipsPerDump[0], P.clipsPerDump[1]);
+    if (RING.length) n = Math.min(n, RING.length);
     let made = 0;
     for (let k = 0; k < n; k++) {
       const cid = `${id}_c${String(k).padStart(2, "0")}`;
@@ -322,12 +329,19 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       const reviewedAt = st === "draft" ? null : created + between(1, 3) * DAY;
       if (st === "rejected" && T - reviewedAt > 7 * DAY) st = "deleted";
       const look = LOOKS[(i * 7 + k) % LOOKS.length];
-      const hook = pick(P.hooks).replace("{t}", topic.toLowerCase());
+      // With footage rings, clip k is the next file of the dump's run, and its words come from ITS subject and a
+      // title style no other clip of the dump uses.
+      const ring = RING.length ? RING[(i * 5 + k) % RING.length] : null;
+      const cTopics = ring ? TOPICS_IN.filter((e) => e.subject === ring.subject) : [];
+      const cTopic = ring ? cTopics[(i + k) % cTopics.length].t : topic;
+      const cS = ring ? SUBJECTS[ring.subject] : S;
+      const cFoot = ring ? { subject: ring.subject, slot: ring.slot } : footAt(i * 7 + k);
+      const hook = ring ? P.hooks[(i * 5 + k) % P.hooks.length].replace("{t}", cTopic.toLowerCase()) : pick(P.hooks).replace("{t}", topic.toLowerCase());
       const bytes = st === "deleted" ? 0 : between(9, 16) * MBs + Math.round(between(150, 400) * KBs);
       const c = {
         id: cid, asset_id: assets[k % assets.length], dump_id: id, start_s: k * 30, end_s: k * 30 + between(15, 45), recipe: door === "recycle" ? "recycle" : pick(RECIPES),
-        hook_text: hook, caption: `${hook}. ${S?.cta ?? P.cta}`, hashtags: S?.hashtags ?? P.hashtags, platforms: '["tiktok","instagram","youtube"]', score,
-        r2_key: st === "deleted" ? `clips/${id}/${cid}.mp4` : file(`clips/${id}/${cid}.mp4`, "clip", look, footAt(i * 7 + k)), cover_r2_key: st === "deleted" ? `clips/${id}/${cid}.jpg` : file(`clips/${id}/${cid}.jpg`, "cover", look, footAt(i * 7 + k)), media_token: st === "deleted" ? null : token(), status: st,
+        hook_text: hook, caption: `${hook}. ${cS?.cta ?? P.cta}`, hashtags: cS?.hashtags ?? P.hashtags, platforms: '["tiktok","instagram","youtube"]', score,
+        r2_key: st === "deleted" ? `clips/${id}/${cid}.mp4` : file(`clips/${id}/${cid}.mp4`, "clip", look, cFoot), cover_r2_key: st === "deleted" ? `clips/${id}/${cid}.jpg` : file(`clips/${id}/${cid}.jpg`, "cover", look, cFoot), media_token: st === "deleted" ? null : token(), status: st,
         reject_reason: st === "rejected" || (st === "deleted" && x < 0.82) ? pick(["Boring start", "Bad framing", "Off-brand", "Too long", null]) : null,
         hidden, reviewed_at: reviewedAt ? iso(reviewedAt) : null, created_at: iso(created), look, parts: `[[${k * 30},${k * 30 + 25}]]`,
         speech: r() < 0.3 ? 0.05 : 0.7,
@@ -338,7 +352,7 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       stats.clips++;
       made++;
       if (st !== "deleted") stats.bytes += bytes;
-      if (st === "approved") approvedPool.push({ id: cid, at: reviewedAt, age, bytes, hook, topic, foot: footAt(i * 7 + k) });
+      if (st === "approved") approvedPool.push({ id: cid, at: reviewedAt, age, bytes, hook, topic: cTopic, foot: cFoot });
       clipLook.set(cid, look);
       event(st === "draft" ? "clip.made" : `clip.${st === "deleted" ? "rejected" : st}`, cid, reviewedAt ?? created, { recipe: c.recipe, score });
     }
@@ -355,6 +369,20 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
     for (const c of [...approvedPool].sort((a, b) => b.at - a.at)) {
       const s = c.foot?.subject;
       if (s) bySubject.set(s, [...(bySubject.get(s) ?? []), c]);
+    }
+    // Never the same footage file or the same title twice in the coming week: a visitor reads the first ten at a glance.
+    const seenFile = new Set();
+    const seenTitle = new Set();
+    for (const list of bySubject.values()) {
+      const kept = [];
+      for (const c of list) {
+        const f = `${c.foot.subject}:${c.foot.slot}`;
+        if (seenFile.has(f) || seenTitle.has(c.hook)) continue;
+        seenFile.add(f);
+        seenTitle.add(c.hook);
+        kept.push(c);
+      }
+      bySubject.set(list[0].foot.subject, kept);
     }
     const order = [...bySubject.keys()];
     for (let round = 0; round < 3; round++) for (const s of order) { const c = bySubject.get(s)[round]; if (c) runway.set(c.id, runway.size); }

@@ -128,6 +128,8 @@ export interface ReviewClip extends ClipRow {
   rerender_error: string | null;
   /** False once the original upload was cleared (worker/lib/retention.ts): its look can no longer change. */
   source_available: boolean;
+  /** This clip's dump holds a photo ("Use a photo ending" has something to end on). */
+  dump_has_photo: boolean;
   /** Made in another editor (her own edit uploaded back, or a connected editor). */
   edited_with: string | null;
   /** Its name, for "Edited in CapCut". */
@@ -274,6 +276,7 @@ interface ClipDb {
   media_version: number;
   edited_with: string | null;
   raw_deleted_at: string | null;
+  dump_photos: number;
   busy_editor: string | null;
   busy_capability: string | null;
   voice_mix: string | null;
@@ -353,6 +356,7 @@ function toView(r: ClipDb): ReviewClip {
     pending_look_name: lookById(r.pending_look)?.name ?? null,
     rerender_error: r.rerender_error,
     source_available: !r.raw_deleted_at,
+    dump_has_photo: r.dump_photos > 0,
     edited_with: r.edited_with,
     edited_with_name: editorName(r.edited_with),
     editing_note: editingNote(r.busy_editor, r.busy_capability),
@@ -428,6 +432,7 @@ function fullVideoView(r: ClipDb): FullVideoView {
 const CLIP_SELECT = `SELECT c.id, c.asset_id, c.dump_id, c.start_s, c.end_s, c.recipe, c.hook_text, c.hook_alt, c.caption, c.hashtags,
   c.platforms, c.score, c.status, c.reject_reason, c.paid_partnership, c.platform_text, c.link, c.hidden, c.created_at, c.reviewed_at, c.media_token, c.cover_r2_key,
   c.look, c.layout, c.pending_look, c.rerender_error, c.media_version, c.edited_with, c.music, c.pending_music, c.muted, c.final_photo_key, c.text_beats, c.again_notes, c.shape, c.service, c.hidden_reason, a.raw_deleted_at,
+  (SELECT COUNT(*) FROM assets x WHERE x.dump_id = c.dump_id AND x.mime_type LIKE 'image/%') AS dump_photos,
   (SELECT e.editor FROM editor_jobs e WHERE e.clip_id = c.id AND e.status IN ('submitted', 'importing') ORDER BY e.created_at DESC LIMIT 1) AS busy_editor,
   (SELECT e.capability FROM editor_jobs e WHERE e.clip_id = c.id AND e.status IN ('submitted', 'importing') ORDER BY e.created_at DESC LIMIT 1) AS busy_capability,
   a.file_name AS source_file, a.source_owner, a.source_note,

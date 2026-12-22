@@ -187,12 +187,12 @@ settings.get("/rules/logo", async (c) => {
   return stream(c, c.env.FILES, rules.logo_r2_key, "image/png");
 });
 
-settings.get("/health", async (c) => c.json(await listHealth(c.env.DB)));
+settings.get("/health", async (c) => c.json(await listHealth(c.env.DB, c.env)));
 
 /** "Check everything now": re-check Buffer and every pasted key, rewrite the lights, return them. */
 settings.post("/health/recheck", async (c) => {
   const { recheckEverything } = await import("../crons/buffer-sync");
   await recheckEverything(c.env);
   await recordEvent(c.env.DB, "health.recheck", null, {}, c.get("user").email);
-  return c.json(await listHealth(c.env.DB));
+  return c.json(await listHealth(c.env.DB, c.env));
 });

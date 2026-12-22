@@ -17,6 +17,7 @@ import { fmtDate } from "../lib/format";
 import { uploadFile } from "../lib/upload";
 import { Card, DismissButton, Dot, Empty, HelpButton, Modal, MoreRow, Notice, PageHead, SearchBox, Skeleton, useLoad, useToast } from "../components/ui";
 import { archiveWithUndo, restoreArchived } from "../lib/archive";
+import { useApp } from "../state";
 import SCRIPT from "../content/voice-script.md?raw";
 import "../styles/voice.css";
 import { AUTO_VOICE_HINT, NO_RECORDING_HINT } from "@shared/autoVoice";
@@ -55,6 +56,8 @@ export const ENGINE_COPY: Record<Engine, { name: string; line: string; tag: stri
 };
 
 export function Voice() {
+  // A 302 client cannot connect ElevenLabs (shared/connectOnly.ts), so nothing here names it for her.
+  const premium = useApp().me?.bufferOnly !== true;
   const { data, loading, reload } = useLoad(() => get<VoiceState>("/api/voice"));
   const busy = data?.narrations.some((n) => n.status === "queued" || n.status === "generating" || n.mix_status === "mixing");
   useEffect(() => {
@@ -71,7 +74,7 @@ export function Voice() {
         <>
           <SetupSteps v={data} onChange={reload} />
           <ClipsSwitch v={data} onChange={reload} />
-          <EngineCard v={data} onChange={reload} />
+          {premium ? <EngineCard v={data} onChange={reload} /> : null}
           <NarrateCard v={data} onChange={reload} />
           <Narrations v={data} onChange={reload} />
         </>
@@ -144,6 +147,7 @@ interface Clip {
 // ---------------------------------------------------------------- the five steps
 
 function SetupSteps({ v, onChange }: { v: VoiceState; onChange: () => void }) {
+  const premium = useApp().me?.bufferOnly !== true;
   const toast = useToast();
   const [open, setOpen] = useState(!v.hasSample);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -251,7 +255,7 @@ function SetupSteps({ v, onChange }: { v: VoiceState; onChange: () => void }) {
           </Step>
 
           <Step n={4} title="Say yes and save">
-            <p>Tick the consent box and tap Save my voice. The built-in voice is ready in a few minutes; with ElevenLabs connected the premium voice is ready in about a minute.</p>
+            <p>Tick the consent box and tap Save my voice. The built-in voice is ready in a few minutes{premium ? "; with ElevenLabs connected the premium voice is ready in about a minute" : ""}.</p>
             <label className="consent">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>This is my own voice and I consent to it being cloned for my narrations.</span>
@@ -282,7 +286,7 @@ function SetupSteps({ v, onChange }: { v: VoiceState; onChange: () => void }) {
 
       {confirmDelete ? (
         <Modal title="Delete your voice?" onClose={() => setConfirmDelete(false)}>
-          <p>Your voice sample and the voice model are deleted for good, and your premium voice is deleted from ElevenLabs too. Voice overs you already made stay until you delete them.</p>
+          <p>Your voice sample and the voice model are deleted for good{premium ? ", and your premium voice is deleted from ElevenLabs too" : ""}. Voice overs you already made stay until you delete them.</p>
           <div className="btn-row">
             <button type="button" className="btn danger" onClick={remove}>
               Yes, delete my voice

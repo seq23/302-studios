@@ -49,6 +49,7 @@
  "prospectReason": "Home brand",
  "subjects": {
   "dinner": {
+   "files": 6,
    "hashtags": "#weeknightdinner #mealprep #homecooking",
    "cta": "Save this for your next weeknight.",
    "tags": [
@@ -58,6 +59,7 @@
    ]
   },
   "coffee": {
+   "files": 2,
    "hashtags": "#coffeeathome #morningcoffee #pourover",
    "cta": "Save this for your next slow morning.",
    "tags": [
@@ -67,6 +69,7 @@
    ]
   },
   "breakfast": {
+   "files": 2,
    "hashtags": "#breakfastathome #slowmorning #eggs",
    "cta": "Save this for your next slow weekend.",
    "tags": [
@@ -76,6 +79,7 @@
    ]
   },
   "baking": {
+   "files": 2,
    "hashtags": "#bakingathome #fromscratch #homebaker",
    "cta": "Save this for your next baking day.",
    "tags": [
@@ -85,6 +89,7 @@
    ]
   },
   "cozy": {
+   "files": 2,
    "hashtags": "#cozyathome #slowliving #homedessert",
    "cta": "Save this for your next night in.",
    "tags": [
@@ -302,8 +307,8 @@
  "leftOpenDumps": [],
  "recentFrom": 51,
  "clipsPerDump": [
-  11,
-  16
+  9,
+  12
  ],
  "newestVisible": 9,
  "newestMinutes": 22,

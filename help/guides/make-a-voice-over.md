@@ -3,7 +3,7 @@ title: "Make a voice over"
 group: everyday
 screen: voice
 last_checked: 2026-09-26
-keywords: voice over, narration, narrate, premium voice, elevenlabs, built-in voice
+keywords: voice over, narration, narrate, built-in voice
 fix: record-your-voice
 ---
 
@@ -14,7 +14,7 @@ Once your voice is saved, type what it should say and attach it to a clip.
 ![Step 1](/help/screenshots/make-a-voice-over-1.png)
 <!-- target: .engine-card -->
 
-**Which voice** says whether the free built-in voice or your ElevenLabs premium voice is used, and why.
+**Which voice** says which voice is in use, and why.
 
 ## Automatic voice overs
 
@@ -35,9 +35,9 @@ Under **Make a voice over**, type what it should say, or tap **Draft with AI**.
 ![Step 4](/help/screenshots/make-a-voice-over-4.png)
 <!-- target: role=button[name="Generate"] -->
 
-Tap **Generate**. Premium takes seconds; built-in takes a few minutes.
+Tap **Generate**. It shows up below when it is ready; a short script takes a few minutes.
 
-## Premium or built-in
+## Which voice made it
 
 ![Step 5](/help/screenshots/make-a-voice-over-5.png)
 <!-- target: [data-narration="demo_narr_2"] -->

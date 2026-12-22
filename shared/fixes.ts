@@ -15,6 +15,9 @@ export const FIXES = {
 export type FixKey = keyof typeof FIXES;
 export const FIX_KEYS = Object.keys(FIXES) as FixKey[];
 
+/** The fixes offered on a clip: "Use a photo ending" only when its dump holds a photo to end on. */
+export const fixesFor = (dumpHasPhoto: boolean): FixKey[] => FIX_KEYS.filter((k) => k !== "photo_ending" || dumpHasPhoto);
+
 /** Only known keys, each once, in the order above. */
 export function cleanFixes(v: unknown): FixKey[] {
   const asked = new Set(Array.isArray(v) ? v.map(String) : []);

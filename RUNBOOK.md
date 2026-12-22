@@ -33,28 +33,28 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    Custom amount `0` (free models only; $0 can never be spent), Create, Copy. Then in Terminal:
    `pbpaste > ~/.config/302-studios/secrets/sample1/OPENROUTER_API_KEY && chmod 600 ~/.config/302-studios/secrets/sample1/OPENROUTER_API_KEY && npm run studio:secrets sample1 -- --only=OPENROUTER_API_KEY`
 2. **Porch & Party Studio's own Resend key** (studio email). It sends today with the host's
-   sending-only studio key (the same Resend account and domain as Hadiyah's, from its own
+   sending-only studio key (the same Resend account and domain as the host-run studio's, from its own
    From address in the 0600 file STUDIO_EMAIL_FROM). A key of its own needs the host's Resend login: resend.com →
    API Keys → Create API key, name `creator-studios-pnp-email`, Sending access, domain
-   mail.spryexecutiveos.com, Add, Copy. Then:
+   mail.<host zone>, Add, Copy. Then:
    `pbpaste > ~/.config/302-studios/secrets/sample1/RESEND_API_KEY && chmod 600 ~/.config/302-studios/secrets/sample1/RESEND_API_KEY && npm run studio:secrets sample1 -- --refresh --only=RESEND_API_KEY`
-3. **Hadiyah's Google sign-in client** (YouTube uploads straight to her channel). It lives in the
-   host's Google Cloud project, like Sheila's, and a web OAuth client can only be created in the
-   console with the host's Google login. Until then Hadiyah's Connect YouTube is a practice
-   connection. In console.cloud.google.com → project `sheilastudio-staging-p0` → APIs & Services →
-   Credentials → Create credentials → OAuth client ID → Web application, name "hadiyahstudio",
-   authorized redirect URI `https://hadiyah-studio.spryexecutiveos.com/api/oauth/google/callback`
-   (the studio's own hostname; it is also shown on Hadiyah's Setup → Google sign-in),
-   then either paste the Client ID and secret on Hadiyah's Setup → Google sign-in, or put them in
+3. **The host-run studio's Google sign-in client** (YouTube uploads straight to her channel). It lives in the
+   host's Google Cloud project, like the original owner's, and a web OAuth client can only be created in the
+   console with the host's Google login. Until then the host-run studio's Connect YouTube is a practice
+   connection. In console.cloud.google.com → project `<host Google project>` → APIs & Services →
+   Credentials → Create credentials → OAuth client ID → Web application, name "<host-studio>",
+   authorized redirect URI `https://<host-studio hostname>/api/oauth/google/callback`
+   (the studio's own hostname; it is also shown on the host-run studio's Setup → Google sign-in),
+   then either paste the Client ID and secret on the host-run studio's Setup → Google sign-in, or put them in
    0600 secret files (README "Secrets") and set them:
    ```bash
    D=${CS_SECRETS_DIR:-~/.config/302-studios/secrets}; mkdir -p "$D" && chmod 700 "$D"
-   (umask 077; read -rs -p 'Client ID: ' V && printf '%s' "$V" > "$D/HADIYAH_GOOGLE_CLIENT_ID"); echo
-   (umask 077; read -rs -p 'Client secret: ' V && printf '%s' "$V" > "$D/HADIYAH_GOOGLE_CLIENT_SECRET"); echo
-   cd ~/GitHub/creator-studios && npm run studio:secrets hadiyah
+   (umask 077; read -rs -p 'Client ID: ' V && printf '%s' "$V" > "$D/<SLUG>_GOOGLE_CLIENT_ID"); echo
+   (umask 077; read -rs -p 'Client secret: ' V && printf '%s' "$V" > "$D/<SLUG>_GOOGLE_CLIENT_SECRET"); echo
+   cd ~/GitHub/creator-studios && npm run studio:secrets <slug>
    ```
 
-4. **Photo posts: the platform tokens** (Porch & Party `sample1` and Hadiyah; shared/photoPosts.ts).
+4. **Photo posts: the platform tokens** (Porch & Party `sample1` and the host-run studio; shared/photoPosts.ts).
    Posts are planned, get their heads-up and Skip, then WAIT ("Connect Facebook" on Photos, a grey
    "Photo posts (<platform>)" light) until each token exists. None is in the vault or the secrets
    folder yet (checked by name 22 Oct 2026). Each is the account owner's own:
@@ -68,10 +68,10 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
      runner (Setup → Clip cutting). Until then the photo set posts as the uploads are (JPG/PNG), the
      videos wait, and a studio with face/address rules (Porch & Party) holds every post until the
      check has run.
-5. **Files on another Cloudflare account (`r2.s3`, Hadiyah)**. Its keys live only in the host's
-   vault (`CS_HADIYAH_CF2_R2_*`, `CF2_ACCOUNT_ID`). If a key is missing on the Worker every request
+5. **Files on another Cloudflare account (`r2.s3`, the host-run studio)**. Its keys live only in the host's
+   vault (`CS_<SLUG>_CF2_R2_*`, `CF2_ACCOUNT_ID`). If a key is missing on the Worker every request
    fails with `FILES_S3_SECRETS_MISSING`; put the 0600 files back and run
-   `npm run studio:secrets hadiyah` (README "Hadiyah: whose account runs what").
+   `npm run studio:secrets <slug>` (README "A host-run studio: whose account runs what").
 6. **File clean-up paused** (light "File clean-up", yellow, guide `setup-email`), for originals in a
    creator's OWN storage: cleared only after the 14- and 3-day emails reached her; with no studio
    email nothing there is cleared. The host's shared storage never pauses (its originals clear on the
@@ -106,19 +106,19 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
 `node scripts/studio.mjs list`. One registry entry each in `studios/`; `wrangler.jsonc` is
 generated (`npm run studio:gen`).
 
-| Studio | Address (Workers Custom Domain, zone `spryexecutiveos.com`) | Old address |
+| Studio | Address (Workers Custom Domain, zone `<host zone>`) | Old address |
 | --- | --- | --- |
-| Hadiyah | https://hadiyah-studio.spryexecutiveos.com | https://hadiyahstudio.seq-taylor.workers.dev → 301 |
-| Porch & Party (slug sample1) | https://pnpstudio.spryexecutiveos.com | https://sample1-studio.spryexecutiveos.com and https://sample1studio.seq-taylor.workers.dev → 301 |
-| Ashly Studio (slug ashly, was Sample 2) | https://ashly-studio.spryexecutiveos.com | https://sample2-studio.spryexecutiveos.com and https://sample2studio.seq-taylor.workers.dev → 301 |
-| Sample 3 | https://sample3-studio.spryexecutiveos.com | https://sample3studio.seq-taylor.workers.dev → 301 |
-| Clips Studio (slug clips, the host's own clipping studio) | https://clips-studio.spryexecutiveos.com (after `npm run studio:create clips`) | https://clipsstudio.seq-taylor.workers.dev → 301 |
+| Host-run studio | https://<host-studio hostname> | https://<host-studio>.<host>.workers.dev → 301 |
+| Porch & Party (slug sample1) | https://<client-studio-1 hostname> | https://<old client-studio-1 hostname> and https://<client-studio-1>.<host>.workers.dev → 301 |
+| Second host-run studio (was Sample 2) | https://<second host-run studio hostname> | https://<old client-studio-2 hostname> and https://<client-studio-2>.<host>.workers.dev → 301 |
+| Sample 3 | https://<client-studio-3 hostname> | https://<client-studio-3>.<host>.workers.dev → 301 |
+| Clips Studio (slug clips, the host's own clipping studio) | https://<clips-studio hostname> (after `npm run studio:create clips`) | https://<clips-studio>.<host>.workers.dev → 301 |
 
 The hostname is the `hostname` field of the registry entry; renaming a studio is that field plus
 `npm run studio:deploy <slug>` (README "Rename a studio"). Only these names on the zone belong
 to this repo: the apex site and the `mail.` email records are not ours and are never touched.
 
-Platform sender (login codes only): `Studio sign-in <login@mail.spryexecutiveos.com>`, the host's own
+Platform sender (login codes only): `Studio sign-in` from `login@mail.<host zone>`, the host's own
 Resend account (sending-only key in the 0600 file `PLATFORM_RESEND_API_KEY`). Change it on every
 studio: `node scripts/studio.mjs secrets --all --refresh --only=PLATFORM_RESEND_API_KEY,PLATFORM_EMAIL_FROM`.
 
@@ -163,17 +163,17 @@ npx wrangler d1 execute creator-studios-sample1-db --remote --env sample1 --json
   --command "SELECT service, status, updated_at FROM connections"
 
 # live logs of one studio
-npx wrangler tail --env hadiyah --format pretty
+npx wrangler tail --env <slug> --format pretty
 ```
 
 ### Prove a login code went out (without reading anyone's inbox)
 
 ```bash
 # 1. ask for a code through the real form's endpoint
-curl -s -X POST https://hadiyah-studio.spryexecutiveos.com/api/auth/request \
-  -H 'content-type: application/json' -d "{\"email\":\"$(cat ~/.config/302-studios/secrets/hadiyah/OWNER_EMAIL)\"}"
+curl -s -X POST https://<host-studio hostname>/api/auth/request \
+  -H 'content-type: application/json' -d "{\"email\":\"$(cat ~/.config/302-studios/secrets/<slug>/OWNER_EMAIL)\"}"
 # 2. the provider id the Worker recorded for it
-npx wrangler d1 execute creator-studios-hadiyah-db --remote --env hadiyah --json \
+npx wrangler d1 execute creator-studios-<slug>-db --remote --env <slug> --json \
   --command "SELECT provider_id, sent_at FROM emails_sent WHERE kind = 'login_code' ORDER BY sent_at DESC LIMIT 1"
 # 3. Resend's own record of it (platform key from its 0600 secret file, piped, never shown)
 cat "${CS_SECRETS_DIR:-$HOME/.config/302-studios/secrets}/PLATFORM_RESEND_API_KEY" \
@@ -186,34 +186,34 @@ cat "${CS_SECRETS_DIR:-$HOME/.config/302-studios/secrets}/PLATFORM_RESEND_API_KE
 | --- | --- | --- |
 | `SESSION_SECRET`, `JOB_SHARED_SECRET` | generated at create | all |
 | `SECRETS_KEY` | generated at create; **never rotate** (it decrypts every key pasted on Setup) | all |
-| `PLATFORM_RESEND_API_KEY` | secret file `PLATFORM_RESEND_API_KEY` (host's own Resend, sending-only, domain `mail.spryexecutiveos.com`) | all (login codes only) |
-| `PLATFORM_EMAIL_FROM` | `Studio sign-in <login@mail.spryexecutiveos.com>` (`PLATFORM_FROM`, `scripts/studio.mjs`) | all |
-| `OWNER_EMAIL` | secret file `<slug>/OWNER_EMAIL` (never committed; README "Owner email") | hadiyah (required); a client only if set |
+| `PLATFORM_RESEND_API_KEY` | secret file `PLATFORM_RESEND_API_KEY` (host's own Resend, sending-only, domain `mail.<host zone>`) | all (login codes only) |
+| `PLATFORM_EMAIL_FROM` | `Studio sign-in` from `login@mail.<host zone>` (`PLATFORM_FROM`, `scripts/studio.mjs`) | all |
+| `OWNER_EMAIL` | secret file `<slug>/OWNER_EMAIL` (never committed; README "Owner email") | host-run studio (required); a client only if set |
 | `DEVELOPER_EMAIL` | shared secret file `DEVELOPER_EMAIL` (`<slug>/DEVELOPER_EMAIL` overrides; never committed; README "Login"): the host developer's email-code login, full access, never claims a studio | all (required) |
-| `GITHUB_DISPATCH_TOKEN` | `gh auth token` (host's GitHub) | hadiyah |
-| `YOUTUBE_API_KEY` | secret file `YOUTUBE_API_KEY` (host's Google project, Sheila's key) | hadiyah |
-| `OPENROUTER_API_KEY` | secret file `hadiyah/OPENROUTER_API_KEY` (host's personal OpenRouter, key `creator-studios-hadiyah`, $10 credit limit) | hadiyah only |
+| `GITHUB_DISPATCH_TOKEN` | `gh auth token` (host's GitHub) | host-run studio |
+| `YOUTUBE_API_KEY` | secret file `YOUTUBE_API_KEY` (host's Google project, the original owner's key) | host-run studio |
+| `OPENROUTER_API_KEY` | secret file `<slug>/OPENROUTER_API_KEY` (host's personal OpenRouter, key `creator-studios-<slug>`, $10 credit limit) | host-run studio only |
 | `PLATFORM_OPENROUTER_API_KEY` | 302's own OpenRouter key: a 0600 file `<secrets dir>/<slug>/PLATFORM_OPENROUTER_API_KEY` per client studio, set at `studio:create` / `studio:secrets` (a missing file stops creation; never the demo or a host-accounts studio, which get none). It is what runs a client's AI on the cheapest capable model (`shared/models.json` `paid`) until the client pastes their own Claude, OpenAI or Gemini API key on Connect, which then runs first on that provider's cheapest model; a failing own key falls back to this one and shows red on Connect. | client studios only |
-| `RESEND_API_KEY` | secret file `hadiyah/RESEND_API_KEY` (host's personal Resend, sending-only key `creator-studios-hadiyah-email`, domain `mail.spryexecutiveos.com`) | hadiyah only |
-| `STUDIO_EMAIL_FROM` | secret file `hadiyah/STUDIO_EMAIL_FROM` (the studio sender `Hadiyah Studio` on `mail.spryexecutiveos.com`; replies go to `DEVELOPER_EMAIL`) | hadiyah only |
-| `FIRECRAWL_API_KEY` | secret file `hadiyah/FIRECRAWL_API_KEY` (host's personal Firecrawl) | hadiyah only |
-| `HUNTER_API_KEY` | secret file `hadiyah/HUNTER_API_KEY` (host's personal Hunter) | hadiyah only |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | secret files `HADIYAH_GOOGLE_CLIENT_ID` / `HADIYAH_GOOGLE_CLIENT_SECRET` when present (named stop 1) | hadiyah |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (302) | shared secret files `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in the secrets folder (0600): the ONE Google web client "Sheila Studio production web" (project `sheilastudio-staging-p0`; its redirect `https://my302studio.com/api/oauth/google/callback` was added 22 Dec 2026, `site/src/oauthRelay.ts` hands the answer to the right studio). A new 302 client studio gets both: add `"GOOGLE_CLIENT_ID": "file:GOOGLE_CLIENT_ID"` and `"GOOGLE_CLIENT_SECRET": "file:GOOGLE_CLIENT_SECRET"` to its `hostSecrets`, then `npm run studio:secrets <slug> -- --only=GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET`. Allowed only on a `*.my302studio.com` client (list: `KEYS_ON_302_CLIENT`, `scripts/lib/owner-identifiers.mjs`); never the sample studio | every 302 client studio |
+| `RESEND_API_KEY` | secret file `<slug>/RESEND_API_KEY` (host's personal Resend, sending-only key `creator-studios-<slug>-email`, domain `mail.<host zone>`) | host-run studio only |
+| `STUDIO_EMAIL_FROM` | secret file `<slug>/STUDIO_EMAIL_FROM` (the studio sender (the host-run studio's name) on `mail.<host zone>`; replies go to `DEVELOPER_EMAIL`) | host-run studio only |
+| `FIRECRAWL_API_KEY` | secret file `<slug>/FIRECRAWL_API_KEY` (host's personal Firecrawl) | host-run studio only |
+| `HUNTER_API_KEY` | secret file `<slug>/HUNTER_API_KEY` (host's personal Hunter) | host-run studio only |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | secret files `<SLUG>_GOOGLE_CLIENT_ID` / `<SLUG>_GOOGLE_CLIENT_SECRET` when present (named stop 1) | host-run studio |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (302) | shared secret files `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in the secrets folder (0600): the ONE Google web client "original studio production web" (project `<host Google project>`; its redirect `https://my302studio.com/api/oauth/google/callback` was added 22 Dec 2026, `site/src/oauthRelay.ts` hands the answer to the right studio). A new 302 client studio gets both: add `"GOOGLE_CLIENT_ID": "file:GOOGLE_CLIENT_ID"` and `"GOOGLE_CLIENT_SECRET": "file:GOOGLE_CLIENT_SECRET"` to its `hostSecrets`, then `npm run studio:secrets <slug> -- --only=GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET`. Allowed only on a `*.my302studio.com` client (list: `KEYS_ON_302_CLIENT`, `scripts/lib/owner-identifiers.mjs`); never the sample studio | every 302 client studio |
 
-The five host-key files live in `~/.config/302-studios/secrets/hadiyah/` (0600). A client studio
+The five host-key files live in `~/.config/302-studios/secrets/<slug>/` (0600). A client studio
 never carries them: `secretPlan` refuses them and the Worker strips them on a client even if set
 (`worker/lib/hostKeys.ts`, owner decision 7 Oct 2026). To rotate one: write the new value to its file,
-then `node scripts/studio.mjs secrets hadiyah --refresh --only=<NAME>`.
+then `node scripts/studio.mjs secrets <slug> --refresh --only=<NAME>`.
 
 GitHub repo secrets: `CLOUDFLARE_API_TOKEN` (already set; the deploy token),
-`CLOUDFLARE_ACCOUNT_ID`, `JOB_SHARED_SECRET_HADIYAH` (set by `studio:create`; the job workflows pick
+`CLOUDFLARE_ACCOUNT_ID`, `JOB_SHARED_SECRET_<SLUG>` (set by `studio:create`; the job workflows pick
 `JOB_SHARED_SECRET_<STUDIO>` from the dispatch). A client studio's jobs run in the client's own
 repository (Setup → Clip cutting), never here; until then its practice cutter runs in the Worker.
 
 ## Free-model quota (studio intelligence)
 
-The host OpenRouter key (Hadiyah, Porch & Party Studio, and the golden set's `GOLDEN_OPENROUTER_API_KEY`)
+The host OpenRouter key (the host-run studio, Porch & Party Studio, and the golden set's `GOLDEN_OPENROUTER_API_KEY`)
 is the owner's $0-routing account since 24 Oct 2026: not free tier, so 1,000 free-model calls a day,
 reset 00:00 UTC, with a $0 key limit (a paid model can never bill). The 1,000 is shared with her other
 repos; the studios keep to about 500 (`STUDIOS_DAILY_CEILING`, jobs/ai.py). Before that it was a
@@ -222,7 +222,7 @@ critic calls, re-cuts; a 19-video dump about 25), capped at 40 per job (`OPENROU
 jobs/ai.py) with 10 kept for the hooks and words check (`OPENROUTER_WORDS_RESERVE`). The Worker's
 hourly words pass writes at most 8 clips a run per studio. The key lives in each studio's 0600 file
 `<secrets dir>/<slug>/OPENROUTER_API_KEY` (`npm run studio:secrets <slug> --refresh
---only=OPENROUTER_API_KEY`); Mercedes and Sheila carry no host OpenRouter key (only one pasted on their own Setup). When the
+--only=OPENROUTER_API_KEY`); other client studios carry no host OpenRouter key (only one pasted on their own Setup). When the
 day's quota is used, a 429 "free-models-per-day" stops further calls at once and the local open
 vision model (Qwen2-VL-2B, Apache-2.0, on the runner's CPU, about 1 to 2 minutes a picture) reads the
 footage instead; the words fall back to the grounded neutral lines and the critic to its rules.
