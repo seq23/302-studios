@@ -1,1 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="13" fill="#0f172a"/><text x="32" y="41" font-family="Avenir Next,Arial,sans-serif" font-weight="800" font-size="26" text-anchor="middle" fill="#f59e0b">302</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="302 Digital Advisory">
+  <defs>
+    <radialGradient id="glow-export" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.18" />
+      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.063" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="sq-export">
+      <rect x="0" y="0" width="1024" height="1024" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#sq-export)">
+    <rect x="0" y="0" width="1024" height="1024" fill="#0a0e1a" />
+
+    <circle cx="512" cy="512" r="430.08" fill="url(#glow-export)" />
+
+    <!-- Left bracket -->
+    <path d="
+      M 297.6711111111111,199.1111111111111
+      Q 199.1111111111111,199.1111111111111 199.1111111111111,292.97777777777776
+      L 199.1111111111111,427.52
+      Q 199.1111111111111,512 138.87999999999997,512
+      Q 199.1111111111111,512 199.1111111111111,596.48
+      L 199.1111111111111,731.0222222222222
+      Q 199.1111111111111,824.8888888888889 297.6711111111111,824.8888888888889
+    "
+          fill="none"
+          stroke="#f59e0b"
+          stroke-width="110"
+          stroke-linecap="round"
+          stroke-linejoin="round" />
+
+    <!-- Zero numeral (Inter 900) -->
+    <text x="512" y="715.3777777777777"
+          text-anchor="middle"
+          font-family="'Inter', 'Helvetica Neue', Arial, sans-serif"
+          font-weight="900"
+          font-size="782.2222222222223"
+          fill="#fafaf9"
+          letter-spacing="-0.02em"
+          style="font-feature-settings: 'tnum' 1;">0</text>
+
+    <!-- Right bracket -->
+    <path d="
+      M 726.3288888888889,199.1111111111111
+      Q 824.8888888888889,199.1111111111111 824.8888888888889,292.97777777777776
+      L 824.8888888888889,427.52
+      Q 824.8888888888889,512 885.12,512
+      Q 824.8888888888889,512 824.8888888888889,596.48
+      L 824.8888888888889,731.0222222222222
+      Q 824.8888888888889,824.8888888888889 726.3288888888889,824.8888888888889
+    "
+          fill="none"
+          stroke="#f59e0b"
+          stroke-width="110"
+          stroke-linecap="round"
+          stroke-linejoin="round" />
+  </g>
+</svg>
