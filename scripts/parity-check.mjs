@@ -6,7 +6,18 @@
 // code, down, or answering as another studio fails the run loudly. Zero studios is a failure (Rule 0).
 //   node scripts/parity-check.mjs [--expect=<sha>]
 import { spawnSync } from "node:child_process";
-import { loadRegistry, madeStudios, sayStops, hasRealStudios } from "./studio.mjs";
+import { loadAllRegistry, madeStudios, sayStops } from "./studio.mjs";
+
+/**
+ * The studios parity checks: the public registry PLUS the handed-over client studios the workflow fetched into
+ * studios/.private/ (22 Dec 2026: the check read only the public list, so studio2, made through the team form, was
+ * never compared). Null when there is no client studio at all (only the sample studio): a named skip.
+ */
+export function parityStudios(root) {
+  const all = loadAllRegistry(root).studios;
+  if (!all.some((s) => s.demo !== true)) return null;
+  return madeStudios(all);
+}
 
 /** Problems for one run. Pure: studios [{slug,url}], health {slug: json|null}, expected sha. */
 export function checkParity(studios, health, expected) {
@@ -40,8 +51,9 @@ async function main() {
   // A studio not created yet (no D1 id, studio:create not run) has nothing to answer: named, left out.
   // 302 starts with no client studios: an empty registry is a named skip, never a red main.
   // checkParity itself still fails "no studios" (Rule 0) for any caller that passes an empty list.
-  if (!hasRealStudios()) { console.log("NAMED SKIP [NO_STUDIOS]: no client studio in the registry yet, nothing to compare"); return; }
-  const { made: studios, stops } = madeStudios(loadRegistry().studios);
+  const picked = parityStudios();
+  if (!picked) { console.log("NAMED SKIP [NO_STUDIOS]: no client studio in the registry yet, nothing to compare"); return; }
+  const { made: studios, stops } = picked;
   sayStops(stops);
   const expected = expectedSha();
   const health = {};
