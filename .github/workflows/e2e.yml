@@ -54,9 +54,19 @@ jobs:
         run: |
           [ -f wrangler.jsonc ] || node --input-type=module -e "import { effectiveWranglerText } from './scripts/studio.mjs'; import { writeFileSync } from 'node:fs'; writeFileSync('wrangler.jsonc', effectiveWranglerText());"
       - run: npx playwright install --with-deps chromium
+      # tests/e2e/long-video.spec.ts makes its 11-minute clip with ffmpeg; the runner image does not carry it.
+      - name: ffmpeg (long-video spec)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm run build
-      - name: Playwright (fake services, email-code login)
+      - name: "Playwright (a 302 client studio: fake services, email-code login)"
         run: npm run e2e
+        env:
+          SESSION_SECRET: ci-session-secret
+          SECRETS_KEY: 3Azr0CP6a687IwEqn9ZTM7gF9VgieHdcyXDvKd9Yo24=
+          JOB_SHARED_SECRET: ci-job-secret
+      # The screens a client never has (ElevenLabs, CapCut/InShot, the other keys) still exist in a host-accounts studio.
+      - name: "Playwright (a host-accounts studio: voice, editors, setup)"
+        run: npm run e2e:host
         env:
           SESSION_SECRET: ci-session-secret
           SECRETS_KEY: 3Azr0CP6a687IwEqn9ZTM7gF9VgieHdcyXDvKd9Yo24=
