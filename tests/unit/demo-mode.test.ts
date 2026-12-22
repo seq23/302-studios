@@ -213,6 +213,10 @@ describe("Nova's year", () => {
     expect(checkPersona(persona, { covers: ["clips/"], sources: [] }, [{ key: "weird/x.mp4" }]).join("|")).toMatch(/not covered/);
     expect(checkPersona(persona, { covers: ["clips/"], sources: [{ file: "a.mp4", url: "u" }] }, []).join("|")).toMatch(/lacks url, author/);
   });
+  it("a visitor's Posts page has the coming week on it, not an empty list", () => {
+    const text = JSON.stringify(demoSql(new Date(), persona).sql);
+    expect((text.match(/'(planned|in_buffer)'/g) ?? []).length).toBeGreaterThanOrEqual(5);
+  });
   it("the media plan stops until every stock clip is listed with its author and licence, and never grows past 2 GB", () => {
     const manifest = loadManifest();
     expect(mediaProblems({ ...manifest, sources: [] }, [], []).join()).toMatch(/MEDIA_SOURCES_EMPTY/);
