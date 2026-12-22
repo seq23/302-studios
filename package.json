@@ -22,7 +22,8 @@
     "studio:secrets": "node scripts/studio.mjs secrets",
     "studio:invite": "node scripts/studio.mjs invite",
     "deploy:all": "node scripts/studio.mjs deploy --all",
-    "deploy:site": "node scripts/deploy-site.mjs"
+    "deploy:site": "node scripts/deploy-site.mjs",
+    "demo:reset": "node scripts/demo/reset.mjs"
   },
   "dependencies": {
     "aws4fetch": "^1.0.20",

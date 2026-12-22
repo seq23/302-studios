@@ -65,6 +65,7 @@ interface Local {
 export function Dump() {
   // Work view (switch "workView"): watch each step and every clip with its reasons.
   const workView = !!useApp().me?.workView;
+  const demo = !!useApp().me?.demo;
   const { id: routeId } = useParams();
   const nav = useNavigate();
   const toast = useToast();
@@ -345,7 +346,13 @@ export function Dump() {
               <span data-saved-waiting>{dump.waiting_line}</span>
             </Notice>
           ) : null}
-          {editable ? (
+          {editable && demo ? (
+            <Notice tone="info">
+              <span data-demo-upload>
+                This is a sample studio, so nothing is uploaded here. <Link to="/review">Watch what a 22-minute vlog became →</Link>
+              </span>
+            </Notice>
+          ) : editable ? (
             <>
               <div
                 className={`dropzone ${over ? "over" : ""}`}

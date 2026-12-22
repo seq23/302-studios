@@ -19,6 +19,10 @@ h1{font-size:clamp(1.9rem,8.6vw,5rem);font-weight:700}
 .lede{font-size:1.2rem;line-height:1.5;color:var(--soft);max-width:35rem;margin:1.25rem 0 1.5rem}
 .btn{display:inline-block;background:var(--fill);color:var(--on);font-weight:700;text-decoration:none;padding:.85rem 1.4rem;border-radius:.6rem;min-height:3rem}
 .btn:hover{filter:brightness(1.08)}
+.btn.outline{background:transparent;color:inherit;border:2px solid currentColor;padding:calc(.85rem - 2px) calc(1.4rem - 2px)}
+.actions{display:flex;flex-wrap:wrap;gap:.75rem}
+.sample-line{margin:.75rem 0 0;font-size:.95rem;opacity:.85}
+.sample-link{display:inline-block;margin-bottom:.75rem;min-height:2.75rem;line-height:2.75rem;font-weight:600}
 .reel{margin-top:2.25rem}
 .tape{position:relative;height:4.25rem;background:var(--tape);border-radius:.6rem;overflow:hidden}
 .tape i{position:absolute;top:1.9rem;bottom:0;background:var(--fill)}

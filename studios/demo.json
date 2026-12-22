@@ -1,0 +1,55 @@
+{
+  "slug": "demo",
+  "worker": "demo302studio",
+  "hostname": "demo.my302studio.com",
+  "appName": "Nova Bellamy Studio (demo)",
+  "ownerName": "Nova",
+  "theme": "nova",
+  "kind": "client",
+  "demo": true,
+  "audienceTimezone": "America/New_York",
+  "d1": {
+    "name": "demo302-db"
+  },
+  "r2": {
+    "bucket": "demo302-media"
+  },
+  "photoPosts": {
+    "on": true,
+    "platforms": [
+      "facebook",
+      "instagram",
+      "tiktok",
+      "pinterest"
+    ],
+    "headsUpHours": 24,
+    "postHour": 11
+  },
+  "studioRules": {
+    "cta_phrases": [],
+    "cta_link": "",
+    "bar": 70,
+    "place_words": [],
+    "prices": false,
+    "clip_target": {
+      "min": 6,
+      "max": 10
+    }
+  },
+  "upgrades": {
+    "pausePosting": true,
+    "bulkCalendar": true,
+    "postCheck": true,
+    "smartFill": true,
+    "emailDigest": true,
+    "lanes": true,
+    "workView": true,
+    "keepPartly": true,
+    "calendarQueue": true,
+    "liveFeedback": true,
+    "brandExamples": true,
+    "longEdit": true,
+    "voiceWhenChosen": true,
+    "pinnedModels": true
+  }
+}

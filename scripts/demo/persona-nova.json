@@ -1,0 +1,232 @@
+{
+ "name": "Nova Bellamy",
+ "tiktok": "@novabellamy.demo",
+ "niche": "Real-life home: weeknight recipes, getting ready, weekend vlogs.",
+ "location": "Wilmington, DE",
+ "positioning": "Real-life home for women who want dinner, a decent morning and a weekend that feels like theirs.",
+ "bio": "Weeknight recipes, get-ready-with-me mornings and slow weekend vlogs from a real home.",
+ "pillars": [
+  {
+   "title": "Weeknight recipes",
+   "text": "Dinners that take 30 minutes and one pan"
+  },
+  {
+   "title": "Get ready with me",
+   "text": "Mornings and nights out, unhurried"
+  },
+  {
+   "title": "Weekend vlogs",
+   "text": "One real weekend, start to finish"
+  }
+ ],
+ "series": [
+  {
+   "title": "Nova at Home",
+   "text": "The weekly podcast: what worked and what did not"
+  }
+ ],
+ "rate": 2400,
+ "floor": 1900,
+ "target": 3000,
+ "contactEmail": "partnerships@example.com",
+ "ownerEmail": "nova@example.com",
+ "audienceLine": "Most engaged viewers are women 25-44 who cook at home",
+ "theme": "Weeknight recipes",
+ "themeClaim": "Recipe videos get the most saves.",
+ "compHandle": "@homecook.demo",
+ "profile": {
+  "who": "Nova Bellamy (demo): a real-life home creator in Wilmington, DE.",
+  "audience": "Women 25-44 who cook most nights and love a good weekend.",
+  "goals": "10 posts a week, 2 paid partnerships a month.",
+  "voice": "Warm, funny, unhurried.",
+  "themes": "Weeknight recipes\nGet ready with me\nWeekend vlogs",
+  "do_dont": "Do: real kitchens, real mornings. Don't: fake urgency.",
+  "off_limits": "Alcohol brands, diet pills",
+  "deal_fit": "Home, kitchen, beauty, pantry, wellness.",
+  "ctas": "Save this for your next weeknight."
+ },
+ "cta": "Save this for your next weeknight.",
+ "hashtags": "#weeknightdinner #grwm #homevlog",
+ "fitReason": "Fits your Weeknight recipes theme",
+ "prospectReason": "Home brand",
+ "topics": [
+  "Weeknight pasta",
+  "Sunday meal prep",
+  "GRWM for brunch",
+  "Cozy fall kitchen reset",
+  "Thanksgiving table plan",
+  "Holiday cookie night",
+  "GRWM date night",
+  "Slow Saturday vlog",
+  "Back-to-school mornings",
+  "Sheet pan dinner",
+  "Spring pantry clean-out",
+  "GRWM work week",
+  "Farmers market haul",
+  "Easy soup season",
+  "Bedroom refresh",
+  "Birthday dinner at home",
+  "Summer salad night",
+  "Laundry day reset",
+  "GRWM girls' trip",
+  "Cozy night in"
+ ],
+ "hooks": [
+  "My {t} in 60 seconds",
+  "Real life, {t} edition",
+  "{t} but make it easy",
+  "The {t} I make on repeat",
+  "What a {t} actually looks like",
+  "Three things I do for {t}",
+  "{t}: what I would do again",
+  "A {t} on a budget",
+  "Come along for {t}",
+  "The shortcut for {t}",
+  "Small wins from {t}",
+  "{t}, start to finish"
+ ],
+ "brands": [
+  "Larkspur Kitchen (demo)",
+  "Hearthstone Pantry (demo)",
+  "Oat & Ember (demo)",
+  "Little Fig Linens (demo)",
+  "Maple Row Home (demo)",
+  "Tidepool Tea (demo)",
+  "Birchwood Cookware (demo)",
+  "Saltwater Soap Co. (demo)",
+  "Plum Street Paper (demo)",
+  "Cinder & Cream (demo)",
+  "Wildflower Wellness (demo)",
+  "Brightside Blenders (demo)",
+  "Copperleaf Candles (demo)",
+  "Harbor Lane Totes (demo)",
+  "Sprout & Sill (demo)",
+  "Porchlight Pantry (demo)",
+  "Moss & Marigold (demo)",
+  "Kettle Hill Coffee (demo)",
+  "Driftwood Dinnerware (demo)",
+  "Cozy Hollow Throws (demo)",
+  "Juniper Skin Lab (demo)",
+  "Fable & Fern (demo)",
+  "Sundial Snacks (demo)",
+  "Quillfeather Planners (demo)",
+  "Meadowlark Meals (demo)",
+  "Ironbark Cast Iron (demo)",
+  "Velvet Thistle Beauty (demo)",
+  "Nimbus Home Co. (demo)",
+  "Pebble Brook Baby (demo)",
+  "Applewood Apparel (demo)",
+  "Clover & Crumb Bakery (demo)",
+  "Sage Harbor Spices (demo)",
+  "Rowan Road Rugs (demo)",
+  "Goldfinch Gifts (demo)",
+  "Willow Pine Wellness (demo)",
+  "Tandem Table Co. (demo)",
+  "Bluebell Beauty Bar (demo)",
+  "Hazel Lane Hair (demo)",
+  "Orchard Hill Oils (demo)",
+  "Starling Stationery (demo)",
+  "Cobble Creek Candles (demo)",
+  "Honeydew Home (demo)",
+  "Thimble & Thread (demo)",
+  "Marlow Mugs (demo)",
+  "Foxglove Facecare (demo)",
+  "Ember Oak Grills (demo)",
+  "Lantern Lane Lighting (demo)",
+  "Ripple Water Bottles (demo)",
+  "Dune Street Denim (demo)",
+  "Poppyseed Pantry (demo)"
+ ],
+ "dealPlan": [
+  [
+   "find_contact",
+   2
+  ],
+  [
+   "pitch",
+   3
+  ],
+  [
+   "follow_up",
+   5
+  ],
+  [
+   "negotiating",
+   2
+  ],
+  [
+   "agreed",
+   2
+  ],
+  [
+   "delivering",
+   2
+  ],
+  [
+   "invoiced",
+   1
+  ],
+  [
+   "paid",
+   2
+  ],
+  [
+   "done",
+   6
+  ],
+  [
+   "declined",
+   2
+  ],
+  [
+   "lost",
+   3
+  ]
+ ],
+ "dumps": 52,
+ "fullDumps": [
+  9,
+  21,
+  33,
+  45
+ ],
+ "unapprovedFull": -1,
+ "failedDumps": [],
+ "heldDumps": [],
+ "abandonedDump": -1,
+ "leftOpenDumps": [],
+ "recentFrom": 51,
+ "clipsPerDump": [
+  11,
+  16
+ ],
+ "newestVisible": 9,
+ "newestMinutes": 22,
+ "feeRange": [
+  12,
+  36
+ ],
+ "prospects": 15,
+ "kitVersions": 20,
+ "followers": {
+  "tiktok": [
+   61000,
+   1020
+  ],
+  "instagram": [
+   30000,
+   360
+  ],
+  "youtube": [
+   9000,
+   240
+  ]
+ },
+ "avgViews": [
+  4200,
+  110
+ ],
+ "igFollowersNote": "48,000",
+ "storagePct": 41,
+ "podcastPlays": 1200
+}

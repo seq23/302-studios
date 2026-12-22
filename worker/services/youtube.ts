@@ -134,26 +134,29 @@ class RealYouTube implements YouTubePublicClient {
 const FAKE_TITLES = ["The one-minute version", "The tip everyone asks about", "What I would do differently", "Doing it on a budget", "Three things that make the biggest difference", "How I reset after a long week", "The easiest win ever", "Stop doing this: try this instead", "My go-to trick for the weekend", "Thrifted, but make it look new", "The rule I always follow", "Behind the scenes of this week"];
 const FAKE_CHANNEL: YouTubeChannel = { id: "UCfakeSampleCreator0001", title: "Sample Creator", handle: "@samplechannel", subscribers: 1260, views: 48_300, videos: 12, uploads: "UUfakeSampleCreator0001" };
 
+/** The sample studio's pretend channel is Nova's (counts match the seeded day 358). */
+export const NOVA_CHANNEL: YouTubeChannel = { ...FAKE_CHANNEL, title: "Nova Bellamy (demo)", handle: "@novabellamy.demo", subscribers: 21_000, views: 1_900_000, videos: 190 };
+
 class FakeYouTube implements YouTubePublicClient {
-  constructor(private key: string) {}
+  constructor(private key: string, private channel: YouTubeChannel = FAKE_CHANNEL) {}
   private guard(hint = "") {
     if (this.key.includes("badkey") || hint.includes("badkey")) throw new YouTubeError("key_refused");
     if (this.key.includes("quota") || hint.includes("quota")) throw new YouTubeError("quota");
   }
   async channelById(id: string) {
     this.guard(id);
-    return id === FAKE_CHANNEL.id || id.startsWith("UCfake") ? { ...FAKE_CHANNEL, id } : null;
+    return id === this.channel.id || id.startsWith("UCfake") ? { ...this.channel, id } : null;
   }
   async channelByHandle(handle: string) {
     this.guard(handle);
     if (handle.includes("missing")) return null;
     const h = handle.startsWith("@") ? handle : `@${handle}`;
-    return { ...FAKE_CHANNEL, handle: h.toLowerCase(), title: h.slice(1) };
+    return { ...this.channel, handle: h.toLowerCase(), title: h.slice(1) };
   }
   async searchChannels(name: string) {
     this.guard(name);
     if (name.includes("missing")) return [];
-    return [{ id: FAKE_CHANNEL.id, title: name }];
+    return [{ id: this.channel.id, title: name }];
   }
   async uploads(playlistId: string, max: number) {
     void playlistId;
@@ -170,7 +173,7 @@ class FakeYouTube implements YouTubePublicClient {
 
 /** The public-numbers client, or null when there is no key (the Stats screen names that stop). */
 export function getYouTubePublic(env: Env): YouTubePublicClient | null {
-  if (fakeServices(env)) return new FakeYouTube(env.YOUTUBE_API_KEY ?? "fake-key");
+  if (fakeServices(env)) return new FakeYouTube(env.YOUTUBE_API_KEY ?? "fake-key", env.DEMO_MODE === "1" ? NOVA_CHANNEL : FAKE_CHANNEL);
   // Practice mode (no YouTube key yet, on Setup or the host's): no numbers are invented for her
   // channel; Stats names the state ("no_key") and points at Setup. Sample numbers would be stored
   // as hers, so practice here is the labelled wait, not a stand-in.

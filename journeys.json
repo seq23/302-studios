@@ -1,0 +1,35 @@
+{
+  "_read_me": "The must-have list of 302's public pages. Each journey is ONE thing a prospect comes here to do, written as steps a browser can walk (seq-bin journeys). Walked once a day on the live pages by .github/workflows/journeys.yml. It never presses pay or send.",
+  "sites": { "home": "https://my302studio.com", "demo": "https://demo.my302studio.com" },
+  "buy_paths": [],
+  "journeys": [
+    {
+      "id": "see-the-sample-studio",
+      "site": "home",
+      "who": "A creator who read about 302 and wants to see a studio before she writes to us",
+      "must": true,
+      "steps": [
+        { "go": "/" },
+        { "see": "One 22-minute vlog became 9 posts" },
+        { "tap": "See a sample studio" },
+        { "see": "Sample studio, pretend data." },
+        { "see": "9 new posts to look at" }
+      ]
+    },
+    {
+      "id": "click-through-nova",
+      "site": "demo",
+      "who": "The same creator, inside Nova Bellamy's pretend studio, with no login",
+      "must": true,
+      "steps": [
+        { "go": "/" },
+        { "see": "Sample studio, pretend data." },
+        { "see": "9 new posts to look at" },
+        { "tap": "New posts to look at" },
+        { "see": "Demo studio. Nova Bellamy, her numbers and the brands shown are made up." },
+        { "go": "/kit/studio" },
+        { "see": "Demo studio. Nova Bellamy, her numbers and the brands shown are made up." }
+      ]
+    }
+  ]
+}

@@ -10,6 +10,11 @@ describe("studio parity", () => {
   it("passes when every studio answers as itself on the deployed commit", () => {
     expect(checkParity(studios, { a: ok("a"), b: ok("b") }, "abc1234def")).toEqual([]);
   });
+  it("the sample studio (demo: true) must answer login open, and any other studio answering open still fails", () => {
+    const mixed = [...studios, { slug: "demo", url: "https://demo.example", demo: true }];
+    expect(checkParity(mixed, { a: ok("a"), b: ok("b"), demo: { ...ok("demo"), login: "open" } }, "abc1234def")).toEqual([]);
+    expect(checkParity(mixed, { a: ok("a"), b: ok("b"), demo: ok("demo") }, "abc1234def").join("\n")).toMatch(/demo: login is "code", not the open login/);
+  });
   it("negative proof: old code, no answer, wrong studio, open login, zero studios, no expected commit each fail", () => {
     const text = checkParity(studios, { a: ok("a", "old0000"), b: null }, "abc1234def").join("\n");
     expect(text).toMatch(/a: runs old0000, main deployed abc1234/);

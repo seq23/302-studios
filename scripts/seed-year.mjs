@@ -47,6 +47,19 @@ function rng(seed) {
 const q = (v) => (v === null || v === undefined ? "NULL" : typeof v === "number" ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
 const row = (table, obj) => `INSERT INTO ${table} (${Object.keys(obj).join(", ")}) VALUES (${Object.values(obj).map(q).join(", ")});`;
 
+/** Sam, the test fixture: the year every existing test and the e2e server read. Another persona (scripts/demo/persona-nova.json) overrides any of these. */
+export const SAM = {
+  name: "Sample Creator", tiktok: "@demo.sample", niche: "Routines · quick tips · everyday wins", location: "Mobile, Alabama",
+  positioning: "Everyday routines that make busy days feel easy.", bio: "Morning routines, quick tips and everyday wins for women who love a plan.",
+  pillars: [{ title: "Morning routines", text: "Routines for every season" }, { title: "Quick tips", text: "Small changes without the stress" }],
+  series: [{ title: "Sunday Reset", text: "A weekly 60-second reset" }], rate: 800, floor: 650, target: 1000, contactEmail: "partnerships@demo-creator.example", ownerEmail: "owner@demo-creator.example",
+  audienceLine: "Most engaged viewers are women 30-55", theme: "Morning routines", themeClaim: "Routine videos get the most saves.", compHandle: "@demo.routines",
+  profile: { who: "Demo creator: an everyday lifestyle creator.", audience: "Women 30-55 who love practical routines.", goals: "10 clips a week, 2 paid partnerships a quarter.", voice: "Warm, gracious, a little playful.", themes: "Morning routines\nQuick tips\nWeekly resets", do_dont: "Do: real days. Don't: hard selling.", off_limits: "Alcohol brands, diet pills", deal_fit: "Everyday essentials, wellness, stationery.", ctas: "Save this for your next reset." },
+  cta: "Save this for your next reset.", hashtags: "#routine #dailytips", fitReason: "Fits your Morning routines theme", prospectReason: "Home brand",
+  dumps: 50, fullDumps: [10, 22, 35, 46, 48], unapprovedFull: 48, failedDumps: [[5, "The cutter could not read this video (it stopped halfway through uploading)."], [17, "Clip cutting took too long and stopped. Tap Try again."], [31, "No speech or movement found in these videos."]],
+  heldDumps: [27, 44], abandonedDump: 38, leftOpenDumps: [8, 13, 19, 24, 29, 33, 40, 43], recentFrom: 48, clipsPerDump: [12, 19], newestVisible: 0, newestMinutes: 0,
+  dealPlan: null, feeRange: [4, 24], prospects: 15, kitVersions: 26, followers: { tiktok: [4000, 170], instagram: [2600, 110], youtube: [600, 30] }, avgViews: [900, 40], igFollowersNote: "8,120", storagePct: 0,
+};
 const LOOKS = ["clean", "bold_hook", "karaoke", "brand_card", "cinematic", "reaction", "split", "side_by_side", "grid_four", "grid_six", "grid_eight", "hero_strip"];
 const RECIPES = ["talking_head", "hook_first", "story", "montage"];
 const TOPICS = [
@@ -78,34 +91,34 @@ const DEAL_PLAN = [
 const DECLINED = ["Not a fit for my audience", "The fee was too low", "Perpetual usage rights", "Exclusivity with no pay", "Timeline too tight"];
 const LOST = ["No reply after three follow-ups", "They went with another creator", "Budget was cut", "They wanted gifted only", "No reply after three follow-ups", "Went quiet after the offer"];
 
-const briefBody = (v) =>
+const briefBody = (v, P) =>
   JSON.stringify({
-    audience: [{ text: `Most engaged viewers are women 30-55 (month ${v}).`, source_ids: ["s1"], basis: "her_data", confidence: "solid" }],
-    themes: [{ title: "Morning routines", claims: [{ text: "Routine videos get the most saves.", source_ids: ["s1"], basis: "web", confidence: "solid" }] }],
+    audience: [{ text: `${P.audienceLine} (month ${v}).`, source_ids: ["s1"], basis: "her_data", confidence: "solid" }],
+    themes: [{ title: P.theme, claims: [{ text: P.themeClaim, source_ids: ["s1"], basis: "web", confidence: "solid" }] }],
     hooks: [{ text: "Open on the finished result, then rewind.", source_ids: ["s1"], basis: "web", confidence: "solid" }],
     cut_styles: [{ text: "Hook-first cuts under 30 seconds hold best.", source_ids: ["s1"], basis: "web", confidence: "solid" }],
     best_times: { tiktok: [], instagram: [], youtube: [] },
-    comparable_creators: [{ handle: "@demo.routines", platform: "tiktok", why: { text: "Same niche, similar size.", source_ids: ["s1"], basis: "web", confidence: "solid" } }],
+    comparable_creators: [{ handle: P.compHandle, platform: "tiktok", why: { text: "Same niche, similar size.", source_ids: ["s1"], basis: "web", confidence: "solid" } }],
     shot_list: [{ text: "A 20-second desk reset before the day starts.", source_ids: ["s1"], basis: "web", confidence: "solid" }],
   });
 
-function kitContent(showcase, version, photoKey = null) {
+function kitContent(showcase, version, photoKey, P) {
   return JSON.stringify({
-    name: "Sample Creator",
-    handles: { tiktok: "@demo.sample", instagram: "@demo.sample" },
-    niche: "Routines · quick tips · everyday wins",
-    location: "Mobile, Alabama",
-    positioning: "Everyday routines that make busy days feel easy.",
-    bio: `Morning routines, quick tips and everyday wins for women who love a plan. (kit v${version})`,
+    name: P.name,
+    handles: { tiktok: P.tiktok, instagram: P.tiktok },
+    niche: P.niche,
+    location: P.location,
+    positioning: P.positioning,
+    bio: `${P.bio} (kit v${version})`,
     photoKey,
-    pillars: [{ title: "Morning routines", text: "Routines for every season" }, { title: "Quick tips", text: "Small changes without the stress" }],
-    series: [{ title: "Sunday Reset", text: "A weekly 60-second reset" }],
+    pillars: P.pillars,
+    series: P.series,
     showcase,
     collabs: [],
-    packages: [{ id: "pkg_tiktok", name: "1 TikTok video", items: [{ key: "tiktok_video", qty: 1 }], startingAt: 800, onRequest: false, floor: 650, target: 1000, note: "Concept, filming and editing.", showOnKit: true }],
+    packages: [{ id: "pkg_tiktok", name: "1 TikTok video", items: [{ key: "tiktok_video", qty: 1 }], startingAt: P.rate, onRequest: false, floor: P.floor, target: P.target, note: "Concept, filming and editing.", showOnKit: true }],
     addons: { usagePctPer30d: 30, paidUsagePctPer30d: 40, exclusivityPctPerMonth: 25, rushPct: null, bundleDiscountPct: 10, killFeePct: 50, upfrontPct: 50, upfrontOver: 1000, netDays: 30, revisionRounds: 2 },
     testimonials: [],
-    contactEmail: "partnerships@demo-creator.example",
+    contactEmail: P.contactEmail,
     manual: [],
   });
 }
@@ -174,9 +187,10 @@ export function clearYearSql({ before = false } = {}) {
  * shows. `ceiling` (bytes, default her own storage's free 10 GB): every file size scales with it,
  * so the year fills any ceiling the same share (the host's 1.5 GB share as much as 10 GB).
  */
-export function yearSql(now = new Date(), { before = false, sample = false, ceiling = TEN_GB } = {}) {
+export function yearSql(now = new Date(), { before = false, sample = false, ceiling = TEN_GB, persona = {}, fileScale = null, baseline = false } = {}) {
+  const P = { ...SAM, topics: TOPICS, hooks: HOOKS, brands: BRANDS, dealPlan: DEAL_PLAN, ...persona };
   const r = rng(358);
-  const scale = (sample ? 0.4 : 1) * (ceiling / TEN_GB);
+  const scale = (fileScale ?? (sample ? 0.4 : 1)) * (ceiling / TEN_GB);
   const MBs = Math.round(MB * scale);
   const KBs = 1024 * scale;
   const media = [];
@@ -189,6 +203,7 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
   const iso = (t) => new Date(t).toISOString();
   const T = now.getTime();
   const day0 = T - 358 * DAY;
+  const base = { clips: [], posts: [], deals: [] };
   const out = [...(sample ? [sampleResetSql()] : []), clearYearSql({ before })];
   const stats = { dumps: 0, clips: 0, posts: 0, narrations: 0, deals: 0, bytes: 0 };
   let tok = 0;
@@ -196,41 +211,42 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
   let ev = 0;
   const event = (kind, ref, at, detail = {}) => out.push(row("events", { id: `yr_ev_${++ev}`, kind, ref_id: ref, detail: JSON.stringify(detail), actor: "owner", created_at: iso(at) }));
   let em = 0;
-  const email = (kind, subject, at, ref = null) => out.push(row("emails_sent", { id: `yr_em_${++em}`, kind, to_email: "owner@demo-creator.example", subject, ref_id: ref, provider_id: `demo-${em}`, sent_at: iso(at) }));
+  const email = (kind, subject, at, ref = null) => out.push(row("emails_sent", { id: `yr_em_${++em}`, kind, to_email: P.ownerEmail, subject, ref_id: ref, provider_id: `demo-${em}`, sent_at: iso(at) }));
 
   // The locked profile and the approved brief behind it (no "first things first" on day 358).
-  out.push(row("brand_profile", { version: 9101, sections: JSON.stringify({ who: "Demo creator: an everyday lifestyle creator.", audience: "Women 30-55 who love practical routines.", goals: "10 clips a week, 2 paid partnerships a quarter.", voice: "Warm, gracious, a little playful.", themes: "Morning routines\nQuick tips\nWeekly resets", do_dont: "Do: real days. Don't: hard selling.", off_limits: "Alcohol brands, diet pills", deal_fit: "Everyday essentials, wellness, stationery.", ctas: "Save this for your next reset." }), locked: 1, locked_at: iso(day0 + 2 * DAY), source: "edited", created_at: iso(day0 + 2 * DAY) }));
+  out.push(row("brand_profile", { version: 9101, sections: JSON.stringify(P.profile), locked: 1, locked_at: iso(day0 + 2 * DAY), source: "edited", created_at: iso(day0 + 2 * DAY) }));
 
   // 12 research briefs, one a month; the newest is this month's draft, the one before is live.
   for (let m = 0; m < 12; m++) {
     const v = 9101 + m;
     const at = day0 + 3 * DAY + m * 30 * DAY;
     const status = m === 11 ? "draft" : m === 10 ? "approved" : "superseded";
-    out.push(row("research_briefs", { version: v, body: briefBody(m + 1), sources: JSON.stringify([{ id: "s1", url: "https://example.org/demo-source", title: "Demo source", kind: "web" }]), status, approved_at: status === "draft" ? null : iso(at + DAY), created_at: iso(at) }));
+    out.push(row("research_briefs", { version: v, body: briefBody(m + 1, P), sources: JSON.stringify([{ id: "s1", url: "https://example.org/demo-source", title: "Demo source", kind: "web" }]), status, approved_at: status === "draft" ? null : iso(at + DAY), created_at: iso(at) }));
     if (m > 0) email("brief_ready", "New brief draft ready", at + 3600_000, String(v));
   }
 
   // ---------------------------------------------------------------- dumps, clips, posts
-  const FULL = new Set([10, 22, 35, 46, 48]);
-  const FAILED = new Map([[5, "The cutter could not read this video (it stopped halfway through uploading)."], [17, "Clip cutting took too long and stopped. Tap Try again."], [31, "No speech or movement found in these videos."]]);
-  const HELD = new Set([27, 44]);
-  const ABANDONED = 38;
-  const LEFT_OPEN = new Set([8, 13, 19, 24, 29, 33, 40, 43]); // she skipped some clips: old visible drafts stay in Review
+  const FULL = new Set(P.fullDumps);
+  const FAILED = new Map(P.failedDumps);
+  const HELD = new Set(P.heldDumps);
+  const ABANDONED = P.abandonedDump;
+  const LEFT_OPEN = new Set(P.leftOpenDumps);
+  const LAST = P.dumps - 1; // she skipped some clips: old visible drafts stay in Review
   const approvedPool = [];
   const postedClips = [];
   const clipLook = new Map();
   let pv = 0;
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < P.dumps; i++) {
     const id = `yr_dump_${String(i).padStart(2, "0")}`;
-    const created = i === 49 ? T - 1 * DAY : i === 48 ? T - 12 * DAY : i === 47 ? T - 5 * DAY : day0 + i * 7 * DAY + between(0, 2) * DAY + 15 * 3600_000;
+    const created = i === LAST ? T - 1 * DAY : i === LAST - 1 ? T - 12 * DAY : i === LAST - 2 ? T - 5 * DAY : day0 + i * 7 * DAY + between(0, 2) * DAY + 15 * 3600_000;
     const ready = created + between(8, 40) * 60_000;
     const full = FULL.has(i);
     const door = !full && i % 6 === 5 ? "recycle" : "new";
-    const topic = TOPICS[i % TOPICS.length];
+    const topic = P.topics[i % P.topics.length];
     let status = "reviewed";
     if (FAILED.has(i)) status = "failed";
     else if (i === ABANDONED) status = "uploading";
-    else if (LEFT_OPEN.has(i) || HELD.has(i) || i >= 48) status = "ready";
+    else if (LEFT_OPEN.has(i) || HELD.has(i) || i >= P.recentFrom) status = "ready";
     stats.dumps++;
     out.push(row("dumps", { id, door, kind: full ? "full_video" : "clips", notes: full ? `Full video: ${topic} start to finish` : `${topic}${i % 3 === 0 ? ", keep it cosy" : ""}`, status, error_summary: FAILED.get(i) ?? null, clips_made: 0, created_at: iso(created), dumped_at: status === "uploading" ? null : iso(created + 5 * 60_000), ready_at: ["reviewed", "ready", "failed"].includes(status) ? iso(ready) : null }));
     if (status !== "uploading") email(status === "failed" ? "posting_problem" : "clips_ready", status === "failed" ? "A dump needs a look" : "Your clips are ready", ready, id);
@@ -243,10 +259,11 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
     for (let a = 0; a < nAssets; a++) {
       const aid = `${id}_a${a}`;
       const size = full ? between(1400, 2600) * MBs : between(120, 480) * MBs;
+      const minutes = i === LAST && P.newestMinutes ? P.newestMinutes : 0;
       const rawGone = status !== "uploading" && T - ready > 7 * DAY;
       const upload = status === "uploading" ? "uploading" : "uploaded";
       assets.push(aid);
-      out.push(row("assets", { id: aid, dump_id: id, file_name: `${topic.toLowerCase().replace(/[^a-z]+/g, "-")}-${a + 1}.mov`, mime_type: "video/quicktime", size_bytes: size, r2_key: `raw/${id}/${aid}`, upload_status: upload, duration_s: full ? between(540, 1500) : between(40, 300), content_hash: `yrhash${i}_${a}`, raw_deleted_at: rawGone || full ? iso(ready + 7 * DAY) : null, created_at: iso(created), source_owner: HELD.has(i) ? "other" : "hers", source_note: HELD.has(i) ? "This video shows the name @another.creator, which is not one of your accounts, so its clips are held off your calendar." : null }));
+      out.push(row("assets", { id: aid, dump_id: id, file_name: `${topic.toLowerCase().replace(/[^a-z]+/g, "-")}-${a + 1}.mov`, mime_type: "video/quicktime", size_bytes: size, r2_key: `raw/${id}/${aid}`, upload_status: upload, duration_s: minutes ? minutes * 60 : full ? between(540, 1500) : between(40, 300), content_hash: `yrhash${i}_${a}`, raw_deleted_at: rawGone || full ? iso(ready + 7 * DAY) : null, created_at: iso(created), source_owner: HELD.has(i) ? "other" : "hers", source_note: HELD.has(i) ? "This video shows the name @another.creator, which is not one of your accounts, so its clips are held off your calendar." : null }));
       if (!rawGone && !full && upload === "uploaded") stats.bytes += size;
     }
     if (status === "uploading" || status === "failed") continue;
@@ -256,11 +273,12 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       const size = between(1400, 2600) * MBs;
       const title = `${topic}: the whole thing, start to finish`;
       const age = T - ready;
-      const unapproved = i === 48;
+      const unapproved = i === P.unapprovedFull;
       const posted = !unapproved;
       const postedAt = ready + 5 * DAY;
       const fileGone = posted && T - postedAt > 7 * DAY;
       const details = { title, description: `Everything for a ${topic.toLowerCase()}.`, chapters: [{ t: 0, title: "Intro" }, { t: 60, title: "The plan" }, { t: 240, title: "Finishing touches" }], tags: ["routine", "dailytips"], thumbnails: [{ key: file(`full/${id}/t1.jpg`, "thumb", LOOKS[i % LOOKS.length]), t: 20 }, { key: file(`full/${id}/t2.jpg`, "thumb", LOOKS[(i + 1) % LOOKS.length]), t: 50 }, { key: file(`full/${id}/t3.jpg`, "thumb", LOOKS[(i + 2) % LOOKS.length]), t: 80 }], thumb_pick: 0, privacy: "public", width: 1920, height: 1080, duration_s: 900, size_bytes: size, studio_done_at: posted && i !== 46 ? iso(postedAt + DAY) : null, handoff: false };
+      base.clips.push([cid, unapproved ? "draft" : "approved"]);
       out.push(row("clips", { id: cid, asset_id: assets[0], dump_id: id, start_s: 0, end_s: 900, recipe: "story", hook_text: title, caption: details.description, hashtags: "#routine", platforms: '["youtube"]', score: 0.9, r2_key: fileGone ? `full/${id}/video.mp4` : file(`full/${id}/video.mp4`, "full", LOOKS[i % LOOKS.length]), cover_r2_key: null, media_token: fileGone ? null : token(), status: unapproved ? "draft" : "approved", reviewed_at: unapproved ? null : iso(ready + DAY), created_at: iso(ready), full_video: 1, youtube: JSON.stringify(details), file_deleted_at: fileGone ? iso(postedAt + 7 * DAY) : null, ...(before ? {} : { file_bytes: fileGone ? 0 : size }) }));
       stats.clips++;
       if (!fileGone) stats.bytes += size;
@@ -273,18 +291,20 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       continue;
     }
 
-    const n = between(12, 19);
+    const n = i === LAST && P.newestVisible ? P.newestVisible + 3 : between(P.clipsPerDump[0], P.clipsPerDump[1]);
     let made = 0;
     for (let k = 0; k < n; k++) {
       const cid = `${id}_c${String(k).padStart(2, "0")}`;
       // 0..100, the scale every score is stored on (migration 0028); the default bar is 45 (shared/constants.ts QUALITY_BAR).
-      const score = Math.round((0.36 + r() * 0.62) * 100);
+      const forced = i === LAST && P.newestVisible;
+      const score = forced ? (k < P.newestVisible ? 58 + between(0, 36) : 30 + between(0, 12)) : Math.round((0.36 + r() * 0.62) * 100);
       const hidden = score < 45 ? 1 : 0;
       const created = ready;
       const age = T - created;
       const x = r();
       let st;
-      if (i >= 48) st = hidden ? "draft" : k < 3 ? "approved" : "draft";
+      if (forced) st = "draft";
+      else if (i >= P.recentFrom) st = hidden ? "draft" : k < 3 ? "approved" : "draft";
       else if (HELD.has(i)) st = "draft";
       else if (hidden) st = x < 0.15 ? "rejected" : "draft"; // under the bar: mostly never looked at
       else if (LEFT_OPEN.has(i) && x < 0.3) st = "draft";
@@ -295,17 +315,18 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       const reviewedAt = st === "draft" ? null : created + between(1, 3) * DAY;
       if (st === "rejected" && T - reviewedAt > 7 * DAY) st = "deleted";
       const look = LOOKS[(i * 7 + k) % LOOKS.length];
-      const hook = pick(HOOKS).replace("{t}", topic.toLowerCase());
+      const hook = pick(P.hooks).replace("{t}", topic.toLowerCase());
       const bytes = st === "deleted" ? 0 : between(9, 16) * MBs + Math.round(between(150, 400) * KBs);
       const c = {
         id: cid, asset_id: assets[k % assets.length], dump_id: id, start_s: k * 30, end_s: k * 30 + between(15, 45), recipe: door === "recycle" ? "recycle" : pick(RECIPES),
-        hook_text: hook, caption: `${hook}. Save this for your next reset.`, hashtags: "#routine #dailytips", platforms: '["tiktok","instagram","youtube"]', score,
+        hook_text: hook, caption: `${hook}. ${P.cta}`, hashtags: P.hashtags, platforms: '["tiktok","instagram","youtube"]', score,
         r2_key: st === "deleted" ? `clips/${id}/${cid}.mp4` : file(`clips/${id}/${cid}.mp4`, "clip", look), cover_r2_key: st === "deleted" ? `clips/${id}/${cid}.jpg` : file(`clips/${id}/${cid}.jpg`, "cover", look), media_token: st === "deleted" ? null : token(), status: st,
         reject_reason: st === "rejected" || (st === "deleted" && x < 0.82) ? pick(["Boring start", "Bad framing", "Off-brand", "Too long", null]) : null,
         hidden, reviewed_at: reviewedAt ? iso(reviewedAt) : null, created_at: iso(created), look, parts: `[[${k * 30},${k * 30 + 25}]]`,
         speech: r() < 0.3 ? 0.05 : 0.7,
         ...(before ? {} : { file_bytes: bytes }),
       };
+      base.clips.push([cid, st]);
       out.push(row("clips", c));
       stats.clips++;
       made++;
@@ -333,7 +354,8 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       // The sample shows no failed posts: three red "posts did not go out" lights read as broken to a visitor.
       let status = at > T ? "planned" : y < 0.07 ? (sample ? "posted" : "failed") : y < 0.13 ? "unscheduled" : "posted";
       if (status === "planned" && at - T < 7 * DAY) status = r() < 0.5 ? "in_buffer" : "planned";
-      out.push(row("posts", { id: pid, clip_id: c.id, platform: plat, scheduled_at: iso(at), status, url: status === "posted" ? `https://www.tiktok.com/@demo.sample/video/7${String(++pv).padStart(18, "0")}` : null, error: status === "failed" ? pick(["Instagram did not accept the video. Reconnect Instagram in Buffer.", "Buffer was busy and the post was not sent. Tap Try again.", "TikTok said this video is too long."]) : null, retries: status === "failed" ? 2 : 0, posted_at: status === "posted" ? iso(at) : null, created_at: iso(c.at) }));
+      base.posts.push([pid, status, iso(at)]);
+      out.push(row("posts", { id: pid, clip_id: c.id, platform: plat, scheduled_at: iso(at), status, url: status === "posted" ? `https://www.tiktok.com/${P.tiktok}/video/7${String(++pv).padStart(18, "0")}` : null, error: status === "failed" ? pick(["Instagram did not accept the video. Reconnect Instagram in Buffer.", "Buffer was busy and the post was not sent. Tap Try again.", "TikTok said this video is too long."]) : null, retries: status === "failed" ? 2 : 0, posted_at: status === "posted" ? iso(at) : null, created_at: iso(c.at) }));
       stats.posts++;
       if (status === "failed") email("posting_problem", "A post did not go out", at + 3600_000, pid);
       if (status === "posted") {
@@ -368,18 +390,19 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
   // ---------------------------------------------------------------- deals
   let b = 0;
   let dn = 0;
-  for (const [stage, count] of DEAL_PLAN) {
+  for (const [stage, count] of P.dealPlan) {
     for (let k = 0; k < count; k++) {
-      const name = BRANDS[b++ % BRANDS.length];
+      const name = P.brands[b++ % P.brands.length];
       const bid = `yr_brand_${b}`;
       const created = day0 + between(10, 340) * DAY;
-      out.push(row("brands", { id: bid, name, website: `https://${name.toLowerCase().replace(/[^a-z]+/g, "")}.example/`, fit_score: 0.6 + r() * 0.35, fit_reasons: JSON.stringify(["Fits your Morning routines theme"]), source_links: JSON.stringify([`https://${name.toLowerCase().replace(/[^a-z]+/g, "")}.example/creators`]), origin: k % 3 ? "finder" : "her_list", status: "saved", kind: "brand", budget_signal: JSON.stringify({ level: "paying", evidence: [{ text: "Runs a creator program", url: "https://example.org/program" }] }), created_at: iso(created) }));
+      out.push(row("brands", { id: bid, name, website: `https://${name.toLowerCase().replace(/[^a-z]+/g, "")}.example/`, fit_score: 0.6 + r() * 0.35, fit_reasons: JSON.stringify([P.fitReason]), source_links: JSON.stringify([`https://${name.toLowerCase().replace(/[^a-z]+/g, "")}.example/creators`]), origin: k % 3 ? "finder" : "her_list", status: "saved", kind: "brand", budget_signal: JSON.stringify({ level: "paying", evidence: [{ text: "Runs a creator program", url: "https://example.org/program" }] }), created_at: iso(created) }));
       if (stage !== "find_contact") out.push(row("brand_contacts", { id: `yr_ct_${b}`, brand_id: bid, kind: "role_email", value: `creators@${name.toLowerCase().replace(/[^a-z]+/g, "")}.example`, found_on_url: "https://example.org/contact" }));
       const did = `yr_deal_${++dn}`;
       const pitched = ["find_contact", "pitch"].includes(stage) ? null : created + DAY;
       const closedStage = ["paid", "done", "declined", "lost"].includes(stage);
       const closedAt = closedStage ? Math.min(T - between(2, 200) * DAY, created + between(20, 90) * DAY) : null;
-      const fee = ["negotiating", "agreed", "delivering", "invoiced", "paid", "done"].includes(stage) ? between(4, 24) * 100 : null;
+      const fee = ["negotiating", "agreed", "delivering", "invoiced", "paid", "done"].includes(stage) ? between(P.feeRange[0], P.feeRange[1]) * 100 : null;
+      base.deals.push([did, stage]);
       out.push(row("deals", { id: did, brand_id: bid, stage, terms: JSON.stringify(fee ? { fee, deliverables: "1 TikTok video" } : {}), outcome_reason: stage === "declined" ? DECLINED[k % DECLINED.length] : stage === "lost" ? LOST[k % LOST.length] : null, pitched_at: pitched ? iso(pitched) : null, replied_at: ["negotiating", "agreed", "delivering", "invoiced", "paid", "done", "declined"].includes(stage) ? iso(created + 6 * DAY) : null, agreed_at: ["agreed", "delivering", "invoiced", "paid", "done"].includes(stage) ? iso(created + 12 * DAY) : null, delivered_at: ["invoiced", "paid", "done"].includes(stage) ? iso(created + 25 * DAY) : null, invoiced_at: ["invoiced", "paid", "done"].includes(stage) ? iso(created + 26 * DAY) : null, invoice_due_at: ["invoiced", "paid", "done"].includes(stage) ? iso(created + 56 * DAY) : null, paid_at: ["paid", "done"].includes(stage) ? iso(closedAt) : null, closed_at: closedAt ? iso(closedAt) : null, created_at: iso(created), updated_at: iso(closedAt ?? created + 2 * DAY) }));
       stats.deals++;
       if (pitched) {
@@ -389,20 +412,20 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
     }
   }
   // Prospects the finder found and she never pitched.
-  for (let k = 0; k < 15; k++) {
-    const name = BRANDS[b++ % BRANDS.length];
-    out.push(row("brands", { id: `yr_brand_${b}`, name: `${name} ${k + 2}`, website: `https://prospect${k}.example/`, fit_score: 0.5 + r() * 0.4, fit_reasons: JSON.stringify(["Home brand"]), source_links: "[]", origin: "finder", status: "suggested", kind: "brand", created_at: iso(T - between(1, 60) * DAY) }));
+  for (let k = 0; k < P.prospects; k++) {
+    const name = P.brands[b++ % P.brands.length];
+    out.push(row("brands", { id: `yr_brand_${b}`, name: P.brands === BRANDS ? `${name} ${k + 2}` : name, website: `https://prospect${k}.example/`, fit_score: 0.5 + r() * 0.4, fit_reasons: JSON.stringify([P.prospectReason]), source_links: "[]", origin: "finder", status: "suggested", kind: "brand", created_at: iso(T - between(1, 60) * DAY) }));
   }
 
   // ---------------------------------------------------------------- the kit, stats, a year of email and health
   // The sample's kit carries a photo (the brand mark), so the Kit check and the public kit read as complete.
   const kitPhoto = sample ? file("kit/photo/upl_yrsample01", "kitphoto") : null;
-  for (let v = 0; v < 26; v++) out.push(row("media_kit_versions", { version: 9101 + v, content: kitContent(showcase, v + 1, kitPhoto), slug: "studio", published_at: iso(day0 + 5 * DAY + v * 13 * DAY) }));
-  out.push(`UPDATE media_kit SET draft = ${q(kitContent(showcase, 27, kitPhoto))}, draft_saved_at = ${q(iso(T - DAY))} WHERE id = 1;`);
-  for (let v = 0; v < 400; v++) out.push(row("kit_views", { id: `yr_kv_${v}`, version: 9101 + Math.min(25, Math.floor(v / 16)), viewed_at: iso(day0 + 6 * DAY + Math.floor(v * 0.88) * DAY) }));
+  for (let v = 0; v < P.kitVersions; v++) out.push(row("media_kit_versions", { version: 9101 + v, content: kitContent(showcase, v + 1, kitPhoto, P), slug: "studio", published_at: iso(day0 + 5 * DAY + v * 13 * DAY) }));
+  out.push(`UPDATE media_kit SET draft = ${q(kitContent(showcase, P.kitVersions + 1, kitPhoto, P))}, draft_saved_at = ${q(iso(T - DAY))} WHERE id = 1;`);
+  for (let v = 0; v < 400; v++) out.push(row("kit_views", { id: `yr_kv_${v}`, version: 9101 + Math.min(P.kitVersions - 1, Math.floor(v / Math.ceil(400 / P.kitVersions))), viewed_at: iso(day0 + 6 * DAY + Math.floor(v * 0.88) * DAY) }));
   for (let w = 0; w < 51; w++) {
     const at = day0 + (w + 1) * 7 * DAY;
-    for (const [p, f] of [["tiktok", 4000], ["instagram", 2600], ["youtube", 600]]) out.push(row("account_stats", { id: `yr_st_${p}_${w}`, platform: p, captured_at: iso(at), followers: f + w * (p === "tiktok" ? 170 : p === "instagram" ? 110 : 30), avg_views: 900 + w * 40, source: "import" }));
+    for (const p of ["tiktok", "instagram", "youtube"]) out.push(row("account_stats", { id: `yr_st_${p}_${w}`, platform: p, captured_at: iso(at), followers: P.followers[p][0] + w * P.followers[p][1], avg_views: P.avgViews[0] + w * P.avgViews[1], source: "import" }));
     email("weekly_recap", "Your week", at + 12 * 3600_000);
     if (w % 4 === 1) email("time_to_dump", "Time to dump: under 2 weeks of clips left", at + 13 * 3600_000);
     if (w % 13 === 7) email("connection_needs_you", "Buffer needs you", at + 14 * 3600_000);
@@ -440,7 +463,7 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
           ["Runway", "green", "4.5 weeks of approved clips", null],
           ["TikTok stats", "green", "Imported · 5 videos from your TikTok export", null],
           ["YouTube stats", "green", "Public numbers, no sign-in", null],
-          ["Instagram stats", "green", "Your numbers · 8,120 followers", null],
+          ["Instagram stats", "green", `Your numbers · ${P.igFollowersNote} followers`, null],
           ["Brand finder", "green", "Last run found 4 new, refreshed 11", null],
           ["Daily brand refresh", "green", "Ran this morning: 8 searches, 1 new brand", null],
           ["Monthly brief refresh", "green", "Next refresh on the 1st.", null],
@@ -450,6 +473,8 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
   ];
   for (const [name, light, note, fix] of lights) out.push(`INSERT OR REPLACE INTO health (name, light, note, fix_guide, checked_at) VALUES (${q(name)}, ${q(light)}, ${q(note)}, ${q(fix)}, ${q(iso(T - 3600_000))});`);
 
+  // The sample studio's hourly reset puts every row back to this (worker/crons/demoReset.ts).
+  if (baseline) out.push(`INSERT OR REPLACE INTO settings (key, value) VALUES ('demo_baseline', ${q(JSON.stringify(base))});`);
   return { sql: out.join("\n"), stats, media };
 }
 

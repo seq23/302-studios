@@ -6,6 +6,7 @@ export interface Studio {
   ownerName: string;
   wordmark: { name: string; tag?: string; mark?: string };
   chrome: string | null;
+  favicon?: string | null;
 }
 
 let current: Studio = { slug: "", appName: "Studio", ownerName: "", wordmark: { name: "Studio" }, chrome: null };

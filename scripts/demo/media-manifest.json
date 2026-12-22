@@ -1,0 +1,6 @@
+{
+  "note": "Every file in the sample studio's R2 bucket is faceless free stock (Pexels or Pixabay licence) listed in `sources` with its URL, author, licence and date. A real face only later, from a 302-filmed person with a signed release. Empty until the stock clips are picked: scripts/demo/media.mjs stops while it is.",
+  "covers": ["clips/", "full/", "narrations/", "music/", "docs/", "voice/", "kit/photo"],
+  "maxBytes": 2000000000,
+  "sources": []
+}

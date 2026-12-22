@@ -62,6 +62,10 @@ describe("the registry", () => {
     expect(r.stops[0]).toContain("npm run studio:create clips");
     expect(madeStudios([made]).stops).toEqual([]);
     expect(() => madeStudios([fresh])).toThrow(/Rule 0/);
+    // the sample studio alone (not created yet) is a named stop, not a red main; a non-demo registry is still refused
+    const demo = { slug: "demo", demo: true, d1: { name: "demo302-db" } };
+    expect(madeStudios([demo]).made).toEqual([]);
+    expect(madeStudios([demo]).stops[0]).toMatch(/STUDIO_NOT_CREATED/);
     // the live registry: every studio but the new clips studio has its D1
     const live = madeStudios(reg.studios);
     expect(live.made.length).toBe(reg.studios.length - live.stops.length);

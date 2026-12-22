@@ -14,6 +14,8 @@ export interface Me {
   features: Features;
   /** "open": no login on this deployment (no log-in guide, no log-out). "code": the email-code login. */
   authMode: "open" | "code";
+  /** True only in the sample studio (worker/lib/demo.ts): the app shows the sample banner and hides the screens that need real keys. */
+  demo?: true;
   /** The owner's first name from the studio registry ("" for a sample studio). */
   ownerName: string;
   /** Setup services still in practice mode (no key yet): the app labels them on every screen. */

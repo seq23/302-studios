@@ -77,7 +77,7 @@ async function sendCode(c: Context<{ Bindings: Env; Variables: Vars }, any>, ema
   const sent = await sendEmail(c.env, { kind: "login_code", to: [email], subject: `${code} is your ${c.env.APP_NAME} code`, html, text });
   if (!sent.ok) return fail(c, 502, "We could not send your code just now. Try again in a minute; if it keeps failing, the email service needs fixing.", "i-didnt-get-an-email");
   log.info("auth.code.sent", { accepted: !!sent.providerId });
-  return c.json({ ok: true, ...(fakeServices(c.env) ? { dev_code: code } : {}) });
+  return c.json({ ok: true, ...(fakeServices(c.env) && c.env.DEMO_MODE !== "1" ? { dev_code: code } : {}) });
 }
 
 /** Is there an owner yet? A sample studio has none until its invite link is used. */

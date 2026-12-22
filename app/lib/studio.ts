@@ -15,5 +15,6 @@ export async function loadStudio(): Promise<Studio> {
   const current = studio();
   document.title = current.appName;
   if (current.chrome) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", current.chrome);
+  if (current.favicon) document.querySelector('link[rel="icon"]')?.setAttribute("href", current.favicon);
   return current;
 }

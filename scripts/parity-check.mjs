@@ -21,7 +21,9 @@ export function checkParity(studios, health, expected) {
     }
     if (h.ok !== true) problems.push(`${s.slug}: /healthz is not ok`);
     if (h.studio !== s.slug) problems.push(`${s.slug}: answers as studio "${h.studio}"`);
-    if (h.login !== "code") problems.push(`${s.slug}: login is "${h.login}", not the code login`);
+    // The sample studio (demo: true) is the one studio with no login; every other is on the code login.
+    const wantLogin = s.demo === true ? "open" : "code";
+    if (h.login !== wantLogin) problems.push(`${s.slug}: login is "${h.login}", not the ${wantLogin} login`);
     if (expected && h.build !== expected) problems.push(`${s.slug}: runs ${String(h.build || "an unknown build").slice(0, 7)}, main deployed ${expected.slice(0, 7)}`);
   }
   return problems;

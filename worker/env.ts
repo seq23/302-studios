@@ -65,10 +65,16 @@ export interface Env {
   /** This studio's share of the account's free 10,000 neurons a day (registry aiBudget); "" or 0 = never call. */
   STUDIO_AI_BUDGET?: string;
   /**
-   * Always "code" (the email one-time-code login) in every studio. The old "open" mode is gone:
-   * authMode() ignores the var and the validator `login-never-open` fails any config that sets it.
+   * "code" (the email one-time-code login) in every studio; "open" only in the sample studio. authMode()
+   * ignores this var and reads DEMO_MODE; the validator `login-never-open` fails any non-demo config
+   * that says anything but "code".
    */
   AUTH_MODE?: string;
+  /**
+   * "1" only in the sample studio (registry `demo: true`, worker/lib/demo.ts): open without a login, fakes on,
+   * every send off, no key read, nothing typed saved. Missing or anything else = a normal studio.
+   */
+  DEMO_MODE?: string;
 
   // secrets
   /**
@@ -164,16 +170,17 @@ export type Vars = {
   fake: boolean;
 };
 
-export const fakeServices = (env: Env): boolean => env.FAKE_SERVICES === "1";
+export const fakeServices = (env: Pick<Env, "FAKE_SERVICES" | "DEMO_MODE">): boolean => env.FAKE_SERVICES === "1" || env.DEMO_MODE === "1";
 
-/** Which deployment this is (/healthz reports it): "dev" locally and in e2e, "production" in every studio. */
-export const envName = (env: Pick<Env, "ENV_NAME">): "production" | "dev" => (env.ENV_NAME === "dev" ? "dev" : "production");
+/** Which deployment this is (/healthz reports it): "dev" locally and in e2e, "demo" for the sample studio, "production" in every other studio. */
+export const envName = (env: Pick<Env, "ENV_NAME" | "DEMO_MODE">): "production" | "dev" | "demo" => (env.DEMO_MODE === "1" ? "demo" : env.ENV_NAME === "dev" ? "dev" : "production");
 
 /** The studio a job dispatch names, so the workflow picks that studio's shared secret (JOB_SHARED_SECRET_<SLUG>). */
 export const studioSlug = (env: Pick<Env, "STUDIO_SLUG">): string => (env.STUDIO_SLUG || "dev").toLowerCase();
 
 /**
- * How people get in: always the email one-time code. Every studio logs in; nothing turns it off
- * (the brief: "never open"). Kept as a function so every caller states the mode it relies on.
+ * How people get in: the email one-time code in every studio. The ONE exception is the sample studio
+ * (DEMO_MODE "1": worker/lib/demo.ts, owner's word 21 Dec 2026), and only that var opens it: the AUTH_MODE var
+ * is ignored, so a typo or a stray config can never open a real studio. Validator `login-never-open` pins this.
  */
-export const authMode = (_env?: Pick<Env, "AUTH_MODE">): "code" => "code";
+export const authMode = (env?: Pick<Env, "DEMO_MODE">): "code" | "open" => (env?.DEMO_MODE === "1" ? "open" : "code");

@@ -58,7 +58,7 @@ ${body}
 </html>`;
 }
 
-export const privacyHtml = (app: string, owner: string, contact: string): string =>
+export const privacyHtml = (app: string, owner: string, contact: string, demo = false): string =>
   page(
   app,
   "Privacy policy",
@@ -66,7 +66,10 @@ export const privacyHtml = (app: string, owner: string, contact: string): string
 <p class="updated">${app} · last updated ${LEGAL_UPDATED}</p>
 <p>${app} is a private dashboard that ${owner} uses to turn her own videos into posts and
 to put her full-length videos on her own YouTube channel. It has one user: ${owner}. It is not sold,
-it shows no ads, and it never sells or shares anyone's data.</p>
+it shows no ads, and it never sells or shares anyone's data.</p>${
+    demo ? `
+<p><strong>The sample studio collects nothing you type.</strong> It is a pretend studio with made-up people, numbers and brands; what you click is not tied to you, and it is reset every hour.</p>` : ""
+  }
 
 <h2>What it reads and does on YouTube</h2>
 <p>Only when ${owner} taps <strong>Connect YouTube</strong> and allows it on Google's own page, the
@@ -165,5 +168,5 @@ what to do. It is not liable for anything those services do.</p>
 
 const HEADERS = { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" };
 
-legal.get("/privacy", async (c) => c.body(privacyHtml(c.env.APP_NAME, kitName(c.env), await legalContact(c.env)), 200, HEADERS));
+legal.get("/privacy", async (c) => c.body(privacyHtml(c.env.APP_NAME, kitName(c.env), await legalContact(c.env), c.env.DEMO_MODE === "1"), 200, HEADERS));
 legal.get("/terms", async (c) => c.body(termsHtml(c.env.APP_NAME, kitName(c.env), await legalContact(c.env)), 200, HEADERS));

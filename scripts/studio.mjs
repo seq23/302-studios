@@ -57,6 +57,8 @@ export const DEVELOPER_EMAIL_FILE = "DEVELOPER_EMAIL";
 export const WEEKLY_CRON_DEFAULT = "0 12 * * 1";
 export const WEEKLY_CRON_SHAPE = /^([0-5]?\d) ([01]?\d|2[0-3]) \* \* 1$/;
 export function cronsFor(s) {
+  // The sample studio runs one thing: the hourly reset of its seeded year (worker/crons/demoReset.ts).
+  if (s?.demo === true) return ["0 * * * *"];
   const weekly = s?.weeklyCron ?? WEEKLY_CRON_DEFAULT;
   if (!WEEKLY_CRON_SHAPE.test(weekly)) throw new Error(`${s?.slug ?? "dev"}: weeklyCron "${weekly}" is not a Monday "<minute> <hour> * * 1" cron`);
   return ["0 * * * *", "30 13 * * *", weekly];
@@ -88,9 +90,20 @@ export function loadRegistry(root = ROOT) {
  * so what they pin never depends on which real studios exist.
  */
 export const FIXTURE_REGISTRY_REL = path.join("tests", "fixtures", "registry");
-export function hasRealStudios(root = ROOT) {
+function studioFiles(root) {
   const dir = path.join(root, "studios");
-  return existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(".json") && f !== "themes.json");
+  return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "themes.json") : [];
+}
+/** A real studio is any registry entry that is not the public sample studio (`demo: true`, studios/demo.json). */
+export function hasRealStudios(root = ROOT) {
+  return studioFiles(root).some((f) => JSON.parse(readFileSync(path.join(root, "studios", f), "utf8")).demo !== true);
+}
+/** The sample studio's wrangler.jsonc text (the demo entries only), for the demo checks while no real studio exists. Null without one. */
+export function demoWranglerText(root = ROOT) {
+  const demos = studioFiles(root).filter((f) => JSON.parse(readFileSync(path.join(root, "studios", f), "utf8")).demo === true);
+  if (!demos.length) return null;
+  const all = loadRegistry(root);
+  return wranglerConfig({ themes: all.themes, studios: all.studios.filter((s) => s.demo === true) });
 }
 /** The root whose studios/ the checks read: the real one when any studio is registered, else the pretend one. */
 export function registryRootOf(root = ROOT) {
@@ -133,7 +146,9 @@ export function withClipsStudio(studios) {
 export function madeStudios(studios) {
   const notMade = studios.filter((s) => !s.d1?.id);
   const made = studios.filter((s) => s.d1?.id);
-  if (studios.length && !made.length) throw new Error("no studio in the registry has been created yet (Rule 0)");
+  // A registry of only the sample studio (demo: true) that is not created yet is a named stop, not a red main:
+  // it is created by hand with 302's own login (npm run studio:create demo).
+  if (studios.length && !made.length && !studios.every((s) => s.demo === true)) throw new Error("no studio in the registry has been created yet (Rule 0)");
   return { made, stops: notMade.map((s) => `NAMED STOP [STUDIO_NOT_CREATED] ${s.slug}: not created yet, so it is left out; run npm run studio:create ${s.slug}`) };
 }
 export function sayStops(stops, env = process.env) {
@@ -169,8 +184,51 @@ export const DEV_CONTENT_RULES = { banWords: ["insured"], blockAddresses: true, 
 export const DEV_CLIPPING = { on: true, running: true, postsPerAccountPerDay: 3, scoreFloor: 60 };
 export const DEV_STUDIO_RULES = { cta_phrases: ["Request a quote", "Book your date"], cta_link: "https://example.com/request", ai_note: "ai_images", clip_target: { min: 6, max: 12 }, bar: 70, place_words: ["Springfield"], prices: false };
 
+/** The sample studio (registry `demo: true`, worker/lib/demo.ts): a Worker with no secret, no AI, no GitHub, one cron, and nothing but its demo.* address. Pure. */
+function demoEnvBlock(s, themes) {
+  if (s.hostKeys?.length || s.hostSecrets || s.r2.s3 || s.githubRepo || s.previousHostnames?.length) throw new Error(`studios/${s.slug}.json: a sample studio (demo: true) has no host keys, host secrets, own-account storage, GitHub repo or old hostnames`);
+  if (!/^demo\./.test(s.hostname)) throw new Error(`studios/${s.slug}.json: a sample studio lives only on a demo.* hostname (is ${s.hostname})`);
+  return {
+    name: s.worker,
+    workers_dev: false,
+    routes: [{ pattern: s.hostname, custom_domain: true }],
+    assets: { directory: "./dist/client", binding: "ASSETS", not_found_handling: "single-page-application", run_worker_first: RUN_WORKER_FIRST },
+    d1_databases: [{ binding: "DB", database_name: s.d1.name, database_id: s.d1.id ?? "00000000-0000-0000-0000-000000000000", migrations_dir: "migrations" }],
+    r2_buckets: [{ binding: "FILES", bucket_name: s.r2.bucket }],
+    triggers: { crons: cronsFor(s) },
+    vars: {
+      APP_NAME: s.appName,
+      OWNER_NAME: s.ownerName ?? "",
+      STUDIO_SLUG: s.slug,
+      STUDIO_KIND: "client",
+      HOST_KEYS: "",
+      OPENROUTER_ORDER: "pasted-first",
+      STUDIO_THEME: JSON.stringify(themeFor(s, themes)),
+      FAKE_SERVICES: "1",
+      PUBLIC_BASE_URL: s.url,
+      GITHUB_REPO: "",
+      AUDIENCE_TIMEZONE: s.audienceTimezone ?? "America/New_York",
+      PHOTO_POSTS: s.photoPosts ? JSON.stringify(s.photoPosts) : "",
+      CONTENT_RULES: "",
+      CLIPPING: "",
+      STUDIO_SOUND: "",
+      STUDIO_RULES: s.studioRules ? JSON.stringify(Object.fromEntries(Object.entries(s.studioRules).filter(([k]) => !k.startsWith("_")))) : "",
+      AUTO_REDO_FROM: "",
+      STUDIO_AI_BUDGET: "0",
+      HOST_STORAGE_GB: "0",
+      SPONSOR_KIND: "experience",
+      UPGRADES: s.upgrades ? JSON.stringify(Object.fromEntries(Object.entries(s.upgrades).filter(([k]) => !k.startsWith("_")))) : "",
+      CLIPS_STUDIO_URL: "",
+      ENV_NAME: "production",
+      DEMO_MODE: "1",
+      AUTH_MODE: "open",
+    },
+  };
+}
+
 /** The wrangler env block for one studio. Pure. */
 export function envBlock(s, themes) {
+  if (s.demo === true) return demoEnvBlock(s, themes);
   return {
     name: s.worker,
     // workers.dev stays on so old links and in-flight jobs still reach the studio (GET/HEAD 301 to
@@ -467,6 +525,7 @@ export const HOST_FALLBACK_SECRETS = ["OPENROUTER_API_KEY", "RESEND_API_KEY", "S
 
 /** The secrets a studio carries, by name → where the value comes from. Pure (no values). Refuses a client studio a host fallback key. */
 export function secretPlan(s) {
+  if (s.demo === true) return {}; // the sample studio binds no secret at all (worker/lib/demo.ts demoEnv)
   const plan = {
     SESSION_SECRET: "generate:base64-32",
     SECRETS_KEY: "generate:base64-32",
@@ -603,6 +662,25 @@ function invite(slug) {
   return link;
 }
 
+/** The sample studio's smoke: open, on fakes, no login route, no secret bound (the post-deploy check of the demo). */
+async function smokeDemo(s, body, want) {
+  const problems = [];
+  if (!body.includes(want) || !body.includes('"fake":true') || !body.includes('"env":"demo"') || !body.includes('"login":"open"')) problems.push(`/healthz: ${body.slice(0, 140)}`);
+  const me = await fetch(`${s.url}/api/me`);
+  const meBody = await me.json().catch(() => ({}));
+  if (me.status !== 200 || meBody.demo !== true) problems.push(`/api/me answered ${me.status} (want 200 with demo true)`);
+  for (const p of ["/api/auth/request", "/api/auth/status", "/api/auth/verify"]) {
+    const r = await fetch(`${s.url}${p}`, { method: p.endsWith("status") ? "GET" : "POST", headers: { "content-type": "application/json" }, body: p.endsWith("status") ? undefined : "{}" });
+    if (r.status !== 404) problems.push(`${p} answered ${r.status} (want 404: the sample studio has no login)`);
+  }
+  const bound = [...secretNames(s.slug)];
+  if (bound.length) problems.push(`secret(s) bound on the sample studio: ${bound.join(", ")} (want none)`);
+  const robots = (await fetch(`${s.url}/`)).headers.get("x-robots-tag") ?? "";
+  if (!/noindex/i.test(robots)) problems.push(`/ has no X-Robots-Tag noindex (is "${robots}")`);
+  if (problems.length) throw new Error(`smoke ${s.slug}:\n  ${problems.join("\n  ")}`);
+  console.log(`smoke ${s.slug}: ok (${s.url})`);
+}
+
 async function smoke(s) {
   const want = `"studio":"${s.slug}"`;
   let body = "";
@@ -618,6 +696,7 @@ async function smoke(s) {
     await new Promise((r) => setTimeout(r, 5000));
   }
   const problems = [];
+  if (s.demo === true) return smokeDemo(s, body, want);
   if (!body.includes('"fake":false') || !body.includes(want) || !body.includes('"login":"code"')) problems.push(`/healthz: ${body.slice(0, 120)}`);
   const me = await fetch(`${s.url}/api/me`);
   if (me.status !== 401) problems.push(`/api/me answered ${me.status} with no login (want 401: the login is on)`);
@@ -663,7 +742,9 @@ async function deploy(target) {
     // The commit it ships, so /healthz can prove every studio runs the same code (scripts/parity-check.mjs).
     wrangler(["deploy", "--env", s.slug, "--var", `BUILD_SHA:${buildSha()}`]);
     await smoke(s);
-    if (s.kind === "client") {
+    if (s.demo === true) {
+      // The sample studio binds no secret at all (smokeDemo proved it); nothing more to check.
+    } else if (s.kind === "client") {
       // Guard (a), live: a client studio's Worker holds none of the host's keys as secrets.
       const bound = [...secretNames(s.slug)].filter((n) => OWNER_KEY_NAMES.includes(n));
       if (bound.length) throw new Error(`${s.slug}: the host's key(s) ${bound.join(", ")} are bound as secrets on a client studio. Remove them: npx wrangler secret delete <NAME> --env ${s.slug}`);
@@ -679,6 +760,11 @@ async function create(slug) {
   const { s } = studioBySlug(slug);
   provisionStorage(s);
   await deploy(slug); // gen + build + migrations + deploy + smoke
+  if (s.demo === true) {
+    // No secrets, no owner, no invite: the sample studio is open. Seed it with `npm run demo:reset -- --remote-demo`.
+    console.log(`\n${s.appName}: ${s.url} (sample studio: seed it with npm run demo:reset -- --remote-demo)`);
+    return;
+  }
   const { stops, freshSession } = secrets(slug);
   // Each secret put is a new Worker version; old isolates answer for a little while (7 Oct 2026:
   // the first Hadiyah check read the new version, the browser a moment later an older one). Wait

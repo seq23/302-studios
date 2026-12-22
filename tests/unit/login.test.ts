@@ -40,7 +40,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("never open", () => {
   it("authMode() is code whatever the var says", () => {
-    for (const AUTH_MODE of ["open", "code", undefined, "", "Open"]) expect(authMode({ AUTH_MODE })).toBe("code");
+    for (const AUTH_MODE of ["open", "code", undefined, "", "Open"]) expect(authMode({ AUTH_MODE } as never)).toBe("code");
+    for (const DEMO_MODE of [undefined, "", "0", "true", "yes", "open"]) expect(authMode({ DEMO_MODE })).toBe("code");
+    expect(authMode({ DEMO_MODE: "1" })).toBe("open");
   });
 
   it("AUTH_MODE open in the env still needs a login: 401 everywhere, no user made", async () => {
@@ -88,13 +90,13 @@ describe("never open", () => {
     cfg.env.sample1.vars.AUTH_MODE = "open";
     delete cfg.env.clips.vars.AUTH_MODE;
     const env = readFileSync(path.join(root, "worker/env.ts"), "utf8");
-    const bad = checkLogin(cfg, { "worker/env.ts": env.replace('=> "code";', '=> (env?.AUTH_MODE === "open" ? "open" : "code");'), "worker/lib/auth.ts": 'if (authMode(c.env) === "open") return owner;' });
+    const bad = checkLogin(cfg, { "worker/env.ts": env.replace('env?.DEMO_MODE === "1"', 'env?.AUTH_MODE === "open"'), "worker/lib/auth.ts": 'if (authMode(c.env) === "open") return owner;' });
     expect(bad.problems).toEqual(
       expect.arrayContaining([
         'env.sample1: AUTH_MODE must be "code" (is "open")',
         "env.clips: AUTH_MODE must be \"code\" (is undefined)",
         'worker/lib/auth.ts: has an "open" login branch',
-        'worker/env.ts: authMode() must return the constant "code"',
+        'worker/env.ts: authMode() must be "open" only when DEMO_MODE is "1", else "code"',
       ]),
     );
   });

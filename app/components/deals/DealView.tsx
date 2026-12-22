@@ -10,6 +10,7 @@ import { del, get, patch, post } from "../../lib/api";
 import { fmtDate } from "../../lib/format";
 import { Card, Modal, Notice, Skeleton, useLoad, useToast } from "../ui";
 import { Icon } from "../Icon";
+import { useApp } from "../../state";
 import { EmailPanel, SentModal, type EmailView } from "./EmailPanel";
 import { counterOffer, quote, type AddOnTerms, type LeverScript, type PackageItem } from "../../../worker/domain/ratecard";
 import type { NextAction } from "../../../worker/domain/deals";
@@ -673,6 +674,7 @@ function Negotiation({ d }: { d: DealDetail }) {
 // ---------- delivery
 
 function DeliveryPanel({ d, onChanged }: { d: DealDetail; onChanged: () => void }) {
+  const demo = !!useApp().me?.demo; // the sample studio shows no invoice file (decision 13)
   const toast = useToast();
   const s = d.delivery.state;
   const [url, setUrl] = useState(s.postUrls[0] ?? "");
@@ -825,9 +827,13 @@ function DeliveryPanel({ d, onChanged }: { d: DealDetail; onChanged: () => void 
       <h4>Invoice</h4>
       {d.deal.invoiceNumber ? (
         <div className="btn-row">
-          <a className="btn quiet" href={`/api/deals/deals/${d.deal.id}/invoice`} target="_blank" rel="noreferrer">
-            Open invoice {d.deal.invoiceNumber}
-          </a>
+          {demo ? (
+            <span className="hint">Invoice {d.deal.invoiceNumber}</span>
+          ) : (
+            <a className="btn quiet" href={`/api/deals/deals/${d.deal.id}/invoice`} target="_blank" rel="noreferrer">
+              Open invoice {d.deal.invoiceNumber}
+            </a>
+          )}
           <span className="hint">Due {fmtDate(d.deal.invoiceDueAt)}</span>
           {d.deal.stage === "invoiced" ? (
             <button type="button" className="btn" onClick={() => post(`/api/deals/deals/${d.deal.id}/paid`).then(() => { toast.ok("Paid! It's in your media kit's collaborations too."); onChanged(); }, (e) => toast.bad(e))}>
@@ -835,7 +841,7 @@ function DeliveryPanel({ d, onChanged }: { d: DealDetail; onChanged: () => void 
             </button>
           ) : null}
         </div>
-      ) : d.deal.stage === "delivering" ? (
+      ) : d.deal.stage === "delivering" && !demo ? (
         <button type="button" className="btn quiet" onClick={() => post(`/api/deals/deals/${d.deal.id}/invoice`).then(() => { toast.ok("Invoice made."); onChanged(); }, (e) => toast.bad(e))}>
           Make the invoice
         </button>

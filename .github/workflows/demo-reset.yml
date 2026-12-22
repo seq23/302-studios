@@ -1,0 +1,49 @@
+# The sample studio's nightly fresh year (docs: studios/demo.json, scripts/demo/reset.mjs): every night the
+# pretend studio's data is rewritten to Nova Bellamy's year ending today, so "day 358" never goes stale.
+# (Every hour the Worker itself puts the settings back; this is the data.) Only ever writes the demo database:
+# `demo:reset -- --remote-demo` refuses any other studio, hostname, database or Cloudflare account.
+# Inert until the studio exists: studios/demo.json gets its D1 id from `npm run studio:create demo`, run by
+# hand with 302's own login; before that this run ends on a NAMED STOP, never a red main. Keys: the
+# CLOUDFLARE_* pair of the main-only `reviewed-main` environment, never a pull request.
+name: demo-reset
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+      timezone: America/Chicago
+  workflow_dispatch:
+
+concurrency:
+  group: demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    environment: reviewed-main
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15    # fault detector (~4x a normal run), never a budget
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Is the sample studio made yet?
+        id: made
+        run: |
+          if node -e 'process.exit(JSON.parse(require("fs").readFileSync("studios/demo.json","utf8")).d1?.id ? 0 : 1)' 2>/dev/null; then
+            echo "made=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::NAMED STOP [DEMO_NOT_CREATED]: the sample studio has no D1 yet, so nothing is reset; run npm run studio:create demo with 302's login"
+            echo "made=no" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Nova's year, ending today
+        if: steps.made.outputs.made == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run demo:reset -- --remote-demo
