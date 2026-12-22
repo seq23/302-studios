@@ -66,7 +66,7 @@ change or redo (worker/lib/setupWait.ts `selfSetup`, tests/unit/setup-wait.test.
   studio's own Resend. Do not add a second shared piece.
 - **Never call the vault or the macOS `security` command; Keychain prompts interrupt the owner.**
   Guard: `tests/unit/no-keychain.test.ts` fails on any file that does.
-- **Secrets**: from an env var or a 0600 file in `~/.config/creator-studios/secrets/` (or
+- **Secrets**: from an env var or a 0600 file in `~/.config/302-studios/secrets/` (or
   `CS_SECRETS_DIR`), piped straight into `wrangler secret put` / `gh secret set` on stdin
   (`scripts/studio.mjs`, README "Secrets"). Never a value on a command line or on screen. Never rotate `SECRETS_KEY`
   on a live studio (it decrypts every pasted key).
