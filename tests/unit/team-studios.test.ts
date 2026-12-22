@@ -12,6 +12,7 @@ import { handleTeam } from "../../site/src/team/app";
 import { outbox, type TeamEnv } from "../../site/src/team/mail";
 import { STUDIOS, type StudioEntry } from "../../site/src/team/studios";
 import { teamSign, teamVerify } from "../../shared/teamSign";
+// @ts-expect-error plain .mjs, no types
 import { loadRegistry, siteStudiosJson } from "../../scripts/studio.mjs";
 import { sqliteD1 } from "./helpers/sqlite-d1";
 import { memoryR2 } from "./helpers/r2-memory";
