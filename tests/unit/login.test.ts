@@ -18,7 +18,7 @@ import loginNeverOpen, { checkLogin } from "../../scripts/validators/login-never
 // @ts-expect-error plain .mjs validator, no types
 import { parseJsonc } from "../../scripts/validators/studio-isolation.mjs";
 
-const BASE = "http://w.example";
+const BASE = "http://localhost";
 const json = { "content-type": "application/json" };
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 app.get("/api/who", requireUser, (c) => c.json(c.get("user")));

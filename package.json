@@ -8,7 +8,7 @@
     "dev": "wrangler dev",
     "dev:app": "vite",
     "build": "vite build",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit && tsc -p tsconfig.test.json --noEmit && tsc -p site/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "validate": "node scripts/validate.mjs && node node_modules/search-loop/bin/model-call-check.mjs",
@@ -27,6 +27,7 @@
   "dependencies": {
     "aws4fetch": "^1.0.20",
     "hono": "^4.9.0",
+    "marked": "^18.4.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.8.0"

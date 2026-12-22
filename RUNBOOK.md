@@ -7,6 +7,17 @@
 Only a secret or an account the host alone holds stops anything; each one is here with the
 paste-ready command, and nothing else waits on it (the feature runs in practice mode meanwhile).
 
+0. **my302studio.com team login** (Sequoia and Will, then anyone an owner adds at /team/admin). Nothing
+   about it exists on 302's Cloudflare account until the account holder runs this; until then
+   `/team` says plainly that codes cannot be sent, and `npm run deploy:site` stops with
+   `[TEAM_D1_NOT_CREATED]` or `[TEAM_SECRET_MISSING]`. With 302's own wrangler sign-in
+   (`HOME=~/.config/302-cloudflare CLOUDFLARE_ACCOUNT_ID=<302 account>`), from `site/`:
+   `npx wrangler d1 create my302studio-team` (copy the id into `site/wrangler.jsonc` `database_id`, commit),
+   `openssl rand -hex 32 | npx wrangler secret put TEAM_SESSION_SECRET`, and
+   `npx wrangler secret put TEAM_SEED` (paste the two owner emails separated by a comma; it is read only while the
+   team table is empty, and is never committed). The sender is Cloudflare Email Service from
+   `login@my302studio.com`: onboard the domain under Compute > Email Service (the $5 Cloudflare plan already in
+   `docs/302/COSTS-AND-SIGNUPS.md` includes 3,000 emails; no new spend). Without the sender, nobody can log in, and the screen says so.
 1. **Porch & Party Studio's own OpenRouter key** (AI writing; owner's word 22 Oct 2026). Creating
    an API key needs the host's logged-in OpenRouter page and shows the key once, so only the host
    can copy it. Until then AI writing on Porch & Party runs on starter text (practice). At

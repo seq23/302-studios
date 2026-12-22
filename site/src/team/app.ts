@@ -1,0 +1,227 @@
+// The team area of my302studio.com: /team (login), /team/plan, /team/costs, /team/admin.
+// Every route here is server-checked: no page body leaves without a live session (read fresh from D1),
+// and the admin routes need an owner. Responses to a person who is not on the team never say so.
+import { checkCode, consumeCode, devCodeField, mintCode, signSession, underIpLimit, verifySessionCookie, VERIFY_PER_IP, isLocalHost } from "../../../shared/emailCode";
+import { activeMember, addMember, cleanEmail, createSession, endSession, ensureSeed, listMembers, purge, recentAudit, removeMember, sessionMember, setRole, SESSION_DAYS, type Role } from "./db";
+import { addedMail, canSend, codeMail, sendTeamMail, type TeamEnv } from "./mail";
+import { renderMarkdown } from "./markdown";
+import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage } from "./views";
+
+export interface TeamDocs {
+  plan: string;
+  costs: string;
+}
+
+const REQUEST_PER_IP = 10;
+// A limit store that fails is an outage, not "too many tries": say so (503) instead of blaming the person.
+const storeDown = (e: unknown): never => {
+  throw e;
+};
+const SAME_FAIL = "That code did not work. Check the email, or ask for a new code.";
+const NOT_SENDING = "We cannot send login codes yet: the email sender for this site is not set up. Nobody can log in until it is.";
+const TROUBLE = "The team login has a problem on our side. Try again in a minute.";
+
+const HEADERS: Record<string, string> = {
+  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "X-Robots-Tag": "noindex, nofollow",
+  "Cache-Control": "no-store",
+  "Strict-Transport-Security": "max-age=31536000",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+function respond(body: string, status: number, extra: Record<string, string> = {}, type = "text/html; charset=utf-8"): Response {
+  return new Response(body, { status, headers: { ...HEADERS, "Content-Type": type, ...extra } });
+}
+const json = (o: unknown, status = 200, extra: Record<string, string> = {}) => respond(JSON.stringify(o), status, extra, "application/json");
+const redirect = (to: string, extra: Record<string, string> = {}) => new Response(null, { status: 303, headers: { ...HEADERS, Location: to, ...extra } });
+
+const wantsJson = (r: Request) => (r.headers.get("content-type") ?? "").includes("application/json") || (r.headers.get("accept") ?? "").includes("application/json");
+
+/** Cookie name and flags: the strict `__Host-` form everywhere except plain-http localhost (dev). */
+const cookieName = (local: boolean) => (local ? "team" : "__Host-team");
+function setCookie(local: boolean, value: string, maxAge: number): string {
+  return `${cookieName(local)}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${local ? "" : "; Secure"}`;
+}
+function readCookie(request: Request, name: string): string | undefined {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return undefined;
+}
+
+async function readBody(request: Request): Promise<Record<string, string> | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > 4096) return null;
+  try {
+    if ((request.headers.get("content-type") ?? "").includes("application/json")) {
+      const o = (await request.json()) as Record<string, unknown>;
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(o ?? {})) if (typeof v === "string") out[k] = v;
+      return out;
+    }
+    const f = await request.formData();
+    const out: Record<string, string> = {};
+    for (const [k, v] of f.entries()) if (typeof v === "string") out[k] = v;
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+interface Ctx {
+  request: Request;
+  env: TeamEnv & { DB: D1Database };
+  url: URL;
+  local: boolean;
+  secret: string;
+}
+
+async function currentSession(c: Ctx): Promise<{ id: string; email: string; role: Role } | null> {
+  const id = await verifySessionCookie(c.secret, readCookie(c.request, cookieName(c.local)));
+  if (!id) return null;
+  const m = await sessionMember(c.env.DB, id);
+  return m ? { id, ...m } : null;
+}
+
+export async function handleTeam(request: Request, env: TeamEnv, docs: TeamDocs): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  const local = isLocalHost(url.hostname);
+  const db = env.DB;
+  const secret = env.TEAM_SESSION_SECRET;
+  if (!db || !secret || secret.length < 16) {
+    console.warn("team.not_configured", !db ? "no-db" : "no-secret");
+    return wantsJson(request)
+      ? json({ error: "not_configured", message: "The team login is not set up yet." }, 503)
+      : respond(messagePage("Not set up yet", "The team login is not set up yet. Nobody can log in until it is."), 503);
+  }
+  const c: Ctx = { request, env: { ...env, DB: db }, url, local, secret };
+  try {
+    return await route(c, path, docs);
+  } catch (err) {
+    console.warn("team.error", (err as Error)?.name ?? "unknown");
+    return wantsJson(request) ? json({ error: "trouble", message: TROUBLE }, 503) : respond(messagePage("Something went wrong", TROUBLE), 503);
+  }
+}
+
+async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
+  const { request: req } = c;
+  const method = req.method;
+  if (method === "POST") {
+    // A browser always sends Origin on a cross-site or same-site POST; no Origin or another one is refused.
+    if (req.headers.get("origin") !== c.url.origin) return respond(messagePage("Refused", "That request did not come from this site."), 403);
+  }
+  if (method === "GET" || method === "HEAD") {
+    if (path === "/team") {
+      const s = await currentSession(c);
+      if (s) return redirect("/team/plan");
+      return respond(loginPage(canSend(c.env, c.url.hostname) ? {} : { notice: NOT_SENDING }), 200);
+    }
+    if (path === "/team/plan" || path === "/team/costs" || path === "/team/admin") {
+      const s = await currentSession(c);
+      if (!s) return respond(loginPage({ notice: "Log in to read this." }), 401);
+      if (path === "/team/admin") {
+        if (s.role !== "owner") return respond(docPage("Owners only", "<h1>Owners only</h1><p>Only an owner can change the team. Ask one of the owners.</p>", s, "plan"), 403);
+        const m = c.url.searchParams.get("m") ?? "";
+        return respond(adminPage(s, await listMembers(c.env.DB), await recentAudit(c.env.DB), FLASH_KEYS.includes(m) ? m : undefined), 200);
+      }
+      const plan = path === "/team/plan";
+      return respond(docPage(plan ? "Plan" : "Costs", renderMarkdown(plan ? docs.plan : docs.costs), s, plan ? "plan" : "costs"), 200);
+    }
+    return respond(messagePage("Not found", "There is nothing at this address."), 404);
+  }
+  if (method !== "POST") return respond(messagePage("Not allowed", "That is not allowed here."), 405, { Allow: "GET, POST" });
+
+  if (path === "/team/request") return requestCode(c);
+  if (path === "/team/verify") return verify(c);
+  if (path === "/team/logout") {
+    const id = await verifySessionCookie(c.secret, readCookie(req, cookieName(c.local)));
+    if (id) await endSession(c.env.DB, id);
+    return redirect("/team", { "Set-Cookie": setCookie(c.local, "", 0) });
+  }
+  if (path.startsWith("/team/admin/")) return admin(c, path);
+  return respond(messagePage("Not found", "There is nothing at this address."), 404);
+}
+
+async function requestCode(c: Ctx): Promise<Response> {
+  const { request: req, env } = c;
+  const asJson = wantsJson(req);
+  const body = await readBody(req);
+  const fail = (status: number, message: string) => (asJson ? json({ error: message }, status) : respond(loginPage({ error: message }), status));
+  if (!body) return fail(400, "That did not work. Check what you typed.");
+  // One limit and one refusal for everybody: a caller cannot learn anything from which they hit.
+  if (!(await underIpLimit(env.DB, "team-request", req.headers.get("cf-connecting-ip"), REQUEST_PER_IP, undefined, storeDown))) {
+    return fail(429, "Too many tries. Wait a few minutes.");
+  }
+  // No sender: the same plain answer for every address, before anyone is looked up.
+  if (!canSend(env, c.url.hostname)) return fail(503, NOT_SENDING);
+  const email = cleanEmail(body.email);
+  if (!email) return fail(400, "Type a full email address, like name@company.com.");
+  await ensureSeed(env.DB, env.TEAM_SEED);
+  let devCode: { dev_code?: string } = {};
+  const member = await activeMember(env.DB, email);
+  if (member) {
+    const minted = await mintCode(env.DB, "team_codes", email);
+    // Past the per-email limit: answer as if sent (no second code goes out).
+    if (minted.ok) {
+      const sent = await sendTeamMail(env, c.url.hostname, codeMail(email, minted.code));
+      if (!sent.ok) return fail(sent.reason === "not_configured" ? 503 : 502, sent.reason === "not_configured" ? NOT_SENDING : "We could not send the email just now. Try again in a minute.");
+      devCode = devCodeField(env.FAKE_SERVICES === "1", c.request.url, minted.code);
+    }
+  }
+  if (asJson) return json({ ok: true, ...devCode });
+  return respond(loginPage({ step: "code", email }), 200);
+}
+
+async function verify(c: Ctx): Promise<Response> {
+  const { request: req, env } = c;
+  const asJson = wantsJson(req);
+  const body = await readBody(req);
+  const email = cleanEmail(body?.email);
+  const code = (body?.code ?? "").replace(/\s+/g, "");
+  const fail = (status: number) => (asJson ? json({ error: SAME_FAIL }, status) : respond(loginPage({ step: "code", email: email ?? "", error: SAME_FAIL }), status));
+  if (!(await underIpLimit(env.DB, "team-verify", req.headers.get("cf-connecting-ip"), VERIFY_PER_IP, undefined, storeDown))) return fail(429);
+  if (!email || !/^\d{6}$/.test(code)) return fail(401);
+  // Every way to fail (no member, no code, wrong, expired, too many tries) is the same answer.
+  const checked = await checkCode(env.DB, "team_codes", email, code);
+  if (!checked.ok) return fail(401);
+  const member = await activeMember(env.DB, email);
+  if (!member) return fail(401);
+  if (!(await consumeCode(env.DB, "team_codes", checked.id))) return fail(401);
+  const id = await createSession(env.DB, email);
+  await purge(env.DB).catch((e) => console.warn("team.purge.failed", (e as Error)?.name));
+  const cookie = setCookie(c.local, await signSession(c.secret, id), SESSION_DAYS * 86_400);
+  return asJson ? json({ ok: true }, 200, { "Set-Cookie": cookie }) : redirect("/team/plan", { "Set-Cookie": cookie });
+}
+
+async function admin(c: Ctx, path: string): Promise<Response> {
+  const { request: req, env } = c;
+  const asJson = wantsJson(req);
+  const s = await currentSession(c);
+  if (!s) return asJson ? json({ error: "login" }, 401) : respond(loginPage({ notice: "Log in to do that." }), 401);
+  if (s.role !== "owner") return asJson ? json({ error: "owners_only" }, 403) : respond(docPage("Owners only", "<h1>Owners only</h1><p>Only an owner can change the team. Ask one of the owners.</p>", s, "plan"), 403);
+  const body = (await readBody(req)) ?? {};
+  const done = (key: string, status = 200) => (asJson ? json({ ok: key === "added" || key === "added_nomail" || key === "role" || key === "removed", result: key }, status) : redirect(`/team/admin?m=${key}`));
+  const email = cleanEmail(body.email);
+  if (!email) return done("bad_email", 400);
+  if (path === "/team/admin/add") {
+    if (body.role !== "owner" && body.role !== "member") return done("bad_role", 400);
+    const r = await addMember(env.DB, s.email, email, body.role);
+    if (r !== "added") return done(r, r === "full" ? 409 : 200);
+    // One notice, no link and no code: it only tells them where to log in.
+    const sent = await sendTeamMail(env, c.url.hostname, addedMail(email, s.email));
+    return done(sent.ok ? "added" : "added_nomail");
+  }
+  if (path === "/team/admin/role") {
+    if (body.role !== "owner" && body.role !== "member") return done("bad_role", 400);
+    const r = await setRole(env.DB, s.email, email, body.role);
+    return done(r === "done" ? "role" : r === "same" ? "role" : r, r === "last_owner" ? 409 : r === "missing" ? 404 : 200);
+  }
+  if (path === "/team/admin/remove") {
+    const r = await removeMember(env.DB, s.email, email);
+    return done(r === "done" ? "removed" : r, r === "last_owner" ? 409 : r === "missing" || r === "same" ? 404 : 200);
+  }
+  return respond(messagePage("Not found", "There is nothing at this address."), 404);
+}

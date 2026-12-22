@@ -1,0 +1,117 @@
+// Server-rendered team pages: plain HTML forms, no script (the team CSP allows none). Every value that
+// came from a person or the database goes through esc().
+import type { AuditRow, Member, Role } from "./db";
+import { TEAM_CAP } from "./db";
+
+export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+export type Active = "plan" | "costs" | "admin";
+
+function page(title: string, body: string, user?: { email: string; role: Role }, active?: Active): string {
+  const nav = user
+    ? `<nav class="tnav" aria-label="Team">
+<a href="/team/plan"${active === "plan" ? ' aria-current="page"' : ""}>Plan</a>
+<a href="/team/costs"${active === "costs" ? ' aria-current="page"' : ""}>Costs</a>${user.role === "owner" ? `
+<a href="/team/admin"${active === "admin" ? ' aria-current="page"' : ""}>Admin</a>` : ""}
+<form method="post" action="/team/logout"><button type="submit">Log out</button></form>
+</nav>`
+    : "";
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark">
+<title>${esc(title)} · 302 Studios team</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/team.css"></head>
+<body${user ? ' class="in"' : ""}><header class="thead"><a class="tmark" href="/team"><b>302</b> Studios team</a>${user ? `<span class="who">${esc(user.email)}</span>` : ""}</header>
+<main class="tmain">${body}</main>${nav}</body></html>`;
+}
+
+const MSG: Record<string, string> = {
+  added: "Added. They have an email telling them how to log in.",
+  added_nomail: "Added, but we could not send them the notice email. Tell them to log in at my302studio.com/team.",
+  role: "Role changed.",
+  removed: "Removed. They are signed out now.",
+  exists: "That email is already on the team.",
+  full: `The team is full (${TEAM_CAP} people). Remove someone first.`,
+  last_owner: "A team needs at least one owner. Make someone else an owner first.",
+  missing: "That person is not on the team.",
+  bad_email: "Type a full email address, like name@company.com.",
+  bad_role: "Pick owner or member.",
+};
+export const FLASH_KEYS = Object.keys(MSG);
+
+export function loginPage(opts: { error?: string; email?: string; step?: "email" | "code"; notice?: string }): string {
+  const err = opts.error ? `<p class="msg err" role="alert">${esc(opts.error)}</p>` : "";
+  if (opts.step === "code") {
+    return page(
+      "Enter your code",
+      `<h1>Enter your code</h1>
+<p class="lede">If ${esc(opts.email)} is on the team, a 6-digit code is on its way. It works for 10 minutes.</p>${err}
+<form method="post" action="/team/verify" class="stack">
+<input type="hidden" name="email" value="${esc(opts.email)}">
+<label for="code">6-digit code</label>
+<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="9" required autofocus>
+<button class="btn" type="submit">Log in</button>
+</form>
+<p><a class="alt" href="/team">Use a different email</a></p>`,
+    );
+  }
+  return page(
+    "Log in",
+    `<h1>302 Studios team</h1>
+<p class="lede">Log in with your team email. We send you a 6-digit code. There is no password.</p>${opts.notice ? `<p class="msg">${esc(opts.notice)}</p>` : ""}${err}
+<form method="post" action="/team/request" class="stack">
+<label for="email">Your email</label>
+<input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" required value="${esc(opts.email ?? "")}">
+<button class="btn" type="submit">Send my code</button>
+</form>`,
+  );
+}
+
+export function docPage(title: string, html: string, user: { email: string; role: Role }, active: Active): string {
+  return page(title, `<p class="note">Team login does not open client studios.</p><article class="doc">${html}</article>`, user, active);
+}
+
+export function messagePage(title: string, text: string): string {
+  return page(title, `<h1>${esc(title)}</h1><p class="lede">${esc(text)}</p><p><a class="alt" href="/team">Back to log in</a></p>`);
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Chicago" });
+const ACTION: Record<string, string> = { seed: "started the team with", add: "added", remove: "removed", role: "changed the role of", login: "logged in:" };
+
+export function adminPage(user: { email: string; role: Role }, members: Member[], audit: AuditRow[], flashKey?: string): string {
+  const owners = members.filter((m) => m.role === "owner").length;
+  const flash = flashKey && MSG[flashKey] ? `<p class="msg${["added", "role", "removed", "added_nomail"].includes(flashKey) ? "" : " err"}" role="status">${esc(MSG[flashKey])}</p>` : "";
+  const rows = members
+    .map((m) => {
+      const lastOwner = m.role === "owner" && owners <= 1;
+      const other: Role = m.role === "owner" ? "member" : "owner";
+      const roleBtn = `<form method="post" action="/team/admin/role"><input type="hidden" name="email" value="${esc(m.email)}"><input type="hidden" name="role" value="${other}"><button class="btn2" type="submit"${lastOwner ? " disabled" : ""}>Make ${other}</button></form>`;
+      const rm = lastOwner
+        ? `<button class="btn2 danger" type="button" disabled>Remove</button>`
+        : `<details class="rm"><summary class="btn2 danger">Remove</summary><form method="post" action="/team/admin/remove"><p>Remove ${esc(m.email)}? They are signed out now.</p><input type="hidden" name="email" value="${esc(m.email)}"><button class="btn2 danger" type="submit">Yes, remove</button></form></details>`;
+      return `<li class="row"><div class="who2"><span class="em">${esc(m.email)}${m.email === user.email ? " (you)" : ""}</span><span class="chip ${m.role}">${m.role}</span></div>
+<p class="sub">Added by ${esc(m.added_by === "seed" ? "setup" : m.added_by)}, ${esc(day(m.added_at))}</p>
+<div class="acts">${roleBtn}${rm}</div>${lastOwner ? `<p class="sub">A team needs at least one owner.</p>` : ""}</li>`;
+    })
+    .join("");
+  const log = audit.length
+    ? audit.map((a) => `<li>${esc(day(a.at))}: ${esc(a.actor === "seed" ? "Setup" : a.actor)} ${esc(ACTION[a.action] ?? a.action)} ${a.action === "login" ? "" : esc(a.target)}${a.action === "role" ? ` (${esc(a.old_role)} to ${esc(a.new_role)})` : a.action === "add" ? ` as ${esc(a.new_role)}` : ""}</li>`).join("")
+    : "<li>Nothing yet.</li>";
+  return page(
+    "Admin",
+    `<h1>Team</h1>${flash}
+<form method="post" action="/team/admin/add" class="stack add">
+<h2>Add a teammate</h2>
+<label for="aemail">Email</label>
+<input id="aemail" name="email" type="email" inputmode="email" autocapitalize="none" required>
+<label for="arole">Role</label>
+<select id="arole" name="role"><option value="member" selected>Member: reads Plan and Costs</option><option value="owner">Owner: also manages the team</option></select>
+<button class="btn" type="submit">Add</button>
+</form>
+<h2>${members.length} of ${TEAM_CAP} on the team</h2>
+<ul class="rows">${rows}</ul>
+<h2>Recent changes</h2>
+<ul class="log">${log}</ul>`,
+    user,
+    "admin",
+  );
+}
