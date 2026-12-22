@@ -41,7 +41,16 @@ const shots = [
   { name: "home", path: "/", need: "9 new posts to look at", bad: [], clip: { x: 0, y: 0, width: W, height: 312 }, async frame() {} },
   { name: "voice", path: "/voice", need: "Automatic voice overs", bad: [],
     async frame(page) { await page.evaluate(() => window.scrollTo(0, 215)); await page.waitForTimeout(500); } },
-  { name: "posts", path: "/calendar", need: "Posts", bad: ["No posts coming", "Nothing is planned to go out"], async frame() {} },
+  { name: "posts", path: "/calendar", need: "Posts", bad: ["No posts coming", "Nothing is planned to go out"], clip: { x: 0, y: 0, width: W, height: 330 },
+    async frame(page) {
+      // the first day of the list: its date and first two post rows (thumbnail, title, Open), under the sticky banner.
+      // Only the first day is kept: later rows are sample posts whose thumbnails do not always match their titles.
+      const open = page.getByRole("button", { name: /^Open/ }).first();
+      await open.scrollIntoViewIfNeeded();
+      const top = await open.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      await page.evaluate((y) => window.scrollTo(0, y - 110), top);
+      await page.waitForTimeout(1500);
+    } },
 ];
 
 for (const s of shots) {

@@ -31,6 +31,7 @@ main>section{padding-top:3rem;padding-bottom:3rem}.hero{padding-top:1.5rem}
 .yt h2{margin-bottom:1rem}ul{padding-left:1.2rem;margin:0 0 1rem}li{margin-bottom:.6rem}
 .ask{max-width:none;background:var(--band);color:var(--band-ink)}.ask>*{max-width:63.5rem!important;margin-left:auto;margin-right:auto}
 .ask p{color:var(--band-soft);margin-top:.9rem}
+.logo{display:inline-block;background:#FAFAF9;border-radius:.6rem;margin:0 0 .75rem;line-height:0}.logo img{width:9.4rem;height:auto;display:block}
 footer{padding-top:2rem;padding-bottom:2.5rem}footer p{margin:0}footer nav{display:flex;flex-wrap:wrap;gap:0 1.5rem;margin:.4rem 0}footer nav a{padding:.65rem 0}
 .small{font-size:.9rem;color:var(--soft)}
 .doc{max-width:44rem;padding-top:1.5rem;padding-bottom:3rem;overflow-wrap:anywhere}.doc h1{font-size:clamp(2rem,7vw,3rem)}.doc h2{font-size:1.35rem;margin:2.2rem 0 .6rem}
