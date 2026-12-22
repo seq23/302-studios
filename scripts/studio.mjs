@@ -871,6 +871,11 @@ async function deploy(target) {
   }
 }
 
+/** The config wrangler is about to read still holds the public placeholder account: a sentence saying so, else null. Pure. */
+export function accountProblem(configText, file = "wrangler.jsonc") {
+  return /"account_id"\s*:\s*"SET_302_ACCOUNT_ID"/.test(configText) ? `${file} has no Cloudflare account: set CLOUDFLARE_ACCOUNT_ID, then npm run studio:gen` : null;
+}
+
 /**
  * `onStep(step, extra)` reports progress (the setup job posts it to the site); `quiet` keeps the studio's name and the
  * invite link off the screen (a public Actions log). Without them this is the by-hand command it always was.
@@ -878,6 +883,13 @@ async function deploy(target) {
 export async function create(slug, { onStep = async () => {}, quiet = false } = {}) {
   let { s } = studioBySlug(slug);
   await onStep("storage");
+  // The committed wrangler.jsonc carries a placeholder account (this repo is public), and its account_id wins over
+  // CLOUDFLARE_ACCOUNT_ID: write the handed-over config with the real account first, or the storage calls go to
+  // "SET_302_ACCOUNT_ID" and Cloudflare answers 7003 (studio2's first hand-over, 22 Dec 2026).
+  writeDeployConfig(loadAllRegistry());
+  const used = existsSync(deployConfigPath()) ? deployConfigPath() : path.join(ROOT, "wrangler.jsonc");
+  const problem = accountProblem(readFileSync(used, "utf8"), path.basename(used));
+  if (problem) throw new Error(problem);
   provisionStorage(s);
   s = studioBySlug(slug).s;
   await onStep("deploy", { d1_id: s.d1.id });
