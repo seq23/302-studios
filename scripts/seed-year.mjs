@@ -194,10 +194,15 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
   const MBs = Math.round(MB * scale);
   const KBs = 1024 * scale;
   const media = [];
-  const file = (key, kind, look = null) => {
-    if (sample) media.push({ key, kind, look });
+  // `foot` = { subject, slot } names the footage a sample file shows (a persona with `subjects`): the media
+  // script gives the file a stock clip of that subject, so a post's text and its picture come from one place.
+  const file = (key, kind, look = null, foot = null) => {
+    if (sample) media.push({ key, kind, look, ...(foot ?? {}) });
     return key;
   };
+  const SUBJECTS = P.subjects ?? {};
+  const TOPICS_IN = P.topics.map((t) => (typeof t === "string" ? { t, subject: null } : { t: t.t, subject: t.subject }));
+  for (const e of TOPICS_IN) if (e.subject && !SUBJECTS[e.subject]) throw new Error(`topic "${e.t}" names subject "${e.subject}", which the persona does not define`);
   const pick = (xs) => xs[Math.floor(r() * xs.length)];
   const between = (a, b) => a + Math.floor(r() * (b - a + 1));
   const iso = (t) => new Date(t).toISOString();
@@ -242,7 +247,9 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
     const ready = created + between(8, 40) * 60_000;
     const full = FULL.has(i);
     const door = !full && i % 6 === 5 ? "recycle" : "new";
-    const topic = P.topics[i % P.topics.length];
+    const { t: topic, subject } = TOPICS_IN[i % TOPICS_IN.length];
+    const S = subject ? SUBJECTS[subject] : null;
+    const footAt = (slot) => (subject ? { subject, slot } : null);
     let status = "reviewed";
     if (FAILED.has(i)) status = "failed";
     else if (i === ABANDONED) status = "uploading";
@@ -277,9 +284,9 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       const posted = !unapproved;
       const postedAt = ready + 5 * DAY;
       const fileGone = posted && T - postedAt > 7 * DAY;
-      const details = { title, description: `Everything for a ${topic.toLowerCase()}.`, chapters: [{ t: 0, title: "Intro" }, { t: 60, title: "The plan" }, { t: 240, title: "Finishing touches" }], tags: ["routine", "dailytips"], thumbnails: [{ key: file(`full/${id}/t1.jpg`, "thumb", LOOKS[i % LOOKS.length]), t: 20 }, { key: file(`full/${id}/t2.jpg`, "thumb", LOOKS[(i + 1) % LOOKS.length]), t: 50 }, { key: file(`full/${id}/t3.jpg`, "thumb", LOOKS[(i + 2) % LOOKS.length]), t: 80 }], thumb_pick: 0, privacy: "public", width: 1920, height: 1080, duration_s: 900, size_bytes: size, studio_done_at: posted && i !== 46 ? iso(postedAt + DAY) : null, handoff: false };
+      const details = { title, description: `Everything for a ${topic.toLowerCase()}.`, chapters: [{ t: 0, title: "Intro" }, { t: 60, title: "The plan" }, { t: 240, title: "Finishing touches" }], tags: S?.tags ?? ["routine", "dailytips"], thumbnails: [{ key: file(`full/${id}/t1.jpg`, "thumb", LOOKS[i % LOOKS.length], footAt(i)), t: 20 }, { key: file(`full/${id}/t2.jpg`, "thumb", LOOKS[(i + 1) % LOOKS.length], footAt(i + 1)), t: 50 }, { key: file(`full/${id}/t3.jpg`, "thumb", LOOKS[(i + 2) % LOOKS.length], footAt(i + 2)), t: 80 }], thumb_pick: 0, privacy: "public", width: 1920, height: 1080, duration_s: 900, size_bytes: size, studio_done_at: posted && i !== 46 ? iso(postedAt + DAY) : null, handoff: false };
       base.clips.push([cid, unapproved ? "draft" : "approved"]);
-      out.push(row("clips", { id: cid, asset_id: assets[0], dump_id: id, start_s: 0, end_s: 900, recipe: "story", hook_text: title, caption: details.description, hashtags: "#routine", platforms: '["youtube"]', score: 0.9, r2_key: fileGone ? `full/${id}/video.mp4` : file(`full/${id}/video.mp4`, "full", LOOKS[i % LOOKS.length]), cover_r2_key: null, media_token: fileGone ? null : token(), status: unapproved ? "draft" : "approved", reviewed_at: unapproved ? null : iso(ready + DAY), created_at: iso(ready), full_video: 1, youtube: JSON.stringify(details), file_deleted_at: fileGone ? iso(postedAt + 7 * DAY) : null, ...(before ? {} : { file_bytes: fileGone ? 0 : size }) }));
+      out.push(row("clips", { id: cid, asset_id: assets[0], dump_id: id, start_s: 0, end_s: 900, recipe: "story", hook_text: title, caption: details.description, hashtags: S?.hashtags ?? "#routine", platforms: '["youtube"]', score: 0.9, r2_key: fileGone ? `full/${id}/video.mp4` : file(`full/${id}/video.mp4`, "full", LOOKS[i % LOOKS.length], footAt(i)), cover_r2_key: null, media_token: fileGone ? null : token(), status: unapproved ? "draft" : "approved", reviewed_at: unapproved ? null : iso(ready + DAY), created_at: iso(ready), full_video: 1, youtube: JSON.stringify(details), file_deleted_at: fileGone ? iso(postedAt + 7 * DAY) : null, ...(before ? {} : { file_bytes: fileGone ? 0 : size }) }));
       stats.clips++;
       if (!fileGone) stats.bytes += size;
       if (posted) {
@@ -319,8 +326,8 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       const bytes = st === "deleted" ? 0 : between(9, 16) * MBs + Math.round(between(150, 400) * KBs);
       const c = {
         id: cid, asset_id: assets[k % assets.length], dump_id: id, start_s: k * 30, end_s: k * 30 + between(15, 45), recipe: door === "recycle" ? "recycle" : pick(RECIPES),
-        hook_text: hook, caption: `${hook}. ${P.cta}`, hashtags: P.hashtags, platforms: '["tiktok","instagram","youtube"]', score,
-        r2_key: st === "deleted" ? `clips/${id}/${cid}.mp4` : file(`clips/${id}/${cid}.mp4`, "clip", look), cover_r2_key: st === "deleted" ? `clips/${id}/${cid}.jpg` : file(`clips/${id}/${cid}.jpg`, "cover", look), media_token: st === "deleted" ? null : token(), status: st,
+        hook_text: hook, caption: `${hook}. ${S?.cta ?? P.cta}`, hashtags: S?.hashtags ?? P.hashtags, platforms: '["tiktok","instagram","youtube"]', score,
+        r2_key: st === "deleted" ? `clips/${id}/${cid}.mp4` : file(`clips/${id}/${cid}.mp4`, "clip", look, footAt(i * 7 + k)), cover_r2_key: st === "deleted" ? `clips/${id}/${cid}.jpg` : file(`clips/${id}/${cid}.jpg`, "cover", look, footAt(i * 7 + k)), media_token: st === "deleted" ? null : token(), status: st,
         reject_reason: st === "rejected" || (st === "deleted" && x < 0.82) ? pick(["Boring start", "Bad framing", "Off-brand", "Too long", null]) : null,
         hidden, reviewed_at: reviewedAt ? iso(reviewedAt) : null, created_at: iso(created), look, parts: `[[${k * 30},${k * 30 + 25}]]`,
         speech: r() < 0.3 ? 0.05 : 0.7,
@@ -331,7 +338,7 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
       stats.clips++;
       made++;
       if (st !== "deleted") stats.bytes += bytes;
-      if (st === "approved") approvedPool.push({ id: cid, at: reviewedAt, age, bytes, hook });
+      if (st === "approved") approvedPool.push({ id: cid, at: reviewedAt, age, bytes, hook, topic, foot: footAt(i * 7 + k) });
       clipLook.set(cid, look);
       event(st === "draft" ? "clip.made" : `clip.${st === "deleted" ? "rejected" : st}`, cid, reviewedAt ?? created, { recipe: c.recipe, score });
     }
@@ -379,7 +386,7 @@ export function yearSql(now = new Date(), { before = false, sample = false, ceil
     const failed = j % 13 === 12;
     const nid = `yr_narr_${++nv}`;
     const bytes = failed ? 0 : Math.round(between(120, 400) * KBs) + (auto || j % 2 ? between(14, 26) * MBs : 0);
-    out.push(row("narrations", { id: nid, script: `Three things make a morning feel special, part ${nv}.`, r2_key: failed ? null : file(`narrations/${nid}.mp3`, "narration"), clip_id: failed ? null : c.id, status: failed ? "failed" : "ready", engine: j % 5 === 0 ? "elevenlabs" : "built-in", duration_s: failed ? null : 8 + (j % 9), mixed_r2_key: failed ? null : file(`narrations/${nid}-mix.mp4`, "mix", clipLook.get(c.id) ?? LOOKS[0]), mix_status: failed ? "failed" : "ready", auto, ai_generated: 1, batch: auto ? `auto/b${Math.floor(j / 3)}` : null, created_at: iso(c.at + DAY), ...(before ? {} : { file_bytes: bytes }) }));
+    out.push(row("narrations", { id: nid, script: c.foot ? `Three things I do for ${c.topic.toLowerCase()}, part ${nv}.` : `Three things make a morning feel special, part ${nv}.`, r2_key: failed ? null : file(`narrations/${nid}.mp3`, "narration"), clip_id: failed ? null : c.id, status: failed ? "failed" : "ready", engine: j % 5 === 0 ? "elevenlabs" : "built-in", duration_s: failed ? null : 8 + (j % 9), mixed_r2_key: failed ? null : file(`narrations/${nid}-mix.mp4`, "mix", clipLook.get(c.id) ?? LOOKS[0], c.foot), mix_status: failed ? "failed" : "ready", auto, ai_generated: 1, batch: auto ? `auto/b${Math.floor(j / 3)}` : null, created_at: iso(c.at + DAY), ...(before ? {} : { file_bytes: bytes }) }));
     stats.narrations++;
     stats.bytes += bytes;
   }
