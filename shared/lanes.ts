@@ -1,7 +1,7 @@
 // Lanes by content type (Creator Studio rebuild, phase 2; per-studio switch "lanes",
 // shared/upgrades.ts). Every post belongs to one lane: Long-form YouTube, YouTube Shorts, Instagram
 // Reels, Instagram posts and carousels, TikTok or Clipping campaigns. Each lane has its own rules
-// (longest clip, hook style, caption length, hashtag count, posts on its own or waits) that the
+// (longest clip, hook style, caption length, hashtag count, approved posts go out at their times or waits) that the
 // owner sets on the Lanes screen. The defaults change nothing: they match what each platform already
 // allows, so a studio that turns lanes on posts exactly as before until its owner changes a rule.
 // Pure: shared by the Worker and the app.
@@ -20,7 +20,7 @@ export const HOOK_STYLE_LABEL: Record<HookStyle, string> = {
 };
 
 export interface LaneRules {
-  /** Posts on its own (true) or waits for the owner to put it on the calendar (false). */
+  /** Approved posts go out at their times (true) or waits for the owner to put it on the calendar (false). */
   auto: boolean;
   /** Longest clip this lane takes, in seconds; null = no limit (long-form). */
   max_seconds: number | null;
@@ -53,6 +53,9 @@ export const LANES: readonly LaneInfo[] = [
   { key: "tiktok", label: "TikTok", holds: "Clips and photo-set videos on TikTok", platform_max_seconds: 600, platform_caption_max: 2200, defaults: rules({ max_seconds: 600, caption_max: 2200 }) },
   { key: "clipping", label: "Clipping campaigns", holds: "Clips made for a brand's clipping campaign", platform_max_seconds: 180, platform_caption_max: 2200, defaults: rules({ max_seconds: 180, caption_max: 2200 }) },
 ];
+
+/** The lanes a studio shows: the Clipping lane only where Clipping is on (Me.clipping). */
+export const lanesShown = (clippingOn: boolean): readonly LaneInfo[] => LANES.filter((l) => l.key !== "clipping" || clippingOn);
 
 export const laneInfo = (k: LaneKey): LaneInfo => LANES.find((l) => l.key === k)!;
 export const isLaneKey = (v: unknown): v is LaneKey => typeof v === "string" && (LANE_KEYS as readonly string[]).includes(v);

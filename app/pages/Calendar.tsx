@@ -8,7 +8,7 @@
 // words, not a score. Times are the audience's local time.
 import { useMemo, useState, type DragEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { isLaneKey, LANES, type LaneKey } from "@shared/lanes";
+import { isLaneKey, lanesShown, type LaneKey } from "@shared/lanes";
 import { useApp } from "../state";
 import type { ClipRow, PostRow, SettingsShape } from "@shared/types";
 import { get, patch, post } from "../lib/api";
@@ -64,7 +64,7 @@ const POOL_SHOWN = 8;
 export function Calendar() {
   const [poolAll, setPoolAll] = useState(false);
   const toast = useToast();
-  const { counts } = useApp();
+  const { counts, me } = useApp();
   const settings = useLoad(() => get<SettingsShape>("/api/settings"));
   const tz = settings.data?.audience_timezone ?? "America/New_York";
   const today = ymdIn(new Date(), tz);
@@ -72,7 +72,7 @@ export function Calendar() {
   // Lanes (switch "lanes"): show one lane's posts (?lane= from the Lanes screen), or all of them.
   const [params, setParams] = useSearchParams();
   const laneParam = params.get("lane");
-  const lane: LaneKey | null = isLaneKey(laneParam) ? laneParam : null;
+  const lane: LaneKey | null = isLaneKey(laneParam) && (laneParam !== "clipping" || !!me?.clipping) ? laneParam : null;
   const inLane = (p: PostItem) => !lane || !settings.data?.upgrades?.lanes || p.lane === lane;
   const pickLane = (k: LaneKey | null) => {
     const next = new URLSearchParams(params);
@@ -350,7 +350,7 @@ export function Calendar() {
           <button type="button" className={lane ? "" : "on"} aria-pressed={!lane} onClick={() => pickLane(null)}>
             All
           </button>
-          {LANES.map((l) => (
+          {lanesShown(!!me?.clipping).map((l) => (
             <button key={l.key} type="button" className={lane === l.key ? "on" : ""} aria-pressed={lane === l.key} onClick={() => pickLane(l.key)}>
               {l.label}
             </button>

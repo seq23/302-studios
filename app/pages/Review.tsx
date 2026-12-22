@@ -19,7 +19,7 @@ import { FullVideoBody, type FullVideo } from "../components/FullVideoCard";
 import { LooksLikeLine } from "../components/LooksLikeLine";
 import type { LooksLike } from "@shared/looksLike";
 import { TEXT_LIMITS, type PlatformText, type PlatformTextKey } from "@shared/platformText";
-import { FIXES, FIX_KEYS, type FixKey } from "@shared/fixes";
+import { FIXES, fixesFor, type FixKey } from "@shared/fixes";
 import { UNDER_VOICE, UNDER_VOICE_LABEL, type UnderVoice } from "@shared/sound";
 import { PhotoReview } from "../components/PhotoReview";
 import type { SocialPostView } from "@shared/photoPosts";
@@ -41,6 +41,7 @@ export interface ReviewClip extends ClipRow {
   pending_look_name: string | null;
   rerender_error: string | null;
   source_available: boolean;
+  dump_has_photo?: boolean;
   edited_with: string | null;
   edited_with_name: string | null;
   editing_note: string | null;
@@ -848,7 +849,7 @@ function ClipCard(props: {
         {tab === "new" && props.onFix ? (
           <div className="clip-fixes" role="group" aria-label="Make this clip better" data-fixes>
             <span className="hint">Make it better (one tap, a few minutes):</span>
-            {FIX_KEYS.map((k) => (
+            {fixesFor(c.dump_has_photo !== false).map((k) => (
               <button key={k} type="button" className="btn quiet small" disabled={working} onClick={() => props.onFix!(k)} data-fix={k}>
                 {FIXES[k].label}
               </button>

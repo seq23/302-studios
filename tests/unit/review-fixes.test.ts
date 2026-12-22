@@ -3,7 +3,7 @@
 // clip (never counted as clips), words still being written, and the one-tap fixes that re-plan a
 // clip through Try another version with keys the engine reads.
 import { describe, expect, it } from "vitest";
-import { FIX_KEYS, FIXES, cleanFixes, fixWords } from "@shared/fixes";
+import { FIX_KEYS, FIXES, cleanFixes, fixesFor, fixWords } from "@shared/fixes";
 import { cutJob, groupStyles, parseCutResult, underBarReason, type AgainSpec } from "@worker/jobs/cut";
 import { harness } from "./helpers/studio-fix-env";
 
@@ -122,5 +122,16 @@ describe("Review: styles, words pending, one-tap fixes", () => {
     const card = (await h.call("GET", "/api/clips?tab=new")).json.groups[0].clips[0];
     expect(card).toMatchObject({ fixes: ["less_blur", "photo_ending"], code: "1b", versions: 1 });
     expect(card.score_reasons).toEqual(["fixed: less blur", "fixed: photo ending"]);
+    expect(card.dump_has_photo).toBe(true);
+  });
+
+  it("Make it better offers a photo ending only on a clip whose dump holds a photo", async () => {
+    expect(fixesFor(true)).toEqual([...FIX_KEYS]);
+    expect(fixesFor(false)).toEqual(FIX_KEYS.filter((k) => k !== "photo_ending"));
+    const h = await harness();
+    await h.dumpWith("dmp_s", [{ id: "ast_s", name: "a.mp4", mime: "video/mp4" }]);
+    await cutWith(h, [clip("clp_ffffffff01")]);
+    const card = (await h.call("GET", "/api/clips?tab=new")).json.groups[0].clips[0];
+    expect(card.dump_has_photo).toBe(false);
   });
 });
