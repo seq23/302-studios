@@ -17,7 +17,8 @@ import { parseJsonc } from "../../scripts/validators/studio-isolation.mjs";
 const root = path.resolve(__dirname, "../..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 const ASSETS = { fetch: async () => new Response("<!doctype html><div id=root></div>", { headers: { "content-type": "text/html" } }) };
-const envFor = (AUTH_MODE: string): Env => ({ AUTH_MODE, FAKE_SERVICES: "1", ASSETS, DB: sqliteD1().DB, APP_NAME: "Sample 1 Studio", OWNER_NAME: "", OWNER_EMAIL: "o@example.com", PUBLIC_BASE_URL: "https://w.example" }) as unknown as Env;
+// A host-accounts studio keeps its own single-creator pages; every other kind goes to 302's (see "302 studios" below).
+const envFor = (AUTH_MODE: string, extra: Record<string, string> = {}): Env => ({ STUDIO_KIND: "host-accounts", AUTH_MODE, FAKE_SERVICES: "1", ASSETS, DB: sqliteD1().DB, APP_NAME: "Sample 1 Studio", OWNER_NAME: "", OWNER_EMAIL: "o@example.com", PUBLIC_BASE_URL: "https://w.example", ...extra }) as unknown as Env;
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
 
 describe("public legal pages", () => {
@@ -38,6 +39,34 @@ describe("public legal pages", () => {
       });
     }
   }
+
+  describe("302 studios (a client, the sample, a studio with no kind) send people to 302's own pages", () => {
+    const cases: [string, Record<string, string>][] = [
+      ["a client studio", { STUDIO_KIND: "client" }],
+      ["the sample studio", { STUDIO_KIND: "client", DEMO_MODE: "1" }],
+      ["the sample studio even with a host kind", { DEMO_MODE: "1" }],
+      ["a studio with no kind", { STUDIO_KIND: "" }],
+    ];
+    for (const [who, extra] of cases) {
+      for (const [p, to] of [["/privacy", "https://my302studio.com/privacy"], ["/terms", "https://my302studio.com/terms"]]) {
+        it(`${who}: ${p} is a 302 redirect to ${to}`, async () => {
+          const res = await worker.fetch(new Request(`https://w.example${p}`, { redirect: "manual" }), envFor("code", extra), ctx);
+          expect(res.status).toBe(302);
+          expect(res.headers.get("location")).toBe(to);
+        });
+      }
+    }
+    it("a host-accounts studio keeps its own pages", async () => {
+      expect((await worker.fetch(new Request("https://w.example/privacy"), envFor("code"), ctx)).status).toBe(200);
+    });
+    it("a host studio with no owner email shows the fallback as text, never a broken mailto", async () => {
+      for (const p of ["/privacy", "/terms"]) {
+        const html = await (await worker.fetch(new Request(`https://w.example${p}`), envFor("code", { OWNER_EMAIL: "" }), ctx)).text();
+        expect(html).toContain("the studio owner");
+        expect(html).not.toContain("mailto:the studio owner");
+      }
+    });
+  });
 
   it("privacy says what it does on YouTube, that tokens are encrypted, how to revoke, and Limited Use", async () => {
     const html = await (await worker.fetch(new Request("https://w.example/privacy"), envFor("code"), ctx)).text();

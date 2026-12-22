@@ -5,14 +5,26 @@
 //                  how to disconnect and revoke, who to contact
 //   GET /terms     the short terms of use
 // Linked from the footer of every screen (app/components/Shell.tsx, app/pages/Login.tsx).
-// Guard: scripts/validators/legal-pages.mjs, tests/unit/legal-pages.test.ts, tests/e2e/legal-pages.spec.ts.
+// Guard: scripts/validators/legal-pages.mjs, tests/unit/legal-pages.test.ts, tests/e2e/legal-pages.spec.ts (client) and legal-pages-host.spec.ts.
 import { Hono } from "hono";
 import type { Env, Vars } from "../env";
 
 export const legal = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 import { ownerEmail } from "../lib/auth";
+import { hostAccounts } from "../lib/hostKeys";
 import { kitName } from "./mediakit";
+
+/** 302's own public pages: the legal home of every 302 client studio and the sample studio. */
+export const PRIVACY_302 = "https://my302studio.com/privacy";
+export const TERMS_302 = "https://my302studio.com/terms";
+/**
+ * Whose pages a studio shows. Anything but a host-accounts studio (a 302 client, the sample studio, a studio with no
+ * kind) is run by 302 Digital Advisory LLC, so its /privacy and /terms are 302's pages, not this single-creator copy.
+ */
+export const uses302Legal = (env: Pick<Env, "STUDIO_KIND" | "DEMO_MODE">): boolean => env.DEMO_MODE === "1" || !hostAccounts(env);
+/** An address becomes a mailto link; the fallback words ("the studio owner") stay plain text, never a broken link. */
+const contactLink = (contact: string): string => (contact.includes("@") ? `<a href="mailto:${contact}">${contact}</a>` : contact);
 
 /** Who to write to about privacy, the terms or the data: the studio's own owner (claimed or registry address). */
 export async function legalContact(env: Env): Promise<string> {
@@ -51,14 +63,14 @@ function page(app: string, title: string, body: string, contact: string, owner: 
 <main>
 ${body}
 <footer>
-  <a href="/">${app}</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="mailto:${contact}">${contact}</a>
+  <a href="/">${app}</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>${contactLink(contact)}
 </footer>
 </main>
 </body>
 </html>`;
 }
 
-export const privacyHtml = (app: string, owner: string, contact: string, demo = false): string =>
+export const privacyHtml = (app: string, owner: string, contact: string): string =>
   page(
   app,
   "Privacy policy",
@@ -66,10 +78,7 @@ export const privacyHtml = (app: string, owner: string, contact: string, demo = 
 <p class="updated">${app} · last updated ${LEGAL_UPDATED}</p>
 <p>${app} is a private dashboard that ${owner} uses to turn her own videos into posts and
 to put her full-length videos on her own YouTube channel. It has one user: ${owner}. It is not sold,
-it shows no ads, and it never sells or shares anyone's data.</p>${
-    demo ? `
-<p><strong>The sample studio collects nothing you type.</strong> It is a pretend studio with made-up people, numbers and brands; what you click is not tied to you, and it is reset every hour.</p>` : ""
-  }
+it shows no ads, and it never sells or shares anyone's data.</p>
 
 <h2>What it reads and does on YouTube</h2>
 <p>Only when ${owner} taps <strong>Connect YouTube</strong> and allows it on Google's own page, the
@@ -121,7 +130,7 @@ only what that feature needs. Each connection can be removed on the Connect scre
 </ul>
 
 <h2>Contact</h2>
-<p>Questions or a request to delete data: <a href="mailto:${contact}">${contact}</a>.</p>`,
+<p>Questions or a request to delete data: ${contactLink(contact)}.</p>`,
   contact,
   owner,
 );
@@ -161,12 +170,12 @@ what to do. It is not liable for anything those services do.</p>
 
 <h2>Changes and contact</h2>
 <p>These terms may change; the date above says when. Questions:
-<a href="mailto:${contact}">${contact}</a>.</p>`,
+${contactLink(contact)}.</p>`,
   contact,
   owner,
 );
 
 const HEADERS = { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" };
 
-legal.get("/privacy", async (c) => c.body(privacyHtml(c.env.APP_NAME, kitName(c.env), await legalContact(c.env), c.env.DEMO_MODE === "1"), 200, HEADERS));
-legal.get("/terms", async (c) => c.body(termsHtml(c.env.APP_NAME, kitName(c.env), await legalContact(c.env)), 200, HEADERS));
+legal.get("/privacy", async (c) => uses302Legal(c.env) ? c.redirect(PRIVACY_302, 302) : c.body(privacyHtml(c.env.APP_NAME, kitName(c.env), await legalContact(c.env)), 200, HEADERS));
+legal.get("/terms", async (c) => uses302Legal(c.env) ? c.redirect(TERMS_302, 302) : c.body(termsHtml(c.env.APP_NAME, kitName(c.env), await legalContact(c.env)), 200, HEADERS));
