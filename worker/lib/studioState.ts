@@ -108,3 +108,95 @@ export async function pausedGate(c: Context<{ Bindings: Env }>, next: Next): Pro
   }
   await next();
 }
+
+/**
+ * The rows a newly made studio holds once its migrations have run (tests/unit/team-reset.test.ts proves this
+ * list equals a fresh migrated database, so a new seed in a migration fails that test until it is added here).
+ */
+export const FRESH_SETTINGS: [string, string][] = [
+  ["weekly_caps", '{"tiktok":10,"instagram":7,"youtube":5}'],
+  ["hard_cap_per_channel", "10"],
+  ["runway_threshold_weeks", "2"],
+  ["notify_emails", "[]"],
+  ["posting_slots_source", '"research"'],
+  ["features", '{"voice":true,"deeper_research":true,"weekly_recap":true,"help_ask":true}'],
+  ["recycle_cooldown_days", "90"],
+  ["helper_email", "null"],
+  ["voice_engine_preference", '"premium_when_available"'],
+  ["editing", '{"looks_off":[],"captions":true,"end_card":true,"music":false,"editors":{"cut_from_source":"built-in","caption":"built-in","enhance":"built-in"}}'],
+  ["marketplaces_joined", "[]"],
+  ["tidy", '{"on":true}'],
+];
+const KEEP_TABLES = new Set(["d1_migrations", "schema_version"]);
+/** Only a file whose name starts with this was a 302 test upload; anything else is a client's. */
+export const TEST_FILE_PREFIX = "TEST-";
+
+/** Why this studio cannot go back to an unclaimed slot, or null when it can. Reads only. */
+export async function realUse(env: Env): Promise<string | null> {
+  if (env.DEMO_MODE === "1") return "This is the sample studio: it has no owner to reset.";
+  if (env.FILES_PLACE === "own") return "This studio keeps its files in the client's own storage; 302 cannot empty it.";
+  const db = env.DB;
+  const posted = (await db.prepare("SELECT COUNT(*) AS n FROM posts WHERE status IN ('posted', 'in_buffer')").first<{ n: number }>())?.n ?? 0;
+  if (posted) return "This studio has posted (or queued) to a real account: it has been used for real.";
+  const linked = (await db.prepare("SELECT COUNT(*) AS n FROM connections WHERE status = 'ok'").first<{ n: number }>())?.n ?? 0;
+  if (linked) return "This studio has a connected account: it has been used for real.";
+  for (const t of await userTables(db)) {
+    const cols = (await db.prepare(`PRAGMA table_info("${t}")`).all<{ name: string }>()).results ?? [];
+    if (!cols.some((c) => c.name === "file_name")) continue;
+    const other = (await db.prepare(`SELECT COUNT(*) AS n FROM "${t}" WHERE file_name NOT GLOB ?`).bind(`${TEST_FILE_PREFIX}*`).first<{ n: number }>())?.n ?? 0;
+    if (other) return `This studio holds files that are not 302 test files (names not starting ${TEST_FILE_PREFIX}): it has been used for real.`;
+  }
+  return null;
+}
+
+export interface ResetResult {
+  ok: boolean;
+  why?: string;
+  files: number;
+  leftTables: string[];
+}
+
+/**
+ * Back to a new, unclaimed slot (owner's ask 22 Dec 2026): a client studio used only for 302's own tests loses
+ * its owner, sessions, invites, every row and every file in 302's storage, and gets the rows a new studio
+ * starts with. Refused for the sample studio and for any studio with real use (realUse). The next owner
+ * claims it with a fresh invite (npm run studio:invite <slug>).
+ */
+export async function resetUnclaimed(env: Env): Promise<ResetResult> {
+  const out: ResetResult = { ok: false, files: 0, leftTables: [] };
+  const why = await realUse(env);
+  if (why) return { ...out, why };
+  let cursor: string | undefined;
+  do {
+    const page = await env.FILES.list({ cursor, limit: 1000 });
+    const keys = page.objects.map((o) => o.key);
+    if (keys.length) await env.FILES.delete(keys);
+    out.files += keys.length;
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  let left = (await userTables(env.DB)).filter((t) => !KEEP_TABLES.has(t));
+  for (let pass = 0; pass < 4 && left.length; pass++) {
+    const still: string[] = [];
+    for (const t of left) {
+      try {
+        await env.DB.prepare(`DELETE FROM "${t}"`).run();
+      } catch {
+        still.push(t);
+      }
+    }
+    left = still;
+  }
+  if (left.length) {
+    log.warn("team.reset.partial", { left: left.length });
+    return { ...out, why: "Some records could not be emptied yet; run the reset again.", leftTables: left };
+  }
+  await env.DB.batch([
+    ...FRESH_SETTINGS.map(([k, v]) => env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?)").bind(k, v)),
+    env.DB.prepare("INSERT INTO voice (id, enabled) VALUES (1, 0)"),
+    env.DB.prepare("INSERT INTO media_kit (id) VALUES (1)"),
+    env.DB.prepare("INSERT INTO kit_slugs (slug) SELECT public_slug FROM media_kit WHERE id = 1"),
+  ]);
+  cache = null;
+  log.info("team.reset.done", { files: out.files });
+  return { ...out, ok: true };
+}

@@ -4,7 +4,7 @@
 import { Hono } from "hono";
 import type { Env, Vars } from "../env";
 import { teamVerify } from "../../shared/teamSign";
-import { DELETE_DAYS, NOT_EXPORTED, SECRET_COLUMN, setStudioState, studioState, userTables } from "../lib/studioState";
+import { DELETE_DAYS, NOT_EXPORTED, resetUnclaimed, SECRET_COLUMN, setStudioState, studioState, userTables } from "../lib/studioState";
 import { studioSlug } from "../env";
 import { log } from "../lib/log";
 
@@ -81,6 +81,14 @@ team.post("/delete", async (c) => {
   const at = new Date(Date.now() + DELETE_DAYS * 86_400_000).toISOString();
   log.info("team.delete.set", {});
   return c.json({ ok: true, state: await setStudioState(c.env.DB, { paused: true, deleteAt: at }) });
+});
+
+/** Back to an unclaimed slot: only a client studio used for 302's own tests (lib/studioState.ts resetUnclaimed). */
+team.post("/reset", async (c) => {
+  const r = await resetUnclaimed(c.env);
+  if (!r.ok) return c.json({ error: r.why ?? "That did not work." }, 409);
+  log.info("team.reset", { files: r.files });
+  return c.json({ ok: true, files: r.files });
 });
 
 /** Everything the studio holds, as JSON: every table's rows (no logins, codes or keys) and the list of files. */
