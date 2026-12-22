@@ -6,7 +6,8 @@
 //   3 days before:  the same, "in 3 days"
 //   when cleared:   "Your originals were cleared" (her clips, covers and posts are untouched)
 //
-// Never cleared: a dump she kept (dumps.originals_kept), a dump still being cut or with a cut job
+// Never cleared: anything on her own storage while Keep my originals is on (Settings, on by default; 21 Dec 2026),
+// a dump she kept (dumps.originals_kept), a dump still being cut or with a cut job
 // queued or running, or anything whose warning did not go out. NAMED STOP: when the studio's email
 // is not set up (practice mode) no warning can reach her, so nothing is cleared and the "File
 // clean-up" light says so (fix guide setup-email). One OUTPUT line per run.
@@ -24,6 +25,7 @@ import { newId } from "./ids";
 import { log } from "./log";
 import { practice } from "./practice";
 import { readSettings } from "../routes/settings";
+import { readKeepOriginals } from "./creatorSettings";
 import { emailFrame, sendEmail } from "../services/email";
 import { originalsToken, retentionStep, type RetentionDump, type RetentionRule } from "../domain/retention";
 import { filesPlace, HOST_STORAGE } from "../domain/tidy";
@@ -64,7 +66,7 @@ export async function warningEmail(env: Env, days: 14 | 3, dumps: (DumpFacts & {
       `Your studio's storage is shared, so it clears original uploads ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made, or ${HOST_STORAGE.rawAfterUploadDays} days after upload, whichever comes first.`,
       ...dumps.map((d) => `${dumpWords(d, tz)}. Clears ${dayWords(d.clears, tz)}.`),
       "Your clips stay. Only the original uploads go.",
-      "Want them? Open your files to download them. To keep originals in your studio for longer, add your own storage in Settings → Storage (Cloudflare R2 is free up to 10 GB).",
+      "Want them? Open your files to download them. To keep originals in your studio for longer, add your own storage in Settings → Storage (free Backblaze B2 holds 10 GB).",
     ];
     return { subject: `Your original files clear ${dayWords(first, tz)}`, ...emailFrame(`Your original files clear ${dayWords(first, tz)}`, lines, { label: "Open my files", url }) };
   }
@@ -135,7 +137,10 @@ export async function originalsRetention(env: Env, now = new Date()): Promise<Re
   const tz = settings.audience_timezone || env.AUDIENCE_TIMEZONE || "America/New_York";
   // Named stop (her own storage only): with no studio email her warnings cannot reach her, so nothing of hers is cleared.
   const canTell = fakeServices(env) || !practice(env, "resend");
-  const steps = results.map((d) => ({ d, r: rule(d), s: retentionStep(d, now, rule(d), canTell) }));
+  // Keep my originals (on by default, Settings): on her OWN storage nothing is warned about or cleared. Shared/host storage
+  // keeps its rule. Retention only ever skips deletes, so an unreadable switch reads as on.
+  const keepOwn = await readKeepOriginals(env);
+  const steps = results.map((d) => ({ d, r: rule(d), s: keepOwn && rule(d) === "own" ? ({ do: "none", why: "kept" } as const) : retentionStep(d, now, rule(d), canTell) }));
   const ownDue = steps.filter((x) => x.r === "own" && x.s.do !== "none");
   const due = steps.filter((x) => x.s.do !== "none" && (canTell || x.r === "shared"));
   if (ownDue.length && !canTell) out.paused = true;
@@ -145,7 +150,7 @@ export async function originalsRetention(env: Env, now = new Date()): Promise<Re
     if (!batch.length) continue;
     const batchId = newId("fnb");
     const mail = await warningEmail(env, days, batch, batchId, tz, r);
-    const sent = await sendEmail(env, { kind: "heads_up", to: settings.notify_emails, subject: mail.subject, html: mail.html, text: mail.text, refId: batchId });
+    const sent = await sendEmail(env, { kind: "heads_up", to: settings.notify_emails, subject: mail.subject, html: mail.html, text: mail.text, refId: batchId, urgent: days === 3 });
     // Only a warning that went out counts; without it nothing clears (tried again tomorrow).
     if (!sent.ok) continue;
     await env.DB.batch(batch.map((d) => env.DB.prepare("INSERT OR IGNORE INTO file_notices (dump_id, stage, batch_id, sent_at) VALUES (?, ?, ?, ?)").bind(d.id, String(days), batchId, at)));
@@ -155,6 +160,9 @@ export async function originalsRetention(env: Env, now = new Date()): Promise<Re
   const clear = due.filter((x) => x.s.do === "clear").map((x) => x.d);
   const cleared: DumpFacts[] = [];
   for (const d of clear) {
+    // A last warning still waiting in the digest queue (its email failed) has not reached her: the files stay.
+    const untold = await env.DB.prepare("SELECT 1 AS x FROM file_notices n JOIN digest_items i ON i.ref_id = n.batch_id WHERE n.dump_id = ? AND n.stage = '3' AND i.digest_id IS NULL").bind(d.id).first();
+    if (untold) continue;
     const { results: found } = await env.DB.prepare("SELECT id, r2_key, size_bytes FROM assets WHERE dump_id = ? AND upload_status = 'uploaded' AND raw_deleted_at IS NULL").bind(d.id).all<{ id: string; r2_key: string; size_bytes: number }>();
     // Never a file that sits only in a bucket she used before (hers, read-only), nor one in her bucket that did not answer.
     const assets: typeof found = [];

@@ -6,7 +6,7 @@ last_checked: 2026-11-21
 keywords: storage, space, 10 gb, full, how long, deleted, kept, keep, clips disappear, old clips, free space, meter
 ---
 
-Your studio keeps your files either on the studio's shared storage (a small share, where files rotate out often) or in your own storage (Cloudflare R2 is free up to 10 GB). It stays under its limit by clearing files you no longer need, and it always warns you first before anything you have not posted goes.
+Your studio keeps its files in your own storage (Backblaze B2 is free up to 10 GB and asks for no card). Files that were on the old shared storage keep opening, and Move my files copies them to yours. It stays under its limit by clearing files you no longer need, and it always warns you first before anything you have not posted goes.
 
 ## The storage meter
 
@@ -22,7 +22,7 @@ Your studio keeps your files either on the studio's shared storage (a small shar
 <!-- route: /settings -->
 <!-- target: .storage-kinds -->
 
-Each kind of file says how long it is kept. Posted clips: 30 days after posting. Originals on shared storage: 7 days after their clips are made (14 after upload at most). In your own storage: 30 days, with emails before (Download all, or Keep them). Media-kit clips and approved clips waiting to post: always kept.
+Each kind of file says how long it is kept. Posted clips: 30 days after posting. Originals on shared storage: 7 days after their clips are made (14 after upload at most). In your own storage: your originals are kept and never cleared while **Keep my originals** is on in Settings (it is on unless you turn it off). Turn it off and they go 30 days after they are cut, with emails before (Download all, or Keep them). Media-kit clips and approved clips waiting to post: always kept.
 
 ## Clips you never reviewed
 
@@ -46,7 +46,7 @@ The dashboard measures every day on its own. **Measure now** checks this minute,
 <!-- route: /dump -->
 <!-- target: [data-free-space] -->
 
-The Add screen shows how much space is free before you upload. Need more? See **Use your own storage**.
+The Add screen shows how much space is free before you upload. Need more? See **Connect your own storage**.
 
 ## Did this work?
 

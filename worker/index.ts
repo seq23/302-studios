@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import type { Env, Vars } from "./env";
 import { envName, fakeServices, studioSlug } from "./env";
 import { hydrate, practice } from "./lib/practice";
-import { OWN_STORAGE_NEEDED_WORDS } from "./services/s3files";
+import { OWN_STORAGE_NEEDED_WORDS, STORAGE_UNSURE_WORDS } from "./services/s3files";
 import { drainPracticeJobs } from "./services/github";
 import { log, safeError } from "./lib/log";
 import { canonicalRedirect } from "./lib/canonical-host";
@@ -41,6 +41,7 @@ import { legal } from "./routes/legal";
 import { photos } from "./routes/photos";
 import { skipPage } from "./routes/skip";
 import { sentLinks } from "./routes/sentLinks";
+import { go } from "./routes/go";
 import { originals } from "./routes/originals";
 import { whatsNew } from "./routes/whatsNew";
 import { lanes } from "./routes/lanes";
@@ -101,6 +102,7 @@ app.route("/api/work", work);
 app.route("/api/brand-examples", brandExamples);
 app.route("/skip", skipPage);
 app.route("/sent", sentLinks);
+app.route("/go", go);
 app.route("/originals", originals);
 app.route("/kit", kitPage);
 app.route("/", legal);
@@ -112,7 +114,7 @@ app.notFound((c) => {
 
 app.onError((err, c) => {
   // A studio with no storage of its own and no share of the host's (Hadiyah): a calm answer, never a 500.
-  if (err.name === "OwnStorageNeeded") return c.json({ error: OWN_STORAGE_NEEDED_WORDS, fix_guide: "own-storage" }, 409);
+  if (err.name === "OwnStorageNeeded") return c.json({ error: c.env.FILES_UNSURE === "1" ? STORAGE_UNSURE_WORDS : OWN_STORAGE_NEEDED_WORDS, fix_guide: "own-storage" }, 409);
   log.error("unhandled", { name: err.name, message: safeError(err), path: c.req.path.split("/").slice(0, 3).join("/") });
   return c.json({ error: "Something went wrong on our side. Try again in a moment.", fix_guide: "i-didnt-get-an-email" }, 500);
 });

@@ -2,7 +2,7 @@
 // stored there… in the studios u can add a section where creators can add their own storage", and
 // "im fine wth mercedes and sheila stuff being stored for a while but it needs to rotate out often
 // and keep my storage way below free max".
-//   - the registry's host shares: at most 1.5 GB a studio, all under 4 GB, Hadiyah none
+//   - the registry's host shares: zero in every studio (owner, 21 Dec 2026); the old caps stay for tests only
 //   - a studio with no share and no storage of its own writes NOTHING to the host (HostReadOnly)
 //   - an upload past the share is refused with a pointer to Use your own storage
 //   - originals on the shared storage clear 7 days after their clips or 14 days after upload
@@ -12,7 +12,7 @@ import { readdirSync } from "node:fs";
 import path from "node:path";
 import { Hono } from "hono";
 import type { Env } from "@worker/env";
-import { HOST_STORAGE, hostCapBytes } from "@worker/domain/tidy";
+import { hostCapBytes } from "@worker/domain/tidy";
 import { clearDate, retentionStep, type RetentionDump } from "@worker/domain/retention";
 import { originalsRetention } from "@worker/lib/retention";
 import { enforceBudget, measureStorage, storageReport, uploadRefusal } from "@worker/lib/storage";
@@ -38,18 +38,15 @@ const root = path.resolve(__dirname, "../..");
 const registry = () => fixtureStudioFiles().map((f) => fixtureStudioRaw(f.replace(/\.json$/, "")) as { slug: string; hostStorageGb?: number });
 
 describe("the host's storage shares (registry)", () => {
-  it("every studio names its share; each at most 1.5 GB, all together under 4 GB; a client studio has none; each env carries its own", () => {
+  it("every studio's host share is ZERO (owner, 21 Dec 2026: \"all studios should have to connect their own storage\"); each env carries it", () => {
     const studios = registry();
     expect(studios.length).toBeGreaterThan(3);
-    const cfg = fixtureWrangler();
+    const cfg: string = fixtureWrangler();
     for (const s of studios) {
-      expect(typeof s.hostStorageGb, s.slug).toBe("number");
-      expect(s.hostStorageGb!).toBeGreaterThanOrEqual(0);
-      expect(s.hostStorageGb!).toBeLessThanOrEqual(HOST_STORAGE.maxStudioGb);
-      expect(cfg).toContain(`"HOST_STORAGE_GB": "${s.hostStorageGb}"`);
+      expect(s.hostStorageGb, s.slug).toBe(0);
+      expect(cfg).toContain(`"HOST_STORAGE_GB": "0"`);
     }
-    expect(studios.reduce((n, s) => n + s.hostStorageGb!, 0)).toBeLessThan(HOST_STORAGE.totalGb);
-    expect(studios.find((s) => s.slug === "sample3")!.hostStorageGb).toBe(0);
+    expect(cfg).not.toMatch(/"HOST_STORAGE_GB": "(?!0")/);
   });
 
   it("the share in bytes: never above 1.5 GB whatever the var says; 0 and nonsense are none", () => {
@@ -83,7 +80,7 @@ describe("a studio with no host share and no storage of its own (Hadiyah)", () =
     expect(h.one<{ n: number }>("SELECT COUNT(*) AS n FROM assets").n).toBe(0);
     expect((await h.r2.FILES.list()).objects).toHaveLength(0);
     const meter = await storageReport(h.env);
-    expect(meter).toMatchObject({ place: "none", limit_bytes: 0, line: "No storage yet: add your own to upload" });
+    expect(meter).toMatchObject({ place: "none", limit_bytes: 0, line: "No storage connected yet: connect yours to upload" });
     // the clean-up has nothing of hers to clear and never deletes from the host's bucket
     await h.r2.FILES.put("raw/dmp_old/ast_1", new Uint8Array(10));
     expect(await originalsRetention(h.env)).toMatchObject({ checked: 0, cleared_files: 0 });

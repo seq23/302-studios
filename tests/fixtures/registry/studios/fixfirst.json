@@ -43,7 +43,7 @@
     "STUDIO_EMAIL_FROM": "studio-file:STUDIO_EMAIL_FROM"
   },
   "aiBudget": 0,
-  "hostStorageGb": 0.5,
+  "hostStorageGb": 0,
   "upgrades": {
     "pausePosting": true,
     "bulkCalendar": true,

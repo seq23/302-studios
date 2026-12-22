@@ -16,7 +16,8 @@ import { briefInUseNotice, monthlyBriefRefresh, weeklyBriefAdjust } from "./brie
 import { monthlyNicheRefresh } from "../lib/niche";
 import { pollEditorJobs } from "../lib/editorJobs";
 import { dailyBrandRefresh } from "./deals";
-import { dailyClipping } from "../lib/clipping";
+import { dailyClipping, retryUnreadDiscovery } from "../lib/clipping";
+import { readPostViews } from "../lib/postViews";
 import { refreshPublicStats } from "../lib/publicStats";
 import { youtubeDirectSync } from "../lib/youtubeDirect";
 import { photoPostsTick, photoStopLights } from "../lib/photoPosts";
@@ -27,7 +28,7 @@ import { sendIdleDumps, sendWaitingDumps } from "../routes/dumps";
 import { autoRedoSweep } from "../lib/autoRedo";
 import { redoBadVoiceOvers } from "../lib/autoVoice";
 import { sentDigestTick } from "../lib/sentDigest";
-import { digestTick, stoppedTick } from "../lib/digest";
+import { digestTick } from "../lib/digest";
 
 /**
  * The "Last <lane> run" note: "OK · Wed, Oct 7, 1:00 PM" in her audience time zone, the same parts
@@ -69,8 +70,7 @@ export async function runCron(env: Env, cron: string): Promise<void> {
       await photoStopLights(env);
       // The sent-out email: from 7 PM Central, once a day, what Do it for me posted (worker/lib/sentDigest.ts).
       await sentDigestTick(env).catch(() => log.warn("cron.sent_digest_failed"));
-      // One digest (per-studio switch emailDigest): "Posting stopped" at most hourly, the day's digest at her hour.
-      await stoppedTick(env).catch(() => log.warn("cron.stopped_digest_failed"));
+      // One digest (per-studio switch emailDigest): the day's one email at her hour; "Posting stopped" joins it.
       await digestTick(env).catch(() => log.warn("cron.digest_failed"));
       // Setup runs by itself and holds nothing (worker/lib/setupWait.ts): a profile with no brief on
       // the way gets one, a brief just written is put to use, and any upload still waiting goes
@@ -84,6 +84,8 @@ export async function runCron(env: Env, cron: string): Promise<void> {
       await wordsPass(env).catch(() => log.warn("cron.words_failed"));
       // Uploads waiting because no AI model could look at the videos are tried again (named stop, worker/jobs/cut.ts).
       await retryWaitingCuts(env).catch(() => log.warn("cron.model_wait_failed"));
+      // Campaigns no free model could read yet are tried again later the same day, never dropped (worker/lib/clipping.ts).
+      await retryUnreadDiscovery(env).catch(() => log.warn("cron.unread_retry_failed"));
       // A cut's follow-on (light, email, editors, voice overs) left over after its callback answered.
       await finishPendingCuts(env).catch(() => log.warn("cron.cut_follow_on_failed"));
       // Held clips are redone on their own, never asking her (owner, 23 Oct 2026; worker/lib/autoRedo.ts).
@@ -103,6 +105,8 @@ export async function runCron(env: Env, cron: string): Promise<void> {
       await dailyBrandRefresh(env);
       // Clipping: re-score by the clock and find campaigns (only while its switch is on; worker/lib/clipping.ts).
       await dailyClipping(env).catch(() => log.warn("cron.clipping_failed"));
+      // View counts for what went out through Buffer, read once a day (worker/lib/postViews.ts).
+      await readPostViews(env).catch(() => log.warn("cron.post_views_failed"));
     } else if (lane === "weekly") {
       await weekly(env);
       await weeklyBriefAdjust(env);

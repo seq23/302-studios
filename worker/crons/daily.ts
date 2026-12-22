@@ -14,6 +14,7 @@ import { recheckElevenLabs } from "../lib/premiumVoice";
 import { fullVideoRetention } from "../lib/fullVideo";
 import { clipFileRules, enforceBudget, measureStorage, storageHealth, tidyDaily } from "../lib/storage";
 import { CLIP_RETENTION_AFTER_POST_DAYS, TIME_TO_DUMP_REPEAT_DAYS } from "@shared/constants";
+import { continueMove } from "../lib/moveFiles";
 import { originalsRetention, RETENTION_LIGHT } from "../lib/retention";
 
 export async function dailyMaintenance(env: Env): Promise<void> {
@@ -33,6 +34,8 @@ export async function dailyMaintenance(env: Env): Promise<void> {
   await clipFileRules(env);
   await enforceBudget(env);
   await storageHealth(env);
+  // A "Move my files" she started carries on by itself, a few files a day at least; it never starts one.
+  await continueMove(env).catch((e) => log.error("move.daily_failed", { err: e instanceof Error ? e.name : "error" }));
   await tidyDaily(env);
   // Email + job runner + clip cutting lights exist from the first day, before any hourly run.
   await serviceHealthRows(env);
@@ -41,7 +44,7 @@ export async function dailyMaintenance(env: Env): Promise<void> {
   await recheckElevenLabs(env);
 }
 
-async function supplyMonitor(env: Env) {
+export async function supplyMonitor(env: Env) {
   const s = await readSettings(env);
   const approved = (await env.DB.prepare("SELECT COUNT(*) AS n FROM clips WHERE status = 'approved' AND id NOT IN (SELECT clip_id FROM posts WHERE status IN ('posted','in_buffer','planned'))").first<{ n: number }>())?.n ?? 0;
   const low = runwayLow(approved, s.weekly_caps, s.runway_threshold_weeks);
@@ -49,10 +52,12 @@ async function supplyMonitor(env: Env) {
   await setHealth(env.DB, "Runway", low ? "yellow" : "green", `${Number.isFinite(weeks) ? weeks : "∞"} weeks of approved clips`, low ? "dump-new-footage" : null);
   if (!low) return;
 
-  // Repeat every 3 days until a dump arrives; a dump newer than the last email resets it.
+  // At most every 3 days, and only after a dump since the last one (21 Dec 2026: an idle studio got it again and again).
   const last = await env.DB.prepare("SELECT sent_at FROM emails_sent WHERE kind = 'time_to_dump' ORDER BY sent_at DESC LIMIT 1").first<{ sent_at: string }>();
   const lastDump = await env.DB.prepare("SELECT created_at FROM dumps WHERE status != 'uploading' ORDER BY created_at DESC LIMIT 1").first<{ created_at: string }>();
   if (last && new Date(last.sent_at).getTime() > Date.now() - TIME_TO_DUMP_REPEAT_DAYS * 86400_000) return;
+  // An idle studio is nudged once, never again: only a dump since the last nudge (still low after cutting) earns another.
+  if (last && !(lastDump && lastDump.created_at > last.sent_at)) return;
   if (last && lastDump && lastDump.created_at > last.sent_at) {
     // she dumped since the last nag: only nag again if still low after cutting
     const cutting = await env.DB.prepare("SELECT COUNT(*) AS n FROM dumps WHERE status IN ('queued','cutting','ready')").first<{ n: number }>();

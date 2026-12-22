@@ -33,6 +33,8 @@ export interface Me {
   clipsStudioUrl?: string;
   /** Campaign links, submissions and the earnings ledger on the Clipping tab (upgrade clipBusiness). */
   clipBusiness?: boolean;
+  /** "Words I use" (Settings): business (default) or creator. Changes only Start's facts line, its price-list word and the Client Brain nav label. */
+  wording?: "business" | "creator";
 }
 
 export interface Features {
@@ -103,7 +105,7 @@ export interface HomeYoutubeCard {
 }
 
 export type HomeNotice =
-  | { key: string; kind: "profile" | "brief" }
+  | { key: string; kind: "profile" | "brief" | "connect_storage" }
   | { key: string; kind: "storage"; light: "yellow" | "red"; line: string }
   | ({ kind: "clearing" } & ClearingSoon)
   | { key: string; kind: "youtube"; card: HomeYoutubeCard };
@@ -169,6 +171,20 @@ export interface StorageKindView {
   rule: string;
 }
 
+/** Move my files: how far the copy to her own storage is (worker/lib/moveFiles.ts). */
+export interface MoveView {
+  state: "not_started" | "working" | "done" | "stuck";
+  total: number;
+  verified: number;
+  left: number;
+  failed: number;
+  gone: number;
+  bytes_total: number;
+  bytes_verified: number;
+  error: string | null;
+  old_copies_untouched: true;
+}
+
 export interface StorageView {
   /** where new files go: her own storage, the studio host's shared storage, or nowhere yet (worker/lib/storage.ts) */
   place: "own" | "host" | "none";
@@ -224,6 +240,9 @@ export interface ClipRow {
   status: "draft" | "approved" | "rejected" | "deleted";
   reject_reason: string | null;
   paid_partnership: boolean;
+  /** Her own caption per platform (null = every platform sends the shared caption), and the link her post points to (null = the studio's link). */
+  platform_text: import("./platformText").PlatformText | null;
+  link: string | null;
   hidden: boolean;
   created_at: string;
   media_url: string;
@@ -267,13 +286,21 @@ export interface SettingsShape {
   posting_on: boolean;
   /** The brand's approved hashtags (upgrades.postCheck). Empty = any tag that is not generic. */
   approved_hashtags: string[];
-  /** The one digest email (upgrades.emailDigest): the local hour it goes, and every day or Mondays only. */
+  /** The one digest email (upgrades.emailDigest): the local hour it goes, and Mondays (the default) or every day. */
   digest_hour: number;
   digest_days: "daily" | "monday";
   /** Long YouTube videos (upgrades.longEdit): edited or whole, and whether a hook starts them. */
   long_edit: import("./longEdit").LongEditChoice;
   /** Voice-overs (upgrades.voiceWhenChosen): added on their own, or offered in Review. "auto" without the upgrade. */
   voice_mode: import("./voiceMode").VoiceMode;
+  /** How brands pay her, printed on invoices ("" until she says; shared/creatorSettings.ts). */
+  pay_how: string;
+  /** Keep my originals (on by default): her own storage's originals are never cleared. */
+  keep_originals: boolean;
+  /** Creator or business words on Start and the nav. */
+  wording: import("./creatorSettings").Wording;
+  /** YouTube category id her videos go out under (default "26"). */
+  youtube_category: string;
 }
 
 export interface ConnectionView {
