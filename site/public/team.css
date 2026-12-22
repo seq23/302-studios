@@ -71,3 +71,4 @@ summary::-webkit-details-marker{display:none}
   body.in .thead{display:none}
   .tmain{padding-top:24px}
 }
+.hint{font-size:14px;color:var(--soft);margin:0 0 4px}

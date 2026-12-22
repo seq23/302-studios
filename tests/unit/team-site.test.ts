@@ -213,9 +213,14 @@ describe("pages behind login", () => {
 });
 
 describe("origin check", () => {
+  it("the pages send a referrer policy that lets the browser attach Origin to our own form posts (no-referrer makes Chrome send Origin: null and locks everyone out)", async () => {
+    const r = await call("GET", "/team");
+    expect(r.headers.get("referrer-policy")).toBe("same-origin");
+  });
+
   it("refuses a POST with no or a foreign Origin, and changes nothing", async () => {
     const cookie = await login(O1);
-    for (const origin of [null, "https://evil.example"]) {
+    for (const origin of [null, "null", "https://evil.example"]) {
       const r = await call("POST", "/team/admin/add", { email: "new@example.test", role: "member" }, { cookie, origin });
       expect(r.status).toBe(403);
     }
@@ -269,6 +274,15 @@ describe("admin", () => {
     expect(outbox.length).toBe(n);
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM team_sessions WHERE email = 'gone@example.test'").get()).toEqual({ n: 0 });
     expect(audit().filter((a) => a.action === "remove")).toHaveLength(1);
+  });
+
+  it("a removed member's session is dead even if the session row was never deleted (the join checks it)", async () => {
+    const owner = await login(O1);
+    await call("POST", "/team/admin/add", { email: "ghost@example.test", role: "member" }, { cookie: owner });
+    const ghost = await login("ghost@example.test");
+    db.raw.prepare("UPDATE team_members SET removed_at = '2026-01-01T00:00:00.000Z' WHERE email = ?").run("ghost@example.test");
+    expect((db.raw.prepare("SELECT COUNT(*) AS n FROM team_sessions WHERE email = ?").get("ghost@example.test") as { n: number }).n).toBe(1);
+    expect((await call("GET", "/team/plan", null, { cookie: ghost })).status).toBe(401);
   });
 
   it("a code minted before removal does not log them in", async () => {

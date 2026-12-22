@@ -75,7 +75,7 @@ export function messagePage(title: string, text: string): string {
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Chicago" });
-const ACTION: Record<string, string> = { seed: "started the team with", add: "added", remove: "removed", role: "changed the role of", login: "logged in:" };
+const ACTION: Record<string, string> = { seed: "started the team with", add: "added", remove: "removed", role: "changed the role of", login: "logged in" };
 
 export function adminPage(user: { email: string; role: Role }, members: Member[], audit: AuditRow[], flashKey?: string): string {
   const owners = members.filter((m) => m.role === "owner").length;
@@ -104,12 +104,13 @@ export function adminPage(user: { email: string; role: Role }, members: Member[]
 <label for="aemail">Email</label>
 <input id="aemail" name="email" type="email" inputmode="email" autocapitalize="none" required>
 <label for="arole">Role</label>
-<select id="arole" name="role"><option value="member" selected>Member: reads Plan and Costs</option><option value="owner">Owner: also manages the team</option></select>
+<select id="arole" name="role"><option value="member" selected>Member</option><option value="owner">Owner</option></select>
+<p class="hint">A member reads Plan and Costs. An owner also manages the team.</p>
 <button class="btn" type="submit">Add</button>
 </form>
 <h2>${members.length} of ${TEAM_CAP} on the team</h2>
 <ul class="rows">${rows}</ul>
-<h2>Recent changes</h2>
+<h2>Recent activity</h2>
 <ul class="log">${log}</ul>`,
     user,
     "admin",
