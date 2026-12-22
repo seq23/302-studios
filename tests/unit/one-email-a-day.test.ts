@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "@worker/env";
 import { sqliteD1 } from "./helpers/sqlite-d1";
+import { fixtureStudioFiles, fixtureStudioRaw } from "./helpers/registry";
 import { UPGRADE_KEYS } from "@shared/upgrades";
 import { resendRefusal, scrubRefusal, sendEmail } from "@worker/services/email";
 import { digestTick, expireStale, MAX_ATTEMPTS } from "@worker/lib/digest";
@@ -178,9 +179,12 @@ describe("A3: nudges never repeat for an idle studio, an empty week is not maile
 
 describe("A4: every studio digests its emails", () => {
   it("each registry entry has emailDigest on", () => {
-    const dir = path.resolve(__dirname, "../../studios");
-    for (const s of ["ashly", "clips", "hadiyah", "mercedes", "sample1", "sample3", "sheila"]) {
-      expect(JSON.parse(readFileSync(path.join(dir, `${s}.json`), "utf8")).upgrades?.emailDigest, s).toBe(true);
+    // 302 commits no client studios: the fixture registry stands in for studios/.
+    const files = fixtureStudioFiles();
+    expect(files.length).toBeGreaterThan(3);
+    for (const f of files) {
+      const s = f.replace(/\.json$/, "");
+      expect(fixtureStudioRaw(s).upgrades?.emailDigest, s).toBe(true);
     }
   });
 });

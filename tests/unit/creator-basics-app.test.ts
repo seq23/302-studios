@@ -71,11 +71,11 @@ describe("creator basics on screen", () => {
     expect(b).not.toContain("Client Brain");
     expect(b.replaceAll("Brand Brain", "Client Brain")).toBe(a);
   });
-  it("the phone bar has a Review tab with the count, and Clipping stays on the bar", async () => {
+  it("the phone bar has a Review tab with the count, and no Clipping tab (302: no campaign Clipping)", async () => {
     wording = undefined; reviewCount = 3;
     const b = bar(await html("Shell"));
     expect(b).toMatch(/href="\/review"[^>]*>(?:<svg.*?<\/svg>)?Review<span class="badge" aria-label="3 waiting">3<\/span>/);
-    expect(b).toContain('href="/clipping"');
+    expect(b).not.toContain('href="/clipping"');
     reviewCount = 0;
     expect(bar(await html("Shell"))).not.toContain('class="badge"');
   });
