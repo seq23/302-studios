@@ -620,6 +620,10 @@ export function secretPlan(s) {
     ...(on302(s) ? {} : { PLATFORM_RESEND_API_KEY: PLATFORM_RESEND }),
     // 302's own OpenRouter key for a client studio's AI (worker/lib/hostKeys.ts platformKeyFor), the same shared-file way.
     PLATFORM_OPENROUTER_API_KEY: PLATFORM_OPENROUTER,
+    // A 302 client whose cut jobs run on 302's own runner (jobSecretOnHostRepo) dispatches to HOST_REPO. A secret,
+    // not a var, so the host's GitHub account never sits in the client's env block (validator sample-clean);
+    // worker/lib/hostKeys.ts hostBase lays it under GITHUB_REPO. Without it every dump got 2-second stand-in clips (22 Dec 2026).
+    ...(on302(s) && s.jobSecretOnHostRepo ? { PLATFORM_JOB_REPO: `literal:${HOST_REPO}` } : {}),
     PLATFORM_EMAIL_FROM: `literal:${on302(s) ? `${String(s.appName).replace(/[<>"]/g, "")} <${MAIL_302}>` : PLATFORM_FROM}`,
     // Shared with my302studio.com's team area (site/src/team/studios.ts): signs the team's usage, pause, export and delete calls.
     TEAM_ADMIN_KEY: "file:TEAM_ADMIN_KEY",
