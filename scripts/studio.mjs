@@ -1028,6 +1028,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     invite: () => invite(arg),
     "start-over": () => startOverCmd(arg, process.argv[4]),
     niche: () => opsCall(arg, "niche", {}),
+    "weekly-recap": () => opsCall(arg, "weekly-recap", {}),
     "finish-cut": () => finishCutCmd(arg, process.argv[4]),
     // A cut dump's words written again with no new cut (worker/routes/ops.ts rewrite-words).
     "rewrite-words": () => {

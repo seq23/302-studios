@@ -91,6 +91,13 @@ Evidence was read from the Sheila repo's docs, the secret NAMES bound on the `sh
 | ElevenLabs, connected editors | **Hadiyah's own** | Pasted in Sheila's app (Settings → Connect accounts) |
 | Instagram sign-in app (`META_APP_*`) | Not set (as Sheila); Setup if she wants it | No `META_APP_*` secret on `sheilastudio` |
 
+## Storage in 302: 302 supplies it (docs/302/PLAN.md item 5)
+
+A 302 client studio keeps its files in 302's own R2 bucket (`r2.bucket` in its registry entry), with
+`hostStorageGb: 10` (the 10 GB per client priced in `docs/302/COSTS-AND-SIGNUPS.md`; `HOST_STORAGE.maxClientGb`,
+`tests/unit/host-storage.test.ts`). Without it the Add page tells the client to bring her own storage and no
+upload works. The sample studio (`demo: true`) has none. The section below is the creator-studios rule it came from.
+
 ## Storage: every studio connects its own (owner, 21 Dec 2026)
 
 Owner, 21 Dec 2026: "all studios should have to connect their own storage too. i dont want them on my
@@ -111,7 +118,7 @@ which still applies to any studio given a share above 0.
 ## Storage: the host's shared share, or the creator's own
 
 Owner, 21 Nov 2026: "keep my storage way below free max" and "it needs to rotate out often". Each
-registry entry has `hostStorageGb` (var `HOST_STORAGE_GB`): its share of the host's R2, at most 1.5 GB,
+registry entry has `hostStorageGb` (var `HOST_STORAGE_GB`): its share of the host's R2, at most 1.5 GB (a 302 client: up to 10 GB of 302's own storage, below),
 all studios together under 4 GB (`tests/unit/host-storage.test.ts`); 0 = none (Hadiyah). On the host's
 storage, originals clear 7 days after their clips are made or 14 days after upload, whichever comes
 first (one heads-up email 3 days before when the studio has email), and an upload past the share is
