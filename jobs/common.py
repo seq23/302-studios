@@ -113,6 +113,17 @@ def failure_fields(e: BaseException, spec: Any = None) -> dict[str, str]:
     return {"error": error, "where": where[:40], "detail": safe_detail(message)}
 
 
+# 302's repo is public, so its Actions logs are too (her ruling 22 Dec 2026: GitHub cut logs print no client
+# file names or titles). A short one-word value is still a file name when it ends in an extension or holds a
+# path; the code's own file:line ("cut.py:412") is the one exception, as `where`.
+_FILE_LIKE = re.compile(r"(\.[A-Za-z][A-Za-z0-9]{1,4}$)|[\\/].*\.[A-Za-z][A-Za-z0-9]{1,4}\b")
+_CODE_PLACE = re.compile(r"^[a-z_][a-z0-9_]*\.py:\d+$")
+
+
+def _looks_like_a_file(v: str) -> bool:
+    return bool(_FILE_LIKE.search(v)) and not _CODE_PLACE.match(v)
+
+
 def log(step: str, **fields: Any) -> None:
     """The only allowed output. Values are numbers, booleans or short enums; the one text field
     is `detail`, always passed through safe_detail()."""
@@ -122,7 +133,7 @@ def log(step: str, **fields: Any) -> None:
             safe[k] = safe_detail(v)
         elif isinstance(v, (int, float, bool)) or v is None:
             safe[k] = v
-        elif isinstance(v, str) and len(v) <= 40 and " " not in v:
+        elif isinstance(v, str) and len(v) <= 40 and " " not in v and not _looks_like_a_file(v):
             safe[k] = v
         else:
             safe[k] = "[redacted]"

@@ -243,6 +243,21 @@ function demoEnvBlock(s, themes) {
   };
 }
 
+/**
+ * The backup cutter (her ruling 22 Dec 2026: cutting stays on GitHub, Cloudflare Containers is the backup only).
+ * On only where the registry says `cutBackup: true`: one container class built from cut.Dockerfile (deploying it
+ * needs Docker, which the GitHub deploy runner has), its Durable Object binding, and CUT_BACKUP "containers".
+ * standard-3 (2 vCPU, 8 GiB, 16 GB disk) holds the same tools as the GitHub runner. Pure.
+ */
+export function cutBackupBlock(s) {
+  if (s.cutBackup !== true) return {};
+  return {
+    containers: [{ class_name: "CutBox", image: "./cut.Dockerfile", max_instances: 3, instance_type: "standard-3" }],
+    durable_objects: { bindings: [{ name: "CUT_BOX", class_name: "CutBox" }] },
+    migrations: [{ tag: "cut-box-v1", new_sqlite_classes: ["CutBox"] }],
+  };
+}
+
 /** The wrangler env block for one studio. Pure. */
 export function envBlock(s, themes) {
   if (s.demo === true) return demoEnvBlock(s, themes);
@@ -260,6 +275,7 @@ export function envBlock(s, themes) {
     r2_buckets: s.r2.s3 ? [] : [{ binding: "FILES", bucket_name: s.r2.bucket }],
     // Cloudflare Workers AI, spent only within this studio's aiBudget (worker/lib/freeAi.ts).
     ai: { binding: "AI" },
+    ...cutBackupBlock(s),
     triggers: { crons: cronsFor(s) },
     vars: {
       APP_NAME: s.appName,
@@ -276,6 +292,8 @@ export function envBlock(s, themes) {
       OPENROUTER_ORDER: s.kind === "host-accounts" && s.openrouterOrder === "host-first" ? "host-first" : "pasted-first",
       STUDIO_THEME: JSON.stringify(themeFor(s, themes)),
       FAKE_SERVICES: "0",
+      // "containers": a video job GitHub cannot take goes to the backup cutter (cutBackupBlock); "" = GitHub only.
+      CUT_BACKUP: s.cutBackup === true ? "containers" : "",
       PUBLIC_BASE_URL: s.url,
       ...(s.previousHostnames?.length ? { PREVIOUS_HOSTNAMES: s.previousHostnames.join(",") } : {}),
       GITHUB_REPO: s.githubRepo ?? "",
