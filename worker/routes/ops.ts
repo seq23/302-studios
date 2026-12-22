@@ -90,7 +90,8 @@ ops.post("/niche", async (c) => {
 ops.post("/weekly-recap", async (c) => {
   const text = await signedBody(c);
   if (text === null) return fail(c, 401, "Bad signature.");
-  const r = await weeklyRecap(c.env);
+  // On demand it goes out now, even on a studio that digests its emails (the Monday lane still queues).
+  const r = await weeklyRecap(c.env, { sendNow: true });
   await recordEvent(c.env.DB, "weekly.ops_recap", null, r, OPS_ACTOR);
   return c.json({ ok: true, ...r });
 });

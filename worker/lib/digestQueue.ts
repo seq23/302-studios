@@ -20,6 +20,7 @@ export interface QueueableMail {
   text: string;
   refId?: string | null;
   requested?: boolean;
+  sendNow?: boolean;
   /** Needs her before the next weekly digest; when unset, URGENT_KINDS decides. */
   urgent?: boolean;
 }
@@ -31,7 +32,7 @@ export interface QueueableMail {
  */
 export async function queueForDigest(env: Env, mail: QueueableMail): Promise<string | null> {
   if (!parseUpgrades(env.UPGRADES).emailDigest) return null;
-  if (mail.requested || OWN_KINDS.has(mail.kind)) return null;
+  if (mail.requested || mail.sendNow || OWN_KINDS.has(mail.kind)) return null;
   const id = newId("dgi");
   // The body without its first line (the title, which is the subject again).
   const body = mail.text.replace(/\r/g, "").split("\n").slice(1).join("\n").trim().slice(0, 4000);
