@@ -18,27 +18,10 @@ export function unb64(s: string): Uint8Array {
   return out;
 }
 
-export async function sha256Hex(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", enc.encode(input));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function hmacKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-}
-
-export async function hmacHex(secret: string, message: string): Promise<string> {
-  const key = await hmacKey(secret);
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-export function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
+// The one sha256Hex lives with the shared email-code module (the team login uses it too).
+// Hashing, HMAC and the signed session cookie live in the shared login module (the team login uses them too).
+import { hmacHex, timingSafeEqual } from "@shared/emailCode";
+export { sha256Hex, hmacHex, timingSafeEqual, signSession, verifySessionCookie } from "@shared/emailCode";
 
 /**
  * Signed job messages (Worker ⇄ GitHub Actions), section 13: shared secret, time-limited.
@@ -84,19 +67,4 @@ export async function decryptSecret(secretB64: string, packed: string): Promise<
   const key = await aesKey(secretB64);
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(ivB64) }, key, unb64(ctB64));
   return dec.decode(pt);
-}
-
-/** Session cookie value = `${sessionId}.${hmac}` so a forged id fails before a DB read. */
-export async function signSession(secret: string, sessionId: string): Promise<string> {
-  return `${sessionId}.${await hmacHex(secret, sessionId)}`;
-}
-
-export async function verifySessionCookie(secret: string, cookie: string | undefined): Promise<string | null> {
-  if (!cookie) return null;
-  const idx = cookie.lastIndexOf(".");
-  if (idx <= 0) return null;
-  const id = cookie.slice(0, idx);
-  const sig = cookie.slice(idx + 1);
-  const expected = await hmacHex(secret, id);
-  return timingSafeEqual(expected, sig) ? id : null;
 }

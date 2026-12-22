@@ -34,9 +34,9 @@ class Stmt {
   }
 }
 
-export function sqliteD1(): { DB: D1Database; raw: DatabaseSync } {
+export function sqliteD1(migrationsDir = "../../../migrations"): { DB: D1Database; raw: DatabaseSync } {
   const raw = new DatabaseSync(":memory:");
-  const dir = path.resolve(__dirname, "../../../migrations");
+  const dir = path.resolve(__dirname, migrationsDir);
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) raw.exec(readFileSync(path.join(dir, f), "utf8"));
   const DB = {
     prepare: (sql: string) => new Stmt(raw, sql),

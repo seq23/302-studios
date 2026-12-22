@@ -2,12 +2,18 @@
 // No account_id on purpose: deploy with CLOUDFLARE_ACCOUNT_ID set to 302's account, never the developer's.
 {
   "name": "my302studio-site",
-  "main": "src/index.js",
+  "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
   "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": true },
+  // The text of the plan and costs docs is bundled into the Worker at build (one copy, never under public/).
+  "rules": [{ "type": "Text", "globs": ["*.md"], "fallthrough": true }],
+  // Team login data. Create it on 302's account first (RUNBOOK "Named stops"), then put its id here.
+  "d1_databases": [{ "binding": "DB", "database_name": "my302studio-team", "database_id": "TEAM_D1_NOT_CREATED", "migrations_dir": "migrations" }],
+  // Team login codes go out through Cloudflare Email Service, only from this address.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["login@my302studio.com"] }],
   "routes": [
     { "pattern": "my302studio.com", "custom_domain": true },
     { "pattern": "www.my302studio.com", "custom_domain": true }
