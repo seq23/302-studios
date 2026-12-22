@@ -30,6 +30,7 @@ export const REGISTER = {
   "no-host-brand": "public repo: the host's former business name anywhere (config, code, docs, tests) names a business the studios no longer belong to (owner, 7 Oct 2026: her own domain and sender)",
   "no-personal-emails": "public repo: a real person's email address in code, tests or docs is published to everyone; the owner's and the host developer's login emails are deploy-time secrets from 0600 files (owner, 7 Oct 2026: developer login on every studio)",
   "no-secrets": "a key in the repo is public the moment it is pushed",
+  "private-registry-untracked": "public repo: a client studio handed over at /team/new is written to studios/.private/ and wrangler.deploy.jsonc at deploy time; either one tracked or not gitignored publishes the client's business name (the 302 handover design, 22 Dec 2026)",
   "registry-no-emails": "public repo: an owner's email committed in studios/*.json is published to everyone; it is a deploy-time secret from a 0600 file (owner, 7 Oct 2026)",
   "routes-mounted": "a route file nothing mounts is code that exists but nothing invokes",
   "sample-clean": "studio brief §6a: a client studio must carry none of the host's identifiers (emails, names, the former business name, Sheila, the host's channel and account ids) in its config or the shipped bundle, and no host key bound as a secret",

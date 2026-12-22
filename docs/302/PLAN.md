@@ -23,6 +23,7 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
 6. **302 team pages on my302studio.com**, behind a login: hand over a studio (name, email, logo, invite), see
    each studio's usage and status, and read the costs and sign-ups page, built from
    `COSTS-AND-SIGNUPS.md`. Never on a public page or in the public site's files.
+   Hand-over form (22 Dec 2026): built at `/team/new`; the keys it needs are RUNBOOK "Named stops" item 9. Not yet applied to the studio's theme: the logo is kept and shown, gap 9 does the branding.
 
 ## The gaps
 

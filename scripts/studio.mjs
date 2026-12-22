@@ -20,11 +20,12 @@
 // straight into `wrangler secret put` / `gh secret set` on stdin, never printed.
 import { spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { refusedHostKeys } from "./lib/owner-identifiers.mjs";
+import { privateDirOf, readPrivateEntries } from "./lib/private-registry.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "SET_302_ACCOUNT_ID";
@@ -83,6 +84,22 @@ export function loadRegistry(root = ROOT) {
   const real = !path.resolve(root).endsWith(FIXTURE_REGISTRY_REL);
   return { studios: withClipsStudio(real ? noCampaignClipping(studios) : studios), themes };
 }
+
+/**
+ * The public registry plus the handed-over studios written to studios/.private/ (gitignored: lib/private-registry.mjs).
+ * Deploys, secrets and invites read this; `gen` (the committed wrangler.jsonc and the site's list) never does, so a
+ * client's name cannot reach a commit.
+ */
+export function loadAllRegistry(root = ROOT) {
+  const reg = loadRegistry(root);
+  const extra = readPrivateEntries(root)
+    .filter((e) => !reg.studios.some((x) => x.slug === e.slug))
+    .map((e) => withUrls(e));
+  return { ...reg, studios: [...reg.studios, ...extra] };
+}
+/** The generated, gitignored config a deploy uses when handed-over studios exist; else none. */
+export const DEPLOY_CONFIG = "wrangler.deploy.jsonc";
+const deployConfigPath = (root = ROOT) => path.join(root, DEPLOY_CONFIG);
 
 /**
  * 302 Studios has no campaign Clipping (plan ruling 21 Dec 2026: "No campaign Clipping. Clients keep clips cut
@@ -410,7 +427,8 @@ function run(cmd, args, { input, quiet, allowFail } = {}) {
     return { ok: r.status === 0, out };
   }
 }
-const wrangler = (args, opts) => run("npx", ["wrangler", ...args], opts);
+// With handed-over studios the generated config (private names, gitignored) is the one wrangler reads.
+const wrangler = (args, opts) => run("npx", ["wrangler", ...args, ...(existsSync(deployConfigPath()) ? ["--config", DEPLOY_CONFIG] : [])], opts);
 
 /** Where secret files live: CS_SECRETS_DIR, else ~/.config/302-studios/secrets. */
 export function secretsDir(env = process.env) {
@@ -494,12 +512,12 @@ export function resolveSource(src, opts = {}) {
 }
 
 const studioBySlug = (slug) => {
-  const reg = loadRegistry();
+  const reg = loadAllRegistry();
   const s = reg.studios.find((x) => x.slug === slug);
   if (!s) throw new Error(`no studio "${slug}" in studios/ (have: ${reg.studios.map((x) => x.slug).join(", ")})`);
   return { s, reg };
 };
-const regPath = (slug) => path.join(ROOT, "studios", `${slug}.json`);
+const regPath = (slug) => (existsSync(path.join(ROOT, "studios", `${slug}.json`)) ? path.join(ROOT, "studios", `${slug}.json`) : path.join(privateDirOf(ROOT), `${slug}.json`));
 
 // ------------------------------------------------------------------ commands
 
@@ -509,6 +527,13 @@ const regPath = (slug) => path.join(ROOT, "studios", `${slug}.json`);
  */
 export function siteStudiosJson(reg) {
   return `${JSON.stringify(reg.studios.map((s) => ({ slug: s.slug, name: s.appName, url: s.url, demo: s.demo === true })), null, 2)}\n`;
+}
+
+/** wrangler.deploy.jsonc: the config with handed-over studios in it. Gitignored; removed when there are none, so a stale one never deploys. */
+function writeDeployConfig(reg) {
+  const publicSlugs = new Set(loadRegistry().studios.map((x) => x.slug));
+  if (reg.studios.some((x) => !publicSlugs.has(x.slug))) writeFileSync(deployConfigPath(), wranglerConfig(reg), { mode: 0o600 });
+  else if (existsSync(deployConfigPath())) unlinkSync(deployConfigPath());
 }
 
 function gen() {
@@ -661,9 +686,27 @@ async function verifyInside(s, sessionSecret) {
  * are never rotated. A client studio's optional OWNER_EMAIL whose file is gone is deleted on
  * refresh (the owner then comes from the invite claim only).
  */
+/**
+ * A re-run on a machine that does not hold the studio's generated secrets (an Actions runner) finds the Worker's
+ * JOB_SHARED_SECRET already set and would never put the GitHub copy. Worker has it, GitHub does not: make a new one
+ * and put both (a studio still being set up has no job to break). Pure.
+ */
+export const needsJobSecretRepair = ({ haveWorker, haveGh }) => haveWorker === true && haveGh === false;
+
+/** The repo secret names on the host repo, or a thrown error: a list that cannot be read is never "none". */
+export function hostRepoSecretNames(runner = run) {
+  const r = runner("gh", ["secret", "list", "-R", HOST_REPO, "--json", "name"], { quiet: true, allowFail: true });
+  if (!r.ok) throw new Error(`NAMED STOP: could not read the GitHub secrets of ${HOST_REPO} (needs GH_TOKEN with secrets access): ${r.out.slice(0, 200)}`);
+  return new Set(JSON.parse(r.out.replace(/^[^[]*/, "")).map((x) => x.name));
+}
+
 function secrets(slug, { refresh = false, only = null } = {}) {
   const { s } = studioBySlug(slug);
   const have = secretNames(slug);
+  if (s.jobSecretOnHostRepo && have.has("JOB_SHARED_SECRET") && needsJobSecretRepair({ haveWorker: true, haveGh: hostRepoSecretNames().has(`JOB_SHARED_SECRET_${slug.toUpperCase()}`) })) {
+    console.log("JOB_SHARED_SECRET: the Worker has it but the GitHub copy is missing; making a new one for both");
+    have.delete("JOB_SHARED_SECRET");
+  }
   const stops = [];
   const missing = [];
   let jobSecret = null;
@@ -716,14 +759,15 @@ function secrets(slug, { refresh = false, only = null } = {}) {
   return { stops, freshSession };
 }
 
-function invite(slug) {
+function invite(slug, { quiet = false } = {}) {
   const { s } = studioBySlug(slug);
   const token = randomBytes(24).toString("base64url");
   const hash = createHash("sha256").update(`invite:${token}`).digest("hex");
   const expires = new Date(Date.now() + 14 * 86_400_000).toISOString();
   wrangler(["d1", "execute", s.d1.name, "--remote", "--env", slug, "--command", `INSERT INTO invites (token_hash, expires_at) VALUES ('${hash}', '${expires}')`], { quiet: true });
   const link = `${s.url}/#invite=${token}`;
-  console.log(`first-login link for ${s.appName} (single use, until ${expires.slice(0, 10)}):\n  ${link}`);
+  // Quiet (the setup job on a public Actions log): the link goes only to the site, which emails it. Never printed.
+  if (!quiet) console.log(`first-login link for ${s.appName} (single use, until ${expires.slice(0, 10)}):\n  ${link}`);
   return link;
 }
 
@@ -790,12 +834,13 @@ export function buildSha(env = process.env) {
 }
 
 async function deploy(target) {
-  const reg = loadRegistry();
+  const reg = loadAllRegistry();
   if (!reg.studios.length) throw new Error("no studios in the registry");
   const all = target === "--all" ? madeStudios(reg.studios) : null;
   if (all) sayStops(all.stops);
   const list = all ? all.made : [studioBySlug(target).s];
   gen();
+  writeDeployConfig(reg);
   run("npm", ["run", "build"], { quiet: true });
   // Guard (a) on what is about to ship: no host identifier in the client or Worker bundle.
   run("node", ["scripts/bundle-scan.mjs"]);
@@ -821,27 +866,38 @@ async function deploy(target) {
   }
 }
 
-async function create(slug) {
-  const { s } = studioBySlug(slug);
+/**
+ * `onStep(step, extra)` reports progress (the setup job posts it to the site); `quiet` keeps the studio's name and the
+ * invite link off the screen (a public Actions log). Without them this is the by-hand command it always was.
+ */
+export async function create(slug, { onStep = async () => {}, quiet = false } = {}) {
+  let { s } = studioBySlug(slug);
+  await onStep("storage");
   provisionStorage(s);
+  s = studioBySlug(slug).s;
+  await onStep("deploy", { d1_id: s.d1.id });
   await deploy(slug); // gen + build + migrations + deploy + smoke
   if (s.demo === true) {
     // No secrets, no owner, no invite: the sample studio is open. Seed it with `npm run demo:reset -- --remote-demo`.
     console.log(`\n${s.appName}: ${s.url} (sample studio: seed it with npm run demo:reset -- --remote-demo)`);
     return;
   }
+  await onStep("secrets");
   const { stops, freshSession } = secrets(slug);
   // Each secret put is a new Worker version; old isolates answer for a little while (7 Oct 2026:
   // the first Hadiyah check read the new version, the browser a moment later an older one). Wait
   // for the last one to settle, smoke again, then prove it from the inside.
+  await onStep("checking");
   await new Promise((r) => setTimeout(r, 30000));
   await smoke(studioBySlug(slug).s);
   if (freshSession) await verifyInside(studioBySlug(slug).s, freshSession);
-  const link = s.kind === "client" ? invite(slug) : null;
-  console.log(`\n${s.appName}: ${s.url}`);
-  if (link) console.log(`first-login link: ${link}`);
-  else console.log(`log in at ${s.url} with the owner email from <secrets dir>/${slug}/OWNER_EMAIL (an email code)`);
+  await onStep("live", { d1_id: s.d1.id });
+  const link = s.kind === "client" ? invite(slug, { quiet }) : null;
+  console.log(`\n${quiet ? slug : s.appName}: ${s.url}`);
+  if (link && !quiet) console.log(`first-login link: ${link}`);
+  else if (!link) console.log(`log in at ${s.url} with the owner email from <secrets dir>/${slug}/OWNER_EMAIL (an email code)`);
   if (stops.length) console.log(`named stops: ${stops.join("; ")}`);
+  return { link, stops, d1_id: s.d1.id };
 }
 
 /**
@@ -1011,14 +1067,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
       console.log("wrangler.jsonc matches the registry");
     },
-    list: () => loadRegistry().studios.forEach((s) => console.log(`${s.slug.padEnd(10)} ${s.kind.padEnd(14)} ${s.url}  (old: ${s.workersDevUrl} → 301)`)),
+    list: () => loadAllRegistry().studios.forEach((s) => console.log(`${s.slug.padEnd(10)} ${s.kind.padEnd(14)} ${s.url}  (old: ${s.workersDevUrl} → 301)`)),
     create: () => create(arg),
     deploy: () => deploy(arg),
     secrets: () => {
       const refresh = process.argv.includes("--refresh");
       // --only=NAME,NAME limits a run to those secrets (e.g. the platform sender on every studio).
       const only = process.argv.find((x) => x.startsWith("--only="))?.slice(7).split(",").filter(Boolean) ?? null;
-      const all = arg === "--all" ? madeStudios(loadRegistry().studios) : null;
+      const all = arg === "--all" ? madeStudios(loadAllRegistry().studios) : null;
       if (all) sayStops(all.stops);
       for (const slug of all ? all.made.map((x) => x.slug) : [arg]) {
         console.log(`==> ${slug}: secrets${refresh ? " (refresh)" : ""}`);

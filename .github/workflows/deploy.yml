@@ -38,12 +38,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Client studios handed over at my302studio.com/team/new live only in the team database (this repo is public):
+      # read them back through a signed call so deploy:all deploys them too. No key = named skip; a failed read = red.
+      - name: Handed-over client studios (signed read)
+        run: node scripts/fetch-private-registry.mjs
+        env:
+          TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}
       # 302 starts with no client studios (studios/ holds only themes.json until the first client is
       # added), so an empty registry is a green, named skip here, never a red main. The first
       # studios/<slug>.json turns the deploy back on; it then also needs this repo's Cloudflare keys.
       - name: Every studio (npm run deploy:all)
         run: |
-          if ! ls studios/*.json 2>/dev/null | grep -qv '/themes.json$'; then
+          if ! ls studios/*.json studios/.private/*.json 2>/dev/null | grep -qv '/themes.json$'; then
             echo "::notice::NAMED SKIP [NO_STUDIOS]: no client studio in the registry yet, nothing to deploy"
             exit 0
           fi

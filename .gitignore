@@ -22,3 +22,7 @@ engine/out/
 engine/public/in/
 engine/public/music/
 wrangler.fixture.jsonc
+
+# Handed-over client studios (name, owner, logo live only in the team D1; this repo is public)
+studios/.private/
+wrangler.deploy.jsonc

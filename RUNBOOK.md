@@ -86,6 +86,21 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    are refused with a pointer to Use your own storage; the creator adds hers, or the share in
    `studios/<slug>.json` is moved between studios (the total stays under 4 GB, test-pinned).
 
+9. **Handing over a client studio (/team/new)** (built 22 Dec 2026, PLAN step 10; nothing in it runs until these keys exist).
+   The form stores the client's name, email and logo in the team database only; the public repo never has them
+   (validator `private-registry-untracked`). Each key is read from a 0600 file in `~/.config/302-studios/secrets/`
+   and piped on stdin, never typed. Site Worker (from `site/`, 302's wrangler sign-in as in item 0):
+   `TEAM_ADMIN_KEY` (the same file as above) and `PROVISION_DISPATCH_TOKEN` (a GitHub token that can start workflows
+   on `seq23/302-studios`, Actions only): `npx wrangler secret put <NAME> < <file>`. GitHub `reviewed-main` environment
+   (`gh secret set <NAME> --env reviewed-main -R seq23/302-studios < <file>`): `TEAM_ADMIN_KEY`,
+   `PLATFORM_OPENROUTER_API_KEY`, `DEVELOPER_EMAIL`, `STUDIO_DISPATCH_TOKEN` (the same token as the site's
+   `PROVISION_DISPATCH_TOKEN`) and `STUDIO_SECRETS_TOKEN` (a token with secrets:write on the repo); the Cloudflare pair is already there. The `provision-studio`
+   workflow runs on `main` only. Named stops it shows on /team/studios (and in its log): `PREFLIGHT_KEYS` (a key above
+   is empty; nothing was made), `REGISTRY_UNREADABLE`, `NO_START_KEY` / `COULD_NOT_START` (GitHub would not start the job: Retry),
+   `STORAGE_FAILED`, `DEPLOY_FAILED`, `SECRETS_FAILED`, `CHECK_FAILED` (Retry starts the setup again; nothing is deleted), `INVITE_NOT_SENT` (live but the email did not go: "Send the invite again"). Deploy warns
+   `HANDOVER_SECRET_MISSING` and `NO_TEAM_ADMIN_KEY` when the key is not set (it skips handed-over studios); with the
+   key set and the site down, the deploy is red.
+
 ## The studios
 
 `node scripts/studio.mjs list`. One registry entry each in `studios/`; `wrangler.jsonc` is
