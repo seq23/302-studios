@@ -155,6 +155,8 @@ export function Connect() {
   const oauthNote = oauthMessage(params);
   const byService = (s: Service) => data?.find((c) => c.service === s) ?? null;
   const owner = me?.role === "owner";
+  // A 302 client connects only Buffer, the channels and YouTube, plus her own AI key if she wants (shared/connectOnly.ts).
+  const only = me?.bufferOnly === true;
   // The screen's one next step: the first thing not connected yet, in the order she sets them up.
   // With everything connected, Buffer's "Check again" (posting is what matters most).
   // The stats sign-ins are optional extra detail (owner decision 25 Sep 2026), never the next step.
@@ -285,7 +287,8 @@ export function Connect() {
             </Card>
           </Section>
 
-          <Section n={4} title="AI and research">
+          <Section n={4} title={only ? "Your own AI · optional" : "AI and research"}>
+            {only ? null : (
             <div className="grid cols-2">
               <KeyCard
                 def={KEY_SERVICES[1]}
@@ -302,7 +305,8 @@ export function Connect() {
                 onChange={reload}
               />
             </div>
-            <h3 style={{ marginTop: "1.25rem" }}>Use your own AI account (optional)</h3>
+            )}
+            {only ? null : <h3 style={{ marginTop: "1.25rem" }}>Use your own AI account (optional)</h3>}
             <p className="soft">
               By default your studio&rsquo;s AI work runs on the cheapest capable model through the studio&rsquo;s own
               account. If you would rather it ran on your own Claude, OpenAI or Gemini account, paste an API key
@@ -323,6 +327,8 @@ export function Connect() {
             </div>
           </Section>
 
+          {only ? null : (
+          <>
           <Section n={5} title="Brand deals · optional">
             <KeyCard
               def={KEY_SERVICES[3]}
@@ -384,7 +390,10 @@ export function Connect() {
             </div>
           </Section>
 
-          {owner ? (
+          </>
+          )}
+
+          {owner && !only ? (
             <section className="section" data-own-services>
               <h2>Your own services and keys · optional</h2>
               <p className="soft">

@@ -16,6 +16,8 @@ export interface Me {
   authMode: "open" | "code";
   /** True only in the sample studio (worker/lib/demo.ts): the app shows the sample banner and hides the screens that need real keys. */
   demo?: true;
+  /** A 302 client studio: Connect shows only Buffer, the channels, YouTube and the optional own-AI keys (shared/connectOnly.ts). */
+  bufferOnly?: true;
   /** The owner's first name from the studio registry ("" for a sample studio). */
   ownerName: string;
   /** Setup services still in practice mode (no key yet): the app labels them on every screen. */

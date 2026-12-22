@@ -7,6 +7,7 @@ import { disconnect, listConnections, saveConnection, type Service } from "../li
 import { recordEvent, setHealth } from "../lib/db";
 import { fail, readJson } from "../lib/http";
 import { log } from "../lib/log";
+import { mayConnect } from "@shared/connectOnly";
 import { checkOwnKey } from "../services/ownAi";
 import { checkBufferKey, checkEditor, checkElevenLabs, checkFirecrawl, checkHunter, checkOpenRouter } from "../services/keychecks";
 import { API_EDITORS, isApiEditor } from "../domain/editors";
@@ -36,6 +37,7 @@ export const CHECKS: Partial<Record<Service, (env: Env, key: string) => Promise<
 /** Paste a key → live check → stored encrypted only if it works. */
 connections.post("/:service/key", requireOwner, async (c) => {
   const service = c.req.param("service") as Service;
+  if (!mayConnect(c.env, service)) return fail(c, 404, "302 Studios runs this for you; there is nothing to connect.");
   const check = CHECKS[service];
   if (!check) return fail(c, 404, "That service does not take a pasted key.");
   const body = await readJson<{ key?: string }>(c);
