@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } fro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error plain .mjs, no types
 import { loadRegistry, noCampaignClipping, wranglerConfig } from "../../scripts/studio.mjs";
 import { parseClipping } from "../../shared/clipping";
 import { FIXTURE_ROOT, REPO_ROOT } from "./helpers/registry";
