@@ -5,6 +5,7 @@
 // Plain patterns for names and addresses; channel and account ids are kept as salted SHA-256 only
 // (so this file does not itself publish them), and every token shaped like one is hashed and compared.
 import { createHash } from "node:crypto";
+import { FRIEND_NAMES_RE } from "./friend-names.mjs";
 
 /**
  * The host's former business name, in every spelling (joined, spaced, hyphenated, underscored). It
@@ -17,7 +18,7 @@ export const PATTERNS = [
   [HOST_BRAND, "the host's former business name or address"],
   [/sequoia\s*taylor|sequoiataylor/i, "the host's name"],
   [/sequoia@|seq\.taylor@/i, "the host's email"],
-  [/sheila|asheilabruce/i, "another client's studio (Sheila)"],
+  [FRIEND_NAMES_RE, "another client's studio (a friend's name)"],
   [/\bseq23\b/i, "the host's GitHub account"],
 ];
 
@@ -42,7 +43,7 @@ export const OWNER_KEY_NAMES = ["RESEND_API_KEY", "YOUTUBE_API_KEY", "GOOGLE_CLI
 /**
  * The only host-key names a 302 CLIENT studio (a *.my302studio.com hostname that is not the sample studio) may hold as
  * Worker secrets: the Actions-only job key (302 runs every client's cut jobs on its own repository) and the ONE shared
- * Google web client "Sheila Studio production web" (owner, 22 Dec 2026: "Add my302studio.com to the Google app"; its
+ * Google web client ("the original studio's production web client") (owner, 22 Dec 2026: "Add my302studio.com to the Google app"; its
  * redirect is https://my302studio.com/api/oauth/google/callback, handed on by site/src/oauthRelay.ts). Any other
  * host key, and these on any other studio, stays refused.
  */

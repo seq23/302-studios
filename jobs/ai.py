@@ -33,7 +33,7 @@ captions; "frames": pictures), so the voice stays the same and a failure is visi
 first, only when the studio has its own free key (spec `gemini_key`), then the pinned OpenRouter models
 (not openrouter/free), then the pinned Workers AI model. Without the upgrade nothing here changes.
 
-Key order (owner's word 24 Oct 2026, Mercedes): a host-first studio's spec carries her own pasted key as
+Key order (owner's word 24 Oct 2026, LegacyB): a host-first studio's spec carries her own pasted key as
 `llm_key_fallback` (jobs/common.py set_openrouter_fallback). The host's key goes first; when it is
 refused (401/402), out of its daily quota, or gets no answer from every model tried, the job moves to her
 key for the rest of the run, still free models only and still inside OPENROUTER_JOB_BUDGET, and only

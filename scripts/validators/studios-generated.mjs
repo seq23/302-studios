@@ -13,7 +13,7 @@ export function checkEntries(studios, themes) {
     if (!SLUG.test(s.slug ?? "")) problems.push(`studio slug ${JSON.stringify(s.slug)} must be lowercase letters and digits`);
     if (!["host-accounts", "client"].includes(s.kind)) problems.push(`${s.slug}: kind must be host-accounts or client`);
     if (!themes[s.theme]) problems.push(`${s.slug}: theme ${s.theme} is not in studios/themes.json`);
-    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s.hostname ?? "") || /workers\.dev$/.test(s.hostname ?? "")) problems.push(`${s.slug}: hostname must be the studio's own domain name (e.g. ${s.slug}-studio.spryexecutiveos.com), not a URL or workers.dev`);
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s.hostname ?? "") || /workers\.dev$/.test(s.hostname ?? "")) problems.push(`${s.slug}: hostname must be the studio's own domain name (e.g. ${s.slug}-studio.studios.example), not a URL or workers.dev`);
     const prev = s.previousHostnames ?? [];
     if (!Array.isArray(prev)) problems.push(`${s.slug}: previousHostnames must be a list of hostnames`);
     else for (const h of prev) {

@@ -123,7 +123,7 @@ app.notFound((c) => {
 });
 
 app.onError((err, c) => {
-  // A studio with no storage of its own and no share of the host's (Hadiyah): a calm answer, never a 500.
+  // A studio with no storage of its own and no share of the host's (Host1): a calm answer, never a 500.
   if (err.name === "OwnStorageNeeded") return c.json({ error: c.env.FILES_UNSURE === "1" ? STORAGE_UNSURE_WORDS : OWN_STORAGE_NEEDED_WORDS, fix_guide: "own-storage" }, 409);
   log.error("unhandled", { name: err.name, message: safeError(err), path: c.req.path.split("/").slice(0, 3).join("/") });
   return c.json({ error: "Something went wrong on our side. Try again in a moment.", fix_guide: "i-didnt-get-an-email" }, 500);

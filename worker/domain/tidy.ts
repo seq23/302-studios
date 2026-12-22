@@ -45,7 +45,7 @@ export const FILES = {
  * Host storage (owner, 21 Nov 2026: "keep my storage way below free max"; "it needs to rotate out
  * often"). A studio on the host's storage gets a share of it from its registry entry
  * (`hostStorageGb`, var HOST_STORAGE_GB): at most 1.5 GB each, all studios together under 4 GB
- * (tests/unit/host-storage.test.ts reads the registry). 0 = none at all (Hadiyah: her files go in her
+ * (tests/unit/host-storage.test.ts reads the registry). 0 = none at all (Host1: her files go in her
  * own storage). Original uploads clear 7 days after their clips are made or 14 days after upload,
  * whichever comes first. A studio with its own storage (Settings → Storage) is not capped by this.
  */

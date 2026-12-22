@@ -28,8 +28,8 @@ describe("no Keychain route anywhere in the repo", () => {
     const bad = [
       `cd ~/repo-tools${"/"}agent && python3 -m ${"repo" + "_operator"}.cli status`,
       `python3 -m x.cli ${V} set some-id --class X`,
-      `"YOUTUBE_API_KEY": "${V}:sheila-youtube-api-key"`,
-      `"G": "${V}?:hadiyah-google"`,
+      `"YOUTUBE_API_KEY": "${V}:legacya-youtube-api-key"`,
+      `"G": "${V}?:host1-google"`,
       `security ${"find"}-generic-password -s x -w`,
       `security ${"add"}-generic-password -s x -w y`,
     ];

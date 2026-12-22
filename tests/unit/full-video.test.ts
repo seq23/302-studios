@@ -119,7 +119,7 @@ describe("storage: posted 7 days, unapproved 14 days (warned 3 days before), one
     expect(pendingRefusal(3, 4)).toBeNull();
     expect(pendingRefusal(4, 4)).toBe("You already have 4 full videos waiting, one for each of the next 4 weeks. Post or delete one first, so they don't fill your storage.");
     expect(spaceLine(1.5 * 1024 ** 3, 4 * 1024 ** 3)).toEqual({ line: "This video: 1.5 GB · free space left: 6 GB of 10 GB", fits: true });
-    // a 1.25 GB share (Sheila, Mercedes) reads 1.25 GB, never a rounded 1.3 GB
+    // a 1.25 GB share (LegacyA, LegacyB) reads 1.25 GB, never a rounded 1.3 GB
     expect(spaceLine(300 * 1024 ** 2, 0.15 * 1024 ** 3, 1.25 * 1024 ** 3)).toEqual({ line: "This video: 300 MB · free space left: 1.1 GB of 1.25 GB", fits: true });
     expect(spaceLine(2 * 1024 ** 3, R2_FREE_BYTES - 1024 ** 3).fits).toBe(false);
   });

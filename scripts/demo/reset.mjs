@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { FRIEND_NAMES_RE } from "../lib/friend-names.mjs";
 import { yearSql } from "../seed-year.mjs";
 import { parseJsonc } from "../validators/studio-isolation.mjs";
 
@@ -38,7 +39,7 @@ export function checkRemoteDemoTarget({ entry, cfg, accountId }) {
   return null;
 }
 
-const REAL_NAMES = /sheila|mercedes|ashly|hadiyah|porch ?(&|and)? ?party|porchandparty|salt ?(&|and) ?stone|samplestudio|sample studio/i;
+const REAL_NAMES = new RegExp(`${FRIEND_NAMES_RE.source}|porch ?(&|and)? ?party|porchandparty|salt ?(&|and) ?stone|samplestudio|sample studio`, "i");
 
 /** Every way the persona file could leak a real name or a real contact. Pure. */
 export function checkPersona(persona, manifest, media) {

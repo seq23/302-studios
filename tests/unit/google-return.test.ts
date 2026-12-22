@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const studio = { PUBLIC_BASE_URL: "https://studio1.my302studio.com", OAUTH_RETURN_BASE: "https://my302studio.com" };
-const host = { PUBLIC_BASE_URL: "https://hadiyah-studio.spryexecutiveos.com/" };
+const host = { PUBLIC_BASE_URL: "https://host1-studio.studios.example/" };
 
 describe("studio side", () => {
   it("a 302 studio sends Google to the one site address, with its label first in the state", () => {
@@ -15,7 +15,7 @@ describe("studio side", () => {
     expect(googleState(studio, "st_abc123def456")).toBe("studio1~st_abc123def456");
   });
   it("a studio without the relay keeps its own address and a bare state", () => {
-    expect(googleRedirectUri(host)).toBe("https://hadiyah-studio.spryexecutiveos.com/api/oauth/google/callback");
+    expect(googleRedirectUri(host)).toBe("https://host1-studio.studios.example/api/oauth/google/callback");
     expect(googleState(host, "st_abc123def456")).toBe("st_abc123def456");
   });
 });

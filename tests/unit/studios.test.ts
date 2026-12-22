@@ -25,6 +25,8 @@ import studiosGenerated, { checkEntries, checkHostsUnique } from "../../scripts/
 // @ts-expect-error plain .mjs, no types
 import { findIdentifiers, OWNER_KEY_NAMES } from "../../scripts/lib/owner-identifiers.mjs";
 // @ts-expect-error plain .mjs, no types
+import { FRIEND_NAMES } from "../../scripts/lib/friend-names.mjs";
+// @ts-expect-error plain .mjs, no types
 import { scan } from "../../scripts/bundle-scan.mjs";
 
 const root = path.resolve(__dirname, "../..");
@@ -125,11 +127,11 @@ describe("guard (a): a client studio carries none of the host's identifiers", ()
     }
   });
 
-  it("negative proof: the host's email, her former business name, Sheila, a host channel id or a host key bound as a secret each fail", async () => {
+  it("negative proof: the host's email, her former business name, a friend's name, a host channel id or a host key bound as a secret each fail", async () => {
     const bad = clone(reg);
     const s3a = bad.studios.find((s: { slug: string }) => s.slug === "sample3");
     s3a.ownerEmail = `sequoia@${["we", "st", "pe", "ek"].join("")}.ventures`;
-    s3a.appName = "Sheila's other studio";
+    s3a.appName = `${FRIEND_NAMES[1]}'s other studio`;
     const s3 = bad.studios.find((s: { slug: string }) => s.slug === "sample3");
     s3.hostSecrets = { YOUTUBE_API_KEY: "file:YOUTUBE_API_KEY" };
     s3.wordmark = { tag: "UC5vZFZc15DIM6IrFwFgAECg" };
@@ -137,7 +139,7 @@ describe("guard (a): a client studio carries none of the host's identifiers", ()
     const text = r.problems.join("\n");
     expect(text).toMatch(/studios\/sample3\.json: the host's former business name or address/);
     expect(text).toMatch(/studios\/sample3\.json: the host's email/);
-    expect(text).toMatch(/studios\/sample3\.json: another client's studio \(Sheila\)/);
+    expect(text).toMatch(/studios\/sample3\.json: another client's studio \(a friend's name\)/);
     expect(text).toMatch(/env\.sample3 would bind the host's key YOUTUBE_API_KEY as a secret/);
     expect(text).toMatch(/a host channel or account id/);
   });
@@ -207,10 +209,10 @@ describe("guard (b): studio A's D1 and R2 are never studio B's", () => {
 });
 
 describe("the owner email and the platform sender are never committed config", () => {
-  it("fixhost's owner email is required from its own 0600 file; the sender is the neutral mail.spryexecutiveos.com address", () => {
+  it("fixhost's owner email is required from its own 0600 file; the sender is the neutral 302 sender address", () => {
     const h = reg.studios.find((s: { slug: string }) => s.slug === "fixhost");
     expect(secretPlan(h).OWNER_EMAIL).toBe("studio-file:OWNER_EMAIL");
-    expect(PLATFORM_FROM).toBe("Studio sign-in <login@mail.spryexecutiveos.com>");
+    expect(PLATFORM_FROM).toBe("Studio sign-in <login@my302studio.com>");
     expect(secretPlan(h).PLATFORM_EMAIL_FROM).toBe(`literal:${PLATFORM_FROM}`);
   });
 
@@ -255,7 +257,7 @@ describe("the owner email and the platform sender are never committed config", (
     const r = await noPersonalEmails({ root });
     expect(r.problems).toEqual([]);
     expect(r.items).toBeGreaterThanOrEqual(400);
-    expect(checkPersonalText("a.ts", 'to: "owner@studio.example", from: "login@mail.spryexecutiveos.com", x: "a@b.test", pkg@0.16.2')).toEqual([]);
+    expect(checkPersonalText("a.ts", 'to: "owner@studio.example", from: "login@my302studio.com", x: "a@b.test", pkg@0.16.2')).toEqual([]);
     // Built at runtime, so this file itself never carries a real-looking address for the scan to find.
     const at = (local: string, domain: string) => [local, domain].join("@");
     expect(checkPersonalText("worker/lib/auth.ts", `const DEV = "${at("someone.real", "gmail.com")}";`).join("\n")).toMatch(/worker\/lib\/auth\.ts: a real email address \(s…@gmail\.com\) is committed/);

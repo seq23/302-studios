@@ -1,4 +1,4 @@
-// Setup at 390 px (7 Oct 2026 click-through of Hadiyah's live studio, reproduced locally with
+// Setup at 390 px (7 Oct 2026 click-through of Host1's live studio, reproduced locally with
 // Playwright): the steps list was a grid with an implicit auto track, which grows to the longest
 // unbroken line in any card (the studio's redirect address), so every card ran ~14 px past the
 // phone screen. The track is minmax(0, 1fr) and the redirect addresses may wrap anywhere.

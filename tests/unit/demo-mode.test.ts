@@ -16,6 +16,8 @@ import { NOVA_CREATOR, GENERIC_CREATOR, getBuffer } from "@worker/services/buffe
 import { NOVA_CHANNEL, getYouTubePublic } from "@worker/services/youtube";
 import { sqliteD1 } from "./helpers/sqlite-d1";
 // @ts-expect-error plain .mjs, no types
+import { FRIEND_NAMES, FRIEND_NAMES_RE } from "../../scripts/lib/friend-names.mjs";
+// @ts-expect-error plain .mjs, no types
 import { checkPersona, checkRemoteDemoTarget, demoSql, loadManifest, loadPersona, ACCOUNT_SHA256 } from "../../scripts/demo/reset.mjs";
 // @ts-expect-error plain .mjs, no types
 import { assignMedia, mediaProblems, voiceOverPath } from "../../scripts/demo/media.mjs";
@@ -202,12 +204,13 @@ describe("Nova's year", () => {
     expect(all.length).toBe(30);
     for (const b of all) expect(b).toMatch(/\(demo\)$/);
     const text = JSON.stringify(seed.sql);
-    expect(text).not.toMatch(/sheila|mercedes|ashly|hadiyah|porch ?(&|and)? ?party|salt & stone/i);
+    expect(text).not.toMatch(FRIEND_NAMES_RE);
+    expect(text).not.toMatch(/porch ?(&|and)? ?party|salt & stone/i);
     expect(checkPersona(persona, loadManifest(), seed.media)).toEqual([]);
   });
   it("checkPersona refuses a real name, a real handle or address, an unmarked brand and an uncovered media key", () => {
     const bad = (over: Record<string, unknown>) => checkPersona({ ...persona, ...over }, null, []).join("|");
-    expect(bad({ displayName: "Sheila Real" })).toMatch(/mentions "Sheila"/);
+    expect(bad({ displayName: `${FRIEND_NAMES[1]} Real` })).toMatch(new RegExp(`mentions "${FRIEND_NAMES[1]}"`, "i"));
     expect(bad({ contactEmail: "nova@example.org" })).toMatch(/example\.com/);
     expect(bad({ ownerEmail: "nova@example.org" })).toMatch(/example\.com/);
     expect(checkPersona(persona, { covers: ["clips/"], sources: [] }, [{ key: "weird/x.mp4" }]).join("|")).toMatch(/not covered/);

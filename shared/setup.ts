@@ -26,7 +26,7 @@ export interface SetupStep {
   powers: string;
   /**
    * The same line when the studio host's account runs it ("Provided by your studio host"), for a
-   * step whose own wording names her account. 7 Oct 2026: Hadiyah's Email card said "sent from your
+   * step whose own wording names her account. 7 Oct 2026: Host1's Email card said "sent from your
    * own Resend account" while the host's key sent it. Read through powersFor(), never directly.
    */
   provided?: string;

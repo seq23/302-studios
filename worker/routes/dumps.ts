@@ -357,7 +357,7 @@ export const IDLE_SEND_HOURS = 6;
 export const STALLED_UPLOAD_HOURS = 24;
 
 /**
- * Finished uploads never sit (20 Nov 2026: Hadiyah's 5.4 GB video finished uploading on 13 Oct but
+ * Finished uploads never sit (20 Nov 2026: Host1's 5.4 GB video finished uploading on 13 Oct but
  * the dump only ever left 'uploading' when she tapped the button, so it sat unsent for five weeks and
  * the tidy archived it). Hourly: every dump with at least one finished file, none still uploading,
  * and no new file for IDLE_SEND_HOURS is sent through the Dump button's own path (sendDump, once

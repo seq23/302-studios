@@ -1,6 +1,6 @@
 // The host's own OpenRouter, Resend, Firecrawl and Hunter, for a host-accounts studio ONLY (owner
 // decisions 7 Oct 2026, README "A host-run studio: whose account runs what"; Porch & Party Studio (slug sample1)
-// joined on the owner's word 22 Oct 2026 for email and AI writing only). Hadiyah's studio runs AI
+// joined on the owner's word 22 Oct 2026 for email and AI writing only). Host1's studio runs AI
 // writing, studio email, web research and brand contacts on the host's personal accounts when she
 // has not pasted her own on Setup; a client studio
 // (Sample 2/3) never reads these Worker secrets, even if someone sets them on its Worker. A
@@ -12,7 +12,7 @@
 // (worker/lib/practice.ts) calls hostBase() first, so for a client studio these names are gone
 // before anything else sees the env.
 //
-// Key order (owner's word 24 Oct 2026, Mercedes): a studio whose registry entry says
+// Key order (owner's word 24 Oct 2026, LegacyB): a studio whose registry entry says
 // openrouterOrder "host-first" (var OPENROUTER_ORDER) runs AI writing on the host's OpenRouter key
 // FIRST and keeps her own pasted key as the BACKUP, tried when the host's is refused or limited
 // (worker/services/openrouter.ts, jobs/ai.py + jobs/common.py). Every other studio: her pasted key

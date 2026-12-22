@@ -1,6 +1,6 @@
 // Varied hooks and scores that differ (owner, 24 Oct 2026). Three Porch & Party clips refused three
 // hourly tries running: every refusal was the repeat check, the model was never told why, and only the
-// first 30 of the dump's 37 hooks (rejected ones included) were shown to it. And Mercedes's hooks read
+// first 30 of the dump's 37 hooks (rejected ones included) were shown to it. And LegacyB's hooks read
 // alike (five "POV:", "glow" five times, "instant" six) because the repeat check only caught
 // near-duplicates; most clips scored 90. Pins: the variety check (both sides, one list in
 // jobs/playbook.json), the asked-again-with-the-reason retry, rejected hooks not counted, and the
@@ -14,8 +14,8 @@ import { scoreWithWords, wordsPass, WORDS_ASKS_PER_CLIP } from "@worker/lib/word
 import { scoreWithoutWords } from "@worker/lib/rewriteWords";
 import { copiesPattern, crowdedHookParts, HOOK_OPENING_MAX, HOOK_SHAPES, HOOK_WORD_MAX, hookOpening, hookPatternFor, hookPoints, hookStem, hookVarietyProblem } from "@shared/clipWords";
 
-// Mercedes's hooks for one dump, 24 Oct 2026 (the cut's own words).
-const MERCEDES = [
+// LegacyB's hooks for one dump, 24 Oct 2026 (the cut's own words).
+const LEGACYB = [
   "This latte art pour is everything", "Street walk, instant glam", "POV: the moment the whole room lights up", "From bus seat to runway glow",
   "Step inside, hear the soul", "Watch me turn everyday into runway magic", "POV: the glow that says I belong here", "Open the bottle, unleash your glow",
   "How I look stunning on a moving boat", "This is my go-to Brooklyn mom outfit", "Watch me shine on the boat instantly", "POV: the second you feel the boat breeze",
@@ -43,14 +43,14 @@ describe("hook variety in one dump", () => {
     expect(hookVarietyProblem("Candles at dusk, Memphis", ["Memphis porch", "Memphis door"])).toMatch(/memphis/);
   });
 
-  it("would have kept Mercedes's dump varied: the crowded openings and words are named for the model", () => {
-    const crowd = crowdedHookParts(MERCEDES);
+  it("would have kept LegacyB's dump varied: the crowded openings and words are named for the model", () => {
+    const crowd = crowdedHookParts(LEGACYB);
     expect(crowd.openings).toEqual(expect.arrayContaining(["pov", "watch me"]));
     expect(crowd.words).toEqual(expect.arrayContaining(["glow", "instant", "runway", "boat"]));
     // Taken in turn, the later "POV:" / glow / instant hooks are refused.
     const kept: string[] = [];
     const refused: string[] = [];
-    for (const h of MERCEDES) (hookVarietyProblem(h, kept) ? refused : kept).push(h);
+    for (const h of LEGACYB) (hookVarietyProblem(h, kept) ? refused : kept).push(h);
     expect(refused.length).toBeGreaterThanOrEqual(6);
     expect(kept.filter((h) => hookOpening(h) === "pov").length).toBeLessThanOrEqual(2);
     expect(kept.filter((h) => /glow/i.test(h)).length).toBeLessThanOrEqual(2);
@@ -68,7 +68,7 @@ describe("hook variety in one dump", () => {
 
   it("is one rule on both sides: the Python twin gives the same answers", () => {
     const cases = [
-      ...MERCEDES.map((h, i) => ({ hook: h, others: MERCEDES.slice(0, i), exempt: [] as string[] })),
+      ...LEGACYB.map((h, i) => ({ hook: h, others: LEGACYB.slice(0, i), exempt: [] as string[] })),
       { hook: "Candles at dusk, Memphis", others: ["Memphis porch", "Memphis door"], exempt: ["Memphis"] },
     ];
     const py = spawnSync("python3", ["-c", `
@@ -116,7 +116,7 @@ describe("scores that differ", () => {
     expect(hookPoints("Instant confidence, effortless style")).toBe(7);
     expect(hookPoints("What I wear on a boat day")).toBe(10);
     expect(hookPoints("3 details nobody notices first")).toBe(10);
-    const pts = MERCEDES.map((h) => hookPoints(h));
+    const pts = LEGACYB.map((h) => hookPoints(h));
     expect(Math.max(...pts) - Math.min(...pts)).toBeGreaterThanOrEqual(3);
   });
 

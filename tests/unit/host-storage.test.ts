@@ -1,6 +1,6 @@
-// Host storage and "Use your own storage" (owner, 21 Nov 2026): "i dont want her [Hadiyah's] stuff
+// Host storage and "Use your own storage" (owner, 21 Nov 2026): "i dont want her [Host1's] stuff
 // stored there… in the studios u can add a section where creators can add their own storage", and
-// "im fine wth mercedes and sheila stuff being stored for a while but it needs to rotate out often
+// "im fine wth legacyb and legacya stuff being stored for a while but it needs to rotate out often
 // and keep my storage way below free max".
 //   - the registry's host shares: zero in every studio (owner, 21 Dec 2026); the old caps stay for tests only
 //   - a studio with no share and no storage of its own writes NOTHING to the host (HostReadOnly)
@@ -73,7 +73,7 @@ describe("302's real client studios (studios/*.json) are on 302's storage", () =
   });
 });
 
-describe("a studio with no host share and no storage of its own (Hadiyah)", () => {
+describe("a studio with no host share and no storage of its own (Host1)", () => {
   it("hydrate makes the host's files read-only: every write is refused, nothing lands in the bucket", async () => {
     const h = await harness({ HOST_STORAGE_GB: "0" });
     const e = await hydrate(h.env);

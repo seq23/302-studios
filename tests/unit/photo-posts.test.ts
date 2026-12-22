@@ -254,7 +254,7 @@ describe("content rules are checked again at the moment of posting", () => {
     expect(reel.every((p) => p.status === "waiting" && p.error === "photo-check")).toBe(true);
   });
 
-  it("a studio without rules (Hadiyah) is not held by them", async () => {
+  it("a studio without rules (Host1) is not held by them", async () => {
     env = makeEnv({ CONTENT_RULES: undefined });
     await saveConnection(env, "buffer", "good-key-e2e-000", "ok", {});
     await readyPack();
@@ -328,14 +328,14 @@ describe("test heads-up: the host developer only, to the developer's own address
     env = makeEnv({ OWNER_EMAIL: "dev@host.example", DEVELOPER_EMAIL: "dev@host.example" } as Partial<Env>);
     await saveConnection(env, "buffer", "good-key-e2e-000", "ok", {});
     const id = await readyPack();
-    raw.prepare("INSERT INTO settings (key, value) VALUES ('owner_email', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify("valerie@owner.example"));
+    raw.prepare("INSERT INTO settings (key, value) VALUES ('owner_email', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify("owner1@owner.example"));
     const r = await req("POST", `/api/photos/packs/${id}/heads-up-test`);
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ ok: true, posts: 7 });
     const sent = raw.prepare("SELECT to_email, subject FROM emails_sent WHERE kind = 'heads_up'").all() as { to_email: string; subject: string }[];
     expect(sent).toHaveLength(1);
     expect(sent[0].to_email).toContain("dev@host.example");
-    expect(sent[0].to_email).not.toContain("valerie");
+    expect(sent[0].to_email).not.toContain("owner1");
     expect(sent[0].subject).toMatch(/^\[Test\] Going out soon: 7 posts/);
     expect((raw.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE heads_up_at IS NOT NULL").get() as { n: number }).n).toBe(0);
   });

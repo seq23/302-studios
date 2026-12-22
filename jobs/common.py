@@ -151,7 +151,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_MAX_TOKENS_CEILING = 16_000
 
 
-# A host-first studio (worker/lib/hostKeys.ts hostFirst; Mercedes, owner's word 24 Oct 2026) sends its
+# A host-first studio (worker/lib/hostKeys.ts hostFirst; LegacyB, owner's word 24 Oct 2026) sends its
 # own pasted key as the spec's `llm_key_fallback`: the host's key goes first, and once it is refused
 # (401/402), out of its daily quota (429 per-day) or gets no answer from any model tried (jobs/ai.py),
 # the job moves to her key for the rest of the run. Other studios never send one.
@@ -602,7 +602,7 @@ class Job:
 
     # The callback saves a whole cut (clips, dump, files) before it answers; its slow follow-on runs
     # after the answer (worker/jobs/cut.ts cutFollowOn), so 3 minutes is a generous ceiling, not a wait.
-    # Mercedes's first cut, 24 Oct 2026: four 60-second callbacks timed out and the cut was marked failed.
+    # LegacyB's first cut, 24 Oct 2026: four 60-second callbacks timed out and the cut was marked failed.
     CALLBACK_TIMEOUT_S = 180
     CALL_TIMEOUT_S = 60
 

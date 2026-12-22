@@ -2,7 +2,7 @@
 // address or house number, prices only from the studio's one list, a face or house number the
 // photo check could not hide never posts. Each rule is checked when a caption is written, edited
 // AND again at the moment of posting (worker/lib/photoPosts.ts sendPost). A studio with no rules
-// (Hadiyah, the samples) is not affected.
+// (Host1, the samples) is not affected.
 import { describe, expect, it } from "vitest";
 import { fixtureStudioRaw } from "./helpers/registry";
 import { NO_RULES, parseRules, textProblems, withAiLabel, AI_LABEL, type ContentRules } from "@shared/contentRules";

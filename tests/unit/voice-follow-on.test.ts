@@ -124,7 +124,7 @@ describe("the script follows the shots", () => {
     expect(shotLines(SHOTS)).toBe("0.0–2.4 s · getting ready · fabric laid out on the table\n2.4–6.0 s · the work · pins going into the hem\n6.0–9.5 s · the finished result · the finished dress on the form");
     const s = shotScript(SHOTS, "One dress, one afternoon…", "Book a fitting");
     expect(s).toBe("One dress, one afternoon. Fabric laid out on the table. Pins going into the hem. And there it is, the finished dress on the form. Book a fitting.");
-    // Never the shot sheet read back (Mercedes, 1 Nov 2026: "First, A barista pours…").
+    // Never the shot sheet read back (LegacyB, 1 Nov 2026: "First, A barista pours…").
     expect(voiceScriptProblem(s, null)).toBeNull();
     expect(voiceScriptProblem(shotScript([{ t0: 0, t1: 5, stage: "", what: "A barista pours steamed milk" }, { t0: 5, t1: 9, stage: "", what: "People pose by a staircase" }], "Instant warm glow", null), null)).toBeNull();
   });

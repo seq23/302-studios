@@ -18,11 +18,11 @@ class WorkerRefusal(unittest.TestCase):
     def test_only_a_worker_on_this_machine(self) -> None:
         for ok in ("http://127.0.0.1:8931", "http://localhost:8787/", "http://[::1]:8787"):
             self.assertIsNone(T.worker_refusal(ok), ok)
-        for bad in ("https://clips-studio.spryexecutiveos.com", "https://hadiyahstudio.seq-taylor.workers.dev", "http://127.0.0.1.evil.example", "", None, "not a url"):
+        for bad in ("https://clips-studio.studios.example", "https://host1studio.seq-taylor.workers.dev", "http://127.0.0.1.evil.example", "", None, "not a url"):
             self.assertIsNotNone(T.worker_refusal(bad), bad)
 
     def test_a_live_worker_is_refused_before_any_call(self) -> None:
-        env = {**os.environ, "WORKER_URL": "https://clips-studio.spryexecutiveos.com", "JOB_ID": "job_x", "JOB_NONCE": "n", "JOB_SHARED_SECRET": "s"}
+        env = {**os.environ, "WORKER_URL": "https://clips-studio.studios.example", "JOB_ID": "job_x", "JOB_NONCE": "n", "JOB_SHARED_SECRET": "s"}
         r = subprocess.run([sys.executable, str(JOBS / "clipping_test_run.py")], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 2)
         self.assertIn("clipping_test_run.refused", r.stdout + r.stderr)

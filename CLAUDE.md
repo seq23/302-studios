@@ -16,20 +16,20 @@ Read `~/Brains/spry.md` before any work (business facts, priorities, voice, sett
 
 - **One codebase, deployed as separate studios.** Each studio is one registry entry,
   `studios/<slug>.json`: its own Worker, its own D1, its own R2 (full data isolation), its own
-  owner, its own theme, its own `hostname` (a Workers Custom Domain on `spryexecutiveos.com`; the
+  owner, its own theme, its own `hostname` (a Workers Custom Domain; the
   old workers.dev address 301s to it). The owner's email is NEVER committed: a deploy-time secret
   from `<secrets dir>/<slug>/OWNER_EMAIL` (validator `registry-no-emails`; README "Owner email").
   The host's former business name appears nowhere (validator `no-host-brand`).
   `wrangler.jsonc` is GENERATED from the registry
   (`npm run studio:gen`; validator `studios-generated`). Never hand-edit it.
-- Copied from `seq23/sheila-creator-dashboard` (no history, see README). On the owner's word 23 Oct
-  2026 ("One codebase") Sheila's and Mercedes' studios joined this registry (`studios/sheila.json`,
-  `studios/mercedes.json`: their own Worker, D1, R2 and data); their old repos are disabled. All
+- Copied from the original studio's repo (no history, see README). On the owner's word 23 Oct
+  2026 ("One codebase") two more host-run studios joined this registry (each its own Worker, D1, R2
+  and data; their entries are no longer in this public repo); their old repos are disabled. All
   studios ship from here, and `parity.yml` (scripts/parity-check.mjs) proves after every deploy and
   daily that each one answers /healthz on the deployed commit.
 - **Public repo** (free Actions minutes for video cutting). No secrets, no client data, no host
   identifiers in anything a client studio ships (validator `sample-clean`, `scripts/bundle-scan.mjs`).
-- Two kinds of studio: **host-accounts** (Hadiyah: the services the host gave Sheila on the host's
+- Two kinds of studio: **host-accounts** (a host-run studio: the services the host gave its owner on the host's
   own accounts, plus studio email, OpenRouter, Firecrawl and Hunter on the host's personal accounts
   by owner decision 7 Oct 2026 (`worker/lib/hostKeys.ts`, validator `host-keys-host-only`); README
   "A host-run studio: whose account runs what") and **client**
