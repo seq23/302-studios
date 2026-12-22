@@ -434,6 +434,11 @@ describe("the repo stays clean of client details", () => {
     for (const k of Object.keys(CLIENT_TEMPLATE)) expect(Object.keys(s1), k).toContain(k);
     expect(Object.keys(mine).sort().filter((k) => !(k in s1))).toEqual([]);
   });
+  it("a handed-over studio gets every host key studio1 has, Google included (studio2 came up unable to connect YouTube)", () => {
+    const s1 = JSON.parse(readFileSync(path.join(ROOT, "studios/studio1.json"), "utf8"));
+    const made = buildStudioEntry({ slug: "studio3", name: "Fine Name" });
+    expect(Object.keys(made.hostSecrets ?? {}).sort()).toEqual(Object.keys(s1.hostSecrets ?? {}).sort());
+  });
   it("no client studio posts photos on its own: the home page and terms promise nothing posts until the client says yes", () => {
     expect(buildStudioEntry({ slug: "studio3", name: "Fine Name" }).photoPosts?.on).toBe(false);
     const s1 = JSON.parse(readFileSync(path.join(ROOT, "studios/studio1.json"), "utf8"));

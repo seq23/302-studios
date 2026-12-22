@@ -25,7 +25,9 @@ export const CLIENT_TEMPLATE = {
     pausePosting: true, bulkCalendar: true, postCheck: true, smartFill: true, emailDigest: true, lanes: true, workView: true,
     keepPartly: true, calendarQueue: true, liveFeedback: true, brandExamples: true, longEdit: true, voiceWhenChosen: true, pinnedModels: true,
   },
-  hostSecrets: { GITHUB_DISPATCH_TOKEN: "file:GITHUB_DISPATCH_TOKEN" },
+  // The ONE shared Google web client (RUNBOOK secrets table): without it a handed-over client cannot connect YouTube
+  // (studio2's first hand-over, 22 Dec 2026, came up with no Google keys).
+  hostSecrets: { GITHUB_DISPATCH_TOKEN: "file:GITHUB_DISPATCH_TOKEN", GOOGLE_CLIENT_ID: "file:GOOGLE_CLIENT_ID", GOOGLE_CLIENT_SECRET: "file:GOOGLE_CLIENT_SECRET" },
   jobSecretOnHostRepo: true,
 };
 
