@@ -422,7 +422,8 @@ function run(cmd, args, { input, quiet, allowFail } = {}) {
       spawnSync("sleep", [String(attempt * 5)]);
       continue;
     }
-    if (!quiet) process.stdout.write(out.split("\n").filter((l) => !/^\s*$/.test(l)).slice(-12).join("\n") + "\n");
+    // A failed step always shows its last lines (quiet only hides success), so a named stop carries its cause.
+    if (!quiet || r.status !== 0) process.stdout.write(out.split("\n").filter((l) => !/^\s*$/.test(l)).slice(-12).join("\n") + "\n");
     if (r.status !== 0 && !allowFail) throw new Error(`${cmd} ${args.slice(0, 3).join(" ")} failed (exit ${r.status})`);
     return { ok: r.status === 0, out };
   }
