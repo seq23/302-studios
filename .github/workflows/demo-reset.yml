@@ -41,6 +41,13 @@ jobs:
             echo "::warning::NAMED STOP [DEMO_NOT_CREATED]: the sample studio has no D1 yet, so nothing is reset; run npm run studio:create demo with 302's login"
             echo "made=no" >> "$GITHUB_OUTPUT"
           fi
+      # The committed wrangler.jsonc holds the public placeholder account (SET_302_ACCOUNT_ID), which wins over
+      # the env, so wrangler would call Cloudflare with it (code 7003, run of 22 Dec): write the real config first.
+      - name: Deploy config with 302's account (npm run studio:gen)
+        if: steps.made.outputs.made == 'yes'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run studio:gen
       - name: Nova's year, ending today
         if: steps.made.outputs.made == 'yes'
         env:
