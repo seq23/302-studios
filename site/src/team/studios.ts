@@ -51,8 +51,8 @@ export async function readUsage(key: string | undefined, s: StudioEntry, f: Fetc
   }
 }
 
-export type Action = "pause" | "resume" | "delete" | "cancel_delete";
-const ACTION_PATH: Record<Action, string> = { pause: "/pause?on=1", resume: "/pause?on=0", delete: "/delete", cancel_delete: "/delete?cancel=1" };
+export type Action = "pause" | "resume" | "delete" | "cancel_delete" | "reset";
+const ACTION_PATH: Record<Action, string> = { pause: "/pause?on=1", resume: "/pause?on=0", delete: "/delete", cancel_delete: "/delete?cancel=1", reset: "/reset" };
 
 export async function act(key: string | undefined, s: StudioEntry, action: Action, f: Fetcher = fetch): Promise<{ ok: boolean; message?: string }> {
   if (!key) return { ok: false, message: "This site has no TEAM_ADMIN_KEY, so it cannot reach the studios." };
@@ -67,7 +67,8 @@ export async function act(key: string | undefined, s: StudioEntry, action: Actio
 }
 
 export async function audit(db: D1Database, actor: string, action: Action | "export", studio: string, ok: boolean): Promise<void> {
-  await db.prepare("INSERT INTO studio_audit (actor, action, studio, ok) VALUES (?, ?, ?, ?)").bind(actor, action, studio, ok ? 1 : 0).run();
+  if (action === "reset") await db.prepare("INSERT INTO studio_resets (actor, studio, ok) VALUES (?, ?, ?)").bind(actor, studio, ok ? 1 : 0).run();
+  else await db.prepare("INSERT INTO studio_audit (actor, action, studio, ok) VALUES (?, ?, ?, ?)").bind(actor, action, studio, ok ? 1 : 0).run();
 }
 
 export interface StudioAuditRow {
@@ -78,5 +79,5 @@ export interface StudioAuditRow {
   ok: number;
 }
 export async function recentStudioAudit(db: D1Database, n = 20): Promise<StudioAuditRow[]> {
-  return (await db.prepare("SELECT at, actor, action, studio, ok FROM studio_audit ORDER BY id DESC LIMIT ?").bind(n).all<StudioAuditRow>()).results ?? [];
+  return (await db.prepare("SELECT at, actor, action, studio, ok FROM studio_audit UNION ALL SELECT at, actor, 'reset' AS action, studio, ok FROM studio_resets ORDER BY at DESC LIMIT ?").bind(n).all<StudioAuditRow>()).results ?? [];
 }
