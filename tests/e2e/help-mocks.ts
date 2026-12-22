@@ -278,7 +278,7 @@ export const MOCKS: Record<string, Frame> = {
   ]),
   "youtube-unsafe": apiPage("Google", "accounts.google.com", [], "", "Google hasn't verified this app", [
     { k: "p", v: "Continue only if you understand the risks and trust the developer." },
-    { k: "row", v: "Go to workers.dev (unsafe)", action: "Tap", hl: true },
+    { k: "row", v: "Go to studio1.my302studio.com (unsafe)", action: "Tap", hl: true },
   ]),
   "youtube-allow": apiPage("Google", "accounts.google.com/consent", [], "", "workers.dev wants access to your Google Account", [
     { k: "check", v: "Manage your YouTube videos", on: true },
