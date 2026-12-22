@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs script
-import { fetchSoon } from "../../scripts/studio.mjs";
+import { fetchSoon, pageSoon } from "../../scripts/studio.mjs";
 
 describe("fetchSoon (studio2's first hand-over: a new hostname failed to resolve for a minute)", () => {
   it("retries while the network fails, then returns the answer", async () => {
@@ -24,5 +24,23 @@ describe("fetchSoon (studio2's first hand-over: a new hostname failed to resolve
   it("gives up with a named reason when it never answers", async () => {
     const fetcher = async () => { throw new TypeError("fetch failed"); };
     await expect(fetchSoon("https://x.test/", undefined, { tries: 3, waitMs: 1, fetcher })).rejects.toThrow(/after 3 tries/);
+  });
+});
+
+describe("pageSoon (studio3's first hand-over: / answered 500 seconds after deploy, 200 a minute later)", () => {
+  it("reads again while the page answers 5xx, then returns the 200", async () => {
+    let n = 0;
+    const fetcher = async () => new Response("x", { status: ++n < 3 ? 500 : 200 });
+    const res = await pageSoon("https://s.example/", { tries: 5, waitMs: 0, fetcher });
+    expect(res.status).toBe(200);
+    expect(n).toBe(3);
+  });
+  it("a 500 that lasts is still returned (judged as broken), and a 404 is returned at once", async () => {
+    let n = 0;
+    expect((await pageSoon("https://s.example/", { tries: 4, waitMs: 0, fetcher: async () => (n++, new Response("x", { status: 500 })) })).status).toBe(500);
+    expect(n).toBe(4);
+    let m = 0;
+    expect((await pageSoon("https://s.example/", { tries: 4, waitMs: 0, fetcher: async () => (m++, new Response("x", { status: 404 })) })).status).toBe(404);
+    expect(m).toBe(1);
   });
 });
