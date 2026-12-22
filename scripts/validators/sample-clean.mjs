@@ -6,7 +6,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { findIdentifiers, OWNER_KEY_NAMES } from "../lib/owner-identifiers.mjs";
+import { findIdentifiers, refusedHostKeys } from "../lib/owner-identifiers.mjs";
 
 async function walk(dir) {
   const out = [];
@@ -29,9 +29,9 @@ export async function checkStudios({ studios, themes }, envBlock, secretPlan) {
     items++;
     for (const h of findIdentifiers(JSON.stringify(envBlock(s, themes)))) problems.push(`wrangler env.${s.slug}: ${h}`);
     items++;
-    // 302 runs every client's cut jobs on its own repository with an Actions-only key (scripts/studio.mjs HOST_REPO), so that one key is allowed there.
+    // A 302 client may carry only the keys in KEYS_ON_302_CLIENT (the Actions-only job key and the shared Google web client).
     const on302 = String(s.hostname ?? "").endsWith(".my302studio.com");
-    for (const name of Object.keys(secretPlan(s))) if (OWNER_KEY_NAMES.includes(name) && !(on302 && name === "GITHUB_DISPATCH_TOKEN")) problems.push(`env.${s.slug} would bind the host's key ${name} as a secret`);
+    for (const name of refusedHostKeys(s, Object.keys(secretPlan(s)))) problems.push(`env.${s.slug} would bind the host's key ${name} as a secret`);
     if (s.githubRepo) problems.push(`studios/${s.slug}.json: a client studio runs its jobs in its own repository (Setup), never the host's (githubRepo set)`);
     if (s.jobSecretOnHostRepo && !on302) problems.push(`studios/${s.slug}.json: jobSecretOnHostRepo is for host-run studios only`);
   }
