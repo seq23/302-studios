@@ -3,7 +3,7 @@
 //   - the address she types can never aim the Worker at an internal host (SSRF)
 //   - files already on the host stay readable, and the clear-out never touches or speeds up on them
 //   - every writer that makes a file says plainly what to connect and makes nothing; an unreadable setting says "unsure"
-//   - the deploy path (registry, generated config) does not mind that sample1 and mercedes still have host files
+//   - the deploy path (registry, generated config) does not mind that a studio still has host files
 import { fixtureStudioFiles, fixtureWrangler } from "./helpers/registry";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
