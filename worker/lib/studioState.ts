@@ -128,8 +128,10 @@ export const FRESH_SETTINGS: [string, string][] = [
   ["tidy", '{"on":true}'],
 ];
 const KEEP_TABLES = new Set(["d1_migrations", "schema_version"]);
-/** Only a file whose name starts with this was a 302 test upload; anything else is a client's. */
+/** Only a file whose name starts with this was a 302 test upload; anything else is a client's. A re-upload of the
+ * same test file needs a new name (the upload refuses a duplicate), so a numbered TEST2- .. TEST99- counts too. */
 export const TEST_FILE_PREFIX = "TEST-";
+const TEST_FILE_GLOBS = [`${TEST_FILE_PREFIX}*`, "TEST[0-9]-*", "TEST[0-9][0-9]-*"];
 
 /** Why this studio cannot go back to an unclaimed slot, or null when it can. Reads only. */
 export async function realUse(env: Env): Promise<string | null> {
@@ -143,8 +145,8 @@ export async function realUse(env: Env): Promise<string | null> {
   for (const t of await userTables(db)) {
     const cols = (await db.prepare(`PRAGMA table_info("${t}")`).all<{ name: string }>()).results ?? [];
     if (!cols.some((c) => c.name === "file_name")) continue;
-    const other = (await db.prepare(`SELECT COUNT(*) AS n FROM "${t}" WHERE file_name NOT GLOB ?`).bind(`${TEST_FILE_PREFIX}*`).first<{ n: number }>())?.n ?? 0;
-    if (other) return `This studio holds files that are not 302 test files (names not starting ${TEST_FILE_PREFIX}): it has been used for real.`;
+    const other = (await db.prepare(`SELECT COUNT(*) AS n FROM "${t}" WHERE NOT (${TEST_FILE_GLOBS.map(() => "file_name GLOB ?").join(" OR ")})`).bind(...TEST_FILE_GLOBS).first<{ n: number }>())?.n ?? 0;
+    if (other) return `This studio holds files that are not 302 test files (names not starting ${TEST_FILE_PREFIX} or TEST2-): it has been used for real.`;
   }
   return null;
 }

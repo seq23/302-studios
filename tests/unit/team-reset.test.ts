@@ -48,6 +48,10 @@ describe("reset to unclaimed", () => {
     expect((await r2.FILES.list({})).objects).toHaveLength(0);
     expect(await studioState(db.DB, Date.now() + 60_000)).toEqual({ paused: false, deleteAt: null, deletedAt: null });
   });
+  it("counts a renamed re-upload (TEST2-) as a 302 test file", async () => {
+    db.raw.exec("INSERT INTO assets (id, dump_id, file_name, mime_type, r2_key) VALUES ('a3', 'd1', 'TEST2-10min.mp4', 'video/mp4', 'k3')");
+    expect(await realUse(env)).toBeNull();
+  });
   it("its seed list matches the migrations' own seeds", () => {
     const fresh = sqliteD1().raw.prepare("SELECT key, value FROM settings ORDER BY key").all() as { key: string; value: string }[];
     expect(fresh.map((x) => [x.key, x.value])).toEqual([...FRESH_SETTINGS].sort((a, b) => a[0].localeCompare(b[0])));
@@ -56,6 +60,7 @@ describe("reset to unclaimed", () => {
     ["the sample studio", () => void ((env as { DEMO_MODE?: string }).DEMO_MODE = "1"), /sample studio/],
     ["a studio on the client's own storage", () => void ((env as { FILES_PLACE?: string }).FILES_PLACE = "own"), /own storage/],
     ["a client's own upload", () => void db.raw.exec("INSERT INTO assets (id, dump_id, file_name, mime_type, r2_key) VALUES ('a2', 'd1', 'my-talk.mp4', 'video/mp4', 'k')"), /not 302 test files/],
+    ["a client's file that only looks numbered", () => void db.raw.exec("INSERT INTO assets (id, dump_id, file_name, mime_type, r2_key) VALUES ('a2', 'd1', 'TESTIMONY-2.mp4', 'video/mp4', 'k')"), /not 302 test files/],
     ["a client's photo", () => void db.raw.exec("INSERT INTO brand_docs (id, file_name, mime_type, r2_key) VALUES ('b1', 'logo.png', 'image/png', 'k')"), /not 302 test files/],
     ["a post that went out", () => void db.raw.exec("INSERT INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, r2_key) VALUES ('c1', 'a1', 'd1', 0, 30, 'story', 'clips/c1.mp4'); INSERT INTO posts (id, clip_id, platform, scheduled_at, status) VALUES ('p1', 'c1', 'tiktok', '2026-12-22T17:00:00Z', 'posted')"), /posted/],
     ["a connected account", () => void db.raw.exec("INSERT INTO connections (service, status) VALUES ('buffer', 'ok')"), /connected account/],
