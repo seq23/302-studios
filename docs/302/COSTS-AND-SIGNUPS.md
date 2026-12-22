@@ -27,6 +27,7 @@ The studios warn 302 when the month reaches $20 (to be built, `PLAN.md` gap 4).
 | OpenRouter (AI) | One account | Nothing |
 | Google (YouTube uploads and numbers) | Nothing new: the existing Google web client is shared by every studio (PLAN.md item 8) | Clicks "Connect YouTube" |
 | Firecrawl and Hunter (brand research) | One free account each, shared by all ten | Nothing |
+| Stripe (self-serve sign-up and billing, not live yet) | One account in the name of 302 Digital Advisory LLC; no monthly fee, Stripe's standard card fee comes out of each payment (check stripe.com/pricing at flip). Setup: `STRIPE-SETUP.md` | Pays by card: $99 a month, $150 setup on day 15 |
 | Meta and Pinterest (extra stats, direct posting) | Later: one free app each; both need approval | Clicks "Connect" |
 | Buffer (posting) | Nothing | **Required.** Free for 3 channels with 10 scheduled posts each, then $5 a month per channel |
 | Their social accounts | Nothing | Their own; YouTube needs phone verification for videos over 15 minutes |

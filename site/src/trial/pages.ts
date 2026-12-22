@@ -55,11 +55,11 @@ ${code ? `<p class="small">We check this code with our payment provider when you
 export function waitlistPage(opts: { done?: boolean; error?: string } = {}): string {
   const body = opts.done
     ? `<h1>You are on the list</h1><p class="lede">Thank you. We will write once, the day sign-up opens, and not before.</p><p><a href="/">Back to 302 Studios</a></p>`
-    : `<h1>Opening soon</h1><p class="lede">Self-serve sign-up opens soon: ${TRIAL_DAYS} days free with a card on file, then ${dollars(MONTHLY_CENTS)} a month. Leave your email and we will write once, when it opens.</p>
+    : `<h1>Not open yet</h1><p class="lede">Self-serve sign-up is not open yet. When it opens: ${TRIAL_DAYS} days free with a card on file, then ${dollars(MONTHLY_CENTS)} a month. Leave your email and we will write once, the day it opens.</p>
 ${opts.error ? `<p class="msg err" role="alert">${esc(opts.error)}</p>` : ""}
 <form method="post" action="/start/waitlist" class="signup"><label for="w">Your email</label><input id="w" name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email">
 <p class="small">Only this one email, about this. We do not charge anything.</p><button class="btn" type="submit">Join the waitlist</button></form>`;
-  return `${HEAD("Opening soon · 302 Studios", "noindex,nofollow")}${body}${FOOT}`;
+  return `${HEAD("Sign-up not open yet · 302 Studios", "noindex,nofollow")}${body}${FOOT}`;
 }
 
 export function messagePage(title: string, text: string): string {
