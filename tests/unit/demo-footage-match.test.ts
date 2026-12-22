@@ -114,6 +114,7 @@ describe("the sample studio's posts show one thing", () => {
     const subjects = upcoming.map((u) => subjectByTags(String(u.hashtags)));
     expect(upcoming.length).toBeGreaterThanOrEqual(10);
     expect(new Set(upcoming.map((u) => u.scheduled_at)).size).toBe(upcoming.length); // distinct times, so the order is not a tie
+    for (const u of upcoming) { const h = (new Date(String(u.scheduled_at)).getUTCHours() + 18) % 24; expect(`${u.id} ${h}`).toMatch(/ (8|9|1\d|20)$/); } // 8 AM to 9 PM Central, never 3 AM
     for (let i = 1; i < subjects.length; i++) expect(`${upcoming[i].id} ${subjects[i]}`).not.toMatch(new RegExp(` ${subjects[i - 1]}$`));
     expect([...new Set(subjects.slice(0, 10))].sort()).toEqual(Object.keys(persona.subjects).sort());
   });

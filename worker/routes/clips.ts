@@ -1110,7 +1110,7 @@ clips.post("/:id/another", async (c) => {
 });
 
 /**
- * One-tap fixes (shared/fixes.ts): "End on the finished room", "Less blur", "Different opening",
+ * One-tap fixes (shared/fixes.ts): "End on the finished result", "Less blur", "Different opening",
  * "Shorter", "Use a photo ending". Each re-plans the clip through Try another version, with the
  * keys for the engine and the same words in the notes. The current version is kept to compare.
  */
