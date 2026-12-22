@@ -39,7 +39,7 @@ export type RecapResult = { sent: boolean; reason?: "switched_off" | "nothing_ha
  * through POST /api/team/weekly-recap to prove a studio's email). It goes only to the studio's own
  * notify list, as on Monday.
  */
-export async function weeklyRecap(env: Env): Promise<RecapResult> {
+export async function weeklyRecap(env: Env, opts: { sendNow?: boolean } = {}): Promise<RecapResult> {
   const s = await readSettings(env);
   if (!s.features.weekly_recap) return { sent: false, reason: "switched_off" };
   const { start, end } = weekBounds(new Date(), s.audience_timezone, -1);
@@ -74,7 +74,7 @@ export async function weeklyRecap(env: Env): Promise<RecapResult> {
     return { sent: false, reason: "nothing_happened" };
   }
   const { html, text } = emailFrame("Your week at a glance", lines, { label: "Open the dashboard", url: env.PUBLIC_BASE_URL });
-  const r = await sendEmail(env, { kind: "weekly_recap", to: s.notify_emails, subject: "Weekly recap", html, text });
+  const r = await sendEmail(env, { kind: "weekly_recap", to: s.notify_emails, subject: "Weekly recap", html, text, sendNow: opts.sendNow });
   log.info("weekly.recap", { posted: postedN, planned: plannedN, followups_due: due.length });
   return { sent: true, ok: r.ok, lines: lines.length };
 }
