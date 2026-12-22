@@ -35,6 +35,7 @@ const HOST_REPO = "seq23/creator-studios";
  * (every studio, the host's and every client's, sends its login codes through it).
  */
 const PLATFORM_RESEND = "file:PLATFORM_RESEND_API_KEY";
+const PLATFORM_OPENROUTER = "file:PLATFORM_OPENROUTER_API_KEY";
 export const PLATFORM_FROM = "Studio sign-in <login@mail.spryexecutiveos.com>";
 /** The account's workers.dev subdomain: every studio's old address, which now 301s to its own hostname. */
 const WORKERS_DEV = "seq-taylor.workers.dev";
@@ -548,6 +549,8 @@ export function secretPlan(s) {
     JOB_SHARED_SECRET: "generate:hex-32",
     // The platform sender: the ONE shared piece (login codes only).
     PLATFORM_RESEND_API_KEY: PLATFORM_RESEND,
+    // 302's own OpenRouter key for a client studio's AI (worker/lib/hostKeys.ts platformKeyFor), the same shared-file way.
+    PLATFORM_OPENROUTER_API_KEY: PLATFORM_OPENROUTER,
     PLATFORM_EMAIL_FROM: `literal:${PLATFORM_FROM}`,
     // The owner's login email, from the studio's own 0600 file, never the public registry. A
     // host-run studio needs it; a client studio's owner claims hers through the invite link.

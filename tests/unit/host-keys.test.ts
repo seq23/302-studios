@@ -186,7 +186,8 @@ describe("client studio (Sample 2/3): never the host's keys, even if they are se
     expect(h.RESEND_REPLY_TO).toBeUndefined();
     for (const id of FOUR) expect(h.PRACTICE, id).toContain(id);
     const states = await setupStates(env);
-    for (const id of FOUR) expect(states[id], id).toBe("practice");
+    // A 302 client is never asked for these (shared/connectOnly.ts): not on her Setup at all, and still in practice.
+    for (const id of FOUR) expect(states[id], id).toBeUndefined();
   });
 
   it("no key reader, job spec, connection list or email reaches a host key", async () => {

@@ -52,7 +52,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import AI_MODELS, gemini_content, json_object_in, key_refused, log, openrouter_content, openrouter_key, switch_openrouter_key  # noqa: E402
+import time as _time  # noqa: E402
+from common import AI_MODELS, _read_bounded, gemini_content, json_object_in, key_refused, log, openrouter_content, openrouter_key, redact, report_own_ai, switch_openrouter_key  # noqa: E402
 
 # A dump of ~9 videos and ~12 clips needs about 11 (3 batched shot-sheet calls, 1 copy call, 3 batched
 # critic calls, up to 4 for re-cuts); a 19-video dump with re-cuts about 25. 40 lets one big upload
@@ -70,8 +71,8 @@ LOCAL_MAX_NEW_TOKENS = 1100
 # Its own cache folder (the workflows keep it between runs with actions/cache, key vlm-<model>).
 VLM_CACHE = os.environ.get("VLM_CACHE", str(Path.home() / ".cache" / "vlm"))
 
-CALLS_BY: dict[str, int] = {"gemini": 0, "gemini_failed": 0, "openrouter": 0, "openrouter_failed": 0, "cloudflare": 0, "cloudflare_failed": 0, "local_vlm": 0, "local_vlm_failed": 0, "local_text": 0, "local_text_failed": 0}
-STATE: dict[str, Any] = {"quota_out": False, "cloudflare_out": False, "gemini_out": False, "dead": set()}
+CALLS_BY: dict[str, int] = {"own": 0, "own_failed": 0, "gemini": 0, "gemini_failed": 0, "openrouter": 0, "openrouter_failed": 0, "cloudflare": 0, "cloudflare_failed": 0, "local_vlm": 0, "local_vlm_failed": 0, "local_text": 0, "local_text_failed": 0}
+STATE: dict[str, Any] = {"own_out": False, "quota_out": False, "cloudflare_out": False, "gemini_out": False, "dead": set()}
 
 # The pinned list of free AI per job, shared with the Worker (shared/models.json).
 MODELS: dict[str, Any] = json.loads((Path(__file__).resolve().parent.parent / "shared" / "models.json").read_text())
@@ -84,6 +85,7 @@ GEMINI_STOP = (400, 401, 403, 404, 429)
 def reset() -> None:
     for k in CALLS_BY:
         CALLS_BY[k] = 0
+    STATE["own_out"] = False
     STATE["quota_out"] = False
     STATE["cloudflare_out"] = False
     STATE["gemini_out"] = False
@@ -105,7 +107,12 @@ def job_of(kind: str) -> str:
 def models_for(kind: str, models: list[str] | None = None) -> list[str]:
     """The OpenRouter models a call asks: shared/models.json's list for its kind of work. The
     caller's own list is ignored: no model name is typed anywhere but that one file."""
-    return list(MODELS["openrouter"][job_of(kind)])
+    free = list(MODELS["openrouter"][job_of(kind)])
+    # 302's own key runs this job (the spec says so): its paid pick first, the free chain behind it. A paid
+    # model that is refused or out of credit is marked dead like any model and the free ones answer.
+    if AI_MODELS.get("paid") is True:
+        return [*[m for m in MODELS["paid"][job_of(kind)] if m not in free], *free]
+    return free
 
 
 def cloudflare_model(kind: str) -> str:
@@ -144,6 +151,120 @@ def provider_why(code: Any, body: str) -> dict[str, Any]:
     except (ValueError, AttributeError):
         pass
     return out
+
+
+def own_request(provider: str, payload: dict[str, Any]) -> tuple[str, dict[str, str], dict[str, Any]]:
+    """(url, headers, body) for the client's own provider on its cheapest capable model (shared/models.json
+    `own`). Pure. The OpenAI-shaped `payload` (messages, max_tokens, pictures as data URLs) is converted;
+    response_format is never sent (a provider that rejects it would fail the call): when JSON is wanted the
+    system prompt says so and the caller's own JSON check (`usable`) judges the answer."""
+    cfg = MODELS["own"][provider]
+    msgs = payload.get("messages") or []
+    system = "\n\n".join(m["content"] for m in msgs if m.get("role") == "system" and isinstance(m.get("content"), str))
+    if (payload.get("response_format") or {}).get("type") == "json_object":
+        system = f"{system}\n\nReply with only one JSON object, nothing before or after it.".strip()
+    rest = [m for m in msgs if m.get("role") != "system"]
+    max_tokens = int(payload.get("max_tokens") or 1200)
+    if provider == "anthropic":
+        def blocks(content: Any) -> Any:
+            if isinstance(content, str):
+                return content
+            out: list[dict[str, Any]] = []
+            for part in content or []:
+                if part.get("type") == "text":
+                    out.append({"type": "text", "text": part.get("text", "")})
+                elif part.get("type") == "image_url":
+                    m = re.match(r"data:([^;]+);base64,(.*)$", (part.get("image_url") or {}).get("url", ""), re.S)
+                    if m:
+                        out.append({"type": "image", "source": {"type": "base64", "media_type": m.group(1), "data": m.group(2)}})
+            return out
+        body = {"model": cfg["model"], "max_tokens": max_tokens, "messages": [{"role": m["role"], "content": blocks(m.get("content"))} for m in rest]}
+        if system:
+            body["system"] = system
+        return cfg["url"], {"x-api-key": "", "anthropic-version": cfg["version"], "Content-Type": "application/json"}, body
+    messages = ([{"role": "system", "content": system}] if system else []) + rest
+    body = {"model": cfg["model"], "messages": messages}
+    if provider == "openai":
+        body.update({"max_completion_tokens": max_tokens, "reasoning_effort": "none"})
+    else:
+        body["max_tokens"] = max_tokens
+    return cfg["url"], {"Authorization": "Bearer ", "Content-Type": "application/json"}, body
+
+
+def own_content(provider: str, key: str, payload: dict[str, Any], timeout: float = 150) -> str:
+    """One answer from the client's own provider. HTTP errors propagate (the caller reads the status)."""
+    url, headers, body = own_request(provider, payload)
+    if provider == "anthropic":
+        headers["x-api-key"] = key
+    else:
+        headers["Authorization"] = f"Bearer {key}"
+    total = max(0.05, float(timeout))
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers=headers)
+    with urllib.request.urlopen(req, timeout=total) as res:
+        data = json.loads(_read_bounded(res, _time.monotonic() + total, total).decode())
+    if provider == "anthropic":
+        return "".join(b.get("text", "") for b in data.get("content") or [] if b.get("type") == "text")
+    return ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+
+
+def own_failure(provider: str, code: Any, body: str, key: str) -> str:
+    """The sentence the Connect card shows when the client's own key fails. Never holds the key."""
+    who = {"anthropic": "Claude (Anthropic)", "openai": "OpenAI", "gemini": "Google Gemini"}[provider]
+    try:
+        j = json.loads(body or "{}")
+        err = j.get("error") if isinstance(j, dict) else None
+        why = (err.get("message") if isinstance(err, dict) else err) or (j.get("message") if isinstance(j, dict) else "") or ""
+    except ValueError:
+        why = ""
+    why = redact(" ".join(str(why).split()), key)[:160]
+    if code in (401, 403):
+        lead = f"{who} refused your API key."
+    elif code in (402, 429):
+        lead = f"{who} says your account is out of credit or over its limit."
+    elif isinstance(code, int) and code >= 500:
+        lead = f"{who} did not answer ({code})."
+    elif isinstance(code, int):
+        lead = f"{who} did not accept the request ({code})."
+    else:
+        lead = f"{who} did not answer."
+    return f'{lead} It said: "{why}".' if why else lead
+
+
+def ask_own(payload_for: Callable[[str], dict[str, Any]], kind: str, usable: Any = json_object_in, timeout: float = 150, call: Any = None, report: Any = None) -> tuple[str | None, str]:
+    """The client's own provider key, asked before every other lane (never in a demo: its spec carries none).
+    A failed call (wrong key, out of credit, refused, no answer) turns the lane off for this job, tells the
+    Worker so Connect shows why, and returns (None, "") so 302's lanes answer. An answer that is merely not
+    usable (no JSON) is not the key's fault: nothing is reported. Returns (text, "<provider>:<model>")."""
+    own = AI_MODELS.get("own")
+    if not own or STATE["own_out"]:
+        return None, ""
+    provider, key = own["provider"], own["key"]
+    model = MODELS["own"][provider]["model"]
+    CALLS_BY["own"] += 1
+    try:
+        content = (call or own_content)(provider, key, payload_for(model), timeout=timeout)
+        if usable and not usable(content or ""):
+            log("ai.call", provider=provider, kind=kind, ok=False, code="unusable")
+            return None, ""
+        log("ai.call", provider=provider, kind=kind, ok=True)
+        if own.get("failed"):  # the card is red from an earlier failure: the key works again, clear it
+            own["failed"] = False
+            (report or report_own_ai)(provider, True, "")
+        return content, f"{provider}:{model}"
+    except Exception as e:  # noqa: BLE001
+        CALLS_BY["own_failed"] += 1
+        STATE["own_out"] = True
+        code = _error_code(e)
+        body = ""
+        if isinstance(e, urllib.error.HTTPError):
+            try:
+                body = e.read().decode("utf-8", "replace")[:400] if e.fp else ""
+            except Exception:  # noqa: BLE001
+                body = ""
+        log("ai.call", provider=provider, kind=kind, ok=False, code=code)
+        log("ai.own_key_failed", provider=provider, code=code)
+        (report or report_own_ai)(provider, False, own_failure(provider, code, body, key))
+        return None, ""
 
 
 def ask_gemini(payload_for: Callable[[str], dict[str, Any]], kind: str, usable: Any = json_object_in, timeout: float = 150, call: Any = None) -> tuple[str | None, str]:
@@ -191,6 +312,9 @@ def ask_openrouter(key: str | None, payload_for: Callable[[str], dict[str, Any]]
     Every studio asks the named models for the call's kind of work (shared/models.json), never `models`;
     a pinned studio (upgrade pinnedModels) with its own key asks Gemini Flash first. When all of them
     fail and TEXT_LOCAL=1 (the GitHub runner), an open model on the runner's CPU answers last."""
+    content, model = ask_own(payload_for, kind, usable, timeout)
+    if content is not None:
+        return content, model
     content, model = ask_gemini(payload_for, kind, usable, timeout, gemini)
     if content is not None:
         return content, model

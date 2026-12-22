@@ -69,6 +69,10 @@ const OR_NAV = ["Models", "Chat", "Keys", "Credits"];
 const EL_NAV = ["Home", "Voices", "Text to speech", "API keys", "Subscription"];
 
 export const MOCKS: Record<string, Frame> = {
+  // ---- Your own AI account (API keys, not sign-ins)
+  "anthropic-keys": createKey("Claude (Anthropic)", "platform.claude.com/settings/keys", ["Dashboard", "API keys", "Billing"], "API keys", "Create Key"),
+  "openai-keys": createKey("OpenAI", "platform.openai.com/api-keys", ["Dashboard", "API keys", "Billing"], "API keys", "Create new secret key"),
+  "gemini-keys": createKey("Google Gemini", "aistudio.google.com/apikey", ["Dashboard", "API keys", "Billing"], "API keys", "Create API key"),
   // ---- Buffer (posting)
   "buffer-sign-up": apiPage("Buffer", "publish.buffer.com", BUFFER_NAV, "Publish", "Welcome to Buffer", [
     { k: "p", v: "The free plan posts to 3 channels, which is all the dashboard needs." },

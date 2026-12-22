@@ -267,7 +267,8 @@ def _post_openrouter(key: str, body: dict[str, Any], timeout: float) -> dict[str
 # Google AI Studio key, `gemini_key`. jobs/ai.py then asks one named model per kind of work: Gemini Flash
 # first (only with a key), the pinned OpenRouter models, then the pinned Workers AI model. Other studios'
 # specs carry neither, and their jobs keep the old ladder.
-AI_MODELS: dict[str, Any] = {"pinned": False, "gemini_key": None}
+AI_MODELS: dict[str, Any] = {"pinned": False, "gemini_key": None, "paid": False, "own": None}
+OWN_PROVIDERS = ("anthropic", "openai", "gemini")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 GEMINI_FIELDS = ("model", "messages", "max_tokens", "response_format", "temperature")
 
@@ -277,6 +278,21 @@ def set_ai_models(spec: Any) -> None:
     AI_MODELS["pinned"] = isinstance(m, dict) and m.get("pinned") is True
     k = spec.get("gemini_key") if isinstance(spec, dict) else None
     AI_MODELS["gemini_key"] = k if AI_MODELS["pinned"] and isinstance(k, str) and k.strip() else None
+    # 302's paid OpenRouter picks go first only when 302's own key runs the job (the Worker says so in the spec).
+    AI_MODELS["paid"] = isinstance(m, dict) and m.get("paid") is True
+    # The client's own Anthropic / OpenAI / Gemini key (never in a demo spec: the Worker never sends one).
+    o = spec.get("own_ai") if isinstance(spec, dict) else None
+    ok = isinstance(o, dict) and o.get("provider") in OWN_PROVIDERS and isinstance(o.get("key"), str) and o["key"].strip()
+    AI_MODELS["own"] = {"provider": o["provider"], "key": o["key"].strip(), "failed": o.get("failed") is True} if ok else None
+
+
+def redact(text: Any, *keys: Any) -> str:
+    """The text with every key in it blanked (the exact keys given, and anything shaped like a vendor key)."""
+    out = str(text or "")
+    for k in keys:
+        if isinstance(k, str) and len(k) >= 6:
+            out = out.replace(k, "[key]")
+    return re.sub(r"\b(sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{16,})", "[key]", out)
 
 
 def gemini_content(key: str, payload: dict[str, Any], timeout: float = 120) -> str:
@@ -619,6 +635,13 @@ class Job:
         except (urllib.error.URLError, TimeoutError):
             return None, "unreachable"
 
+    def own_ai(self, provider: str, ok: bool, message: str) -> None:
+        """POST the state of the client's own provider key to the Worker (worker/routes/jobs.ts /own-ai)."""
+        body = json.dumps({"provider": provider, "ok": ok, "message": message})
+        req = urllib.request.Request(self._url("/own-ai"), method="POST", data=body.encode(), headers=self._headers(body))
+        with urllib.request.urlopen(req, timeout=30) as res:
+            res.read()
+
     # ---------- storage, through the Worker ----------
 
     def input_url(self, key: str) -> str:
@@ -748,6 +771,17 @@ def download_input(key: str, dest: Path) -> Path:
     if _CURRENT is None:
         raise RuntimeError("no job")
     return _CURRENT.download_input(key, dest)
+
+
+def report_own_ai(provider: str, ok: bool, message: str = "") -> None:
+    """Tell the Worker the client's own key failed (or worked again) so Connect shows it. Best effort, signed,
+    key-free (the message is cut and blanked first); outside a studio job it does nothing."""
+    if _CURRENT is None:
+        return
+    try:
+        _CURRENT.own_ai(provider, ok, redact(message, (AI_MODELS.get("own") or {}).get("key"))[:300])
+    except Exception:  # noqa: BLE001
+        log("ai.own_report_failed", provider=provider)
 
 
 def free_ai(messages: list[Any], max_tokens: int, kind: str, model: str | None = None) -> tuple[str | None, str]:

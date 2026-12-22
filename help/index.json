@@ -676,6 +676,42 @@
       "title": "Set up clip cutting (job runner)",
       "group": "getting_started",
       "screen": "setup"
+    },
+    {
+      "slug": "connect-anthropic",
+      "title": "Use your own Claude (Anthropic) API key for the AI (optional)",
+      "group": "getting_started",
+      "screen": "connect"
+    },
+    {
+      "slug": "reconnect-anthropic",
+      "title": "Your Claude (Anthropic) key stopped working",
+      "group": "fix_it",
+      "screen": "connect"
+    },
+    {
+      "slug": "connect-openai",
+      "title": "Use your own OpenAI API key for the AI (optional)",
+      "group": "getting_started",
+      "screen": "connect"
+    },
+    {
+      "slug": "reconnect-openai",
+      "title": "Your OpenAI key stopped working",
+      "group": "fix_it",
+      "screen": "connect"
+    },
+    {
+      "slug": "connect-gemini",
+      "title": "Use your own Google Gemini API key for the AI (optional)",
+      "group": "getting_started",
+      "screen": "connect"
+    },
+    {
+      "slug": "reconnect-gemini",
+      "title": "Your Google Gemini key stopped working",
+      "group": "fix_it",
+      "screen": "connect"
     }
   ]
 }
