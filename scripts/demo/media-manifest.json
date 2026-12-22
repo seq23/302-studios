@@ -1,5 +1,5 @@
 {
-  "note": "Every file in the sample studio's R2 bucket is faceless free stock (Pexels or Pixabay licence) listed in `sources` with its URL, author, licence and date. A real face only later, from a 302-filmed person with a signed release. Picked 22 Dec 2026: hands-only kitchen and coffee clips (each thumbnail checked for faces), Pixabay music; narration and voice slots use a soft music bed (no fitting free English stock voice-over); the doc is our own one-page brand guide in scripts/demo/assets/.",
+  "note": "Every file in the sample studio's R2 bucket is faceless free stock (Pexels or Pixabay licence) listed in `sources` with its URL, author, licence and date. A real face only later, from a 302-filmed person with a signed release. Picked 22 Dec 2026: hands-only kitchen and coffee clips (each thumbnail checked for faces), Pixabay music; narration and voice slots are real spoken voices: 45-second public-domain LibriVox cookbook readings cut into scripts/demo/assets/voice/; the doc is our own one-page brand guide in scripts/demo/assets/.",
   "covers": [
     "clips/",
     "full/",
@@ -342,28 +342,6 @@
       "faceless": true
     },
     {
-      "kind": "narration",
-      "file": "pixabay-narration-01.mp3",
-      "url": "https://cdn.pixabay.com/audio/2026/11/01/audio_ac62c3b5bc.mp3",
-      "page": "https://pixabay.com/music/bossa-nova-cooking-cooking-music-630228/",
-      "author": "andriih",
-      "licence": "Pixabay Content License (free commercial use, no attribution required)",
-      "date": "2026-12-22",
-      "bytes": 4060891,
-      "faceless": true
-    },
-    {
-      "kind": "voice",
-      "file": "pixabay-voice-01.mp3",
-      "url": "https://cdn.pixabay.com/audio/2026/11/20/audio_9471f67596.mp3",
-      "page": "https://pixabay.com/music/france-cooking-cooking-music-640105/",
-      "author": "andriih",
-      "licence": "Pixabay Content License (free commercial use, no attribution required)",
-      "date": "2026-12-22",
-      "bytes": 4225567,
-      "faceless": true
-    },
-    {
       "kind": "doc",
       "file": "own-doc-01.pdf",
       "url": "https://raw.githubusercontent.com/seq23/302-studios/420d2e90997572a23047b4fe4fe12b13d0492234/scripts/demo/assets/brand-guide.pdf",
@@ -372,6 +350,116 @@
       "licence": "Own work, 302 Studios",
       "date": "2026-12-22",
       "bytes": 1143,
+      "faceless": true
+    },
+    {
+      "kind": "narration",
+      "file": "voice-01.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-01.mp3",
+      "page": "https://archive.org/details/italian_cookbook_1101_librivox",
+      "author": "LibriVox volunteer reading of The Italian Cook Book (1919), ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "narration",
+      "file": "voice-02.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-02.mp3",
+      "page": "https://archive.org/details/wholesomecooking_2410_librivox",
+      "author": "LibriVox volunteer reading of Wholesome Cooking, ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "narration",
+      "file": "voice-03.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-03.mp3",
+      "page": "https://archive.org/details/whysofcooking_1708_librivox",
+      "author": "LibriVox volunteer reading of The Whys of Cooking (1919), ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "narration",
+      "file": "voice-04.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-04.mp3",
+      "page": "https://archive.org/details/chocolaterecipes_1403_librivox",
+      "author": "LibriVox volunteer reading of Chocolate and Cocoa Recipes (1909), ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "narration",
+      "file": "voice-05.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-05.mp3",
+      "page": "https://archive.org/details/little_cook_book_little_girl_1502_librivox",
+      "author": "LibriVox volunteer reading of A Little Cook Book for a Little Girl (1905), ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "voice",
+      "file": "voice-01.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-01.mp3",
+      "page": "https://archive.org/details/italian_cookbook_1101_librivox",
+      "author": "LibriVox volunteer reading of The Italian Cook Book (1919), ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "voice",
+      "file": "voice-02.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-02.mp3",
+      "page": "https://archive.org/details/wholesomecooking_2410_librivox",
+      "author": "LibriVox volunteer reading of Wholesome Cooking, ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "voice",
+      "file": "voice-03.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-03.mp3",
+      "page": "https://archive.org/details/whysofcooking_1708_librivox",
+      "author": "LibriVox volunteer reading of The Whys of Cooking (1919), ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "voice",
+      "file": "voice-04.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-04.mp3",
+      "page": "https://archive.org/details/chocolaterecipes_1403_librivox",
+      "author": "LibriVox volunteer reading of Chocolate and Cocoa Recipes (1909), ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
+      "faceless": true
+    },
+    {
+      "kind": "voice",
+      "file": "voice-05.mp3",
+      "url": "https://raw.githubusercontent.com/seq23/302-studios/ee634464c9b27d1abbf38aeaa7d10b4ac0afade7/scripts/demo/assets/voice/voice-05.mp3",
+      "page": "https://archive.org/details/little_cook_book_little_girl_1502_librivox",
+      "author": "LibriVox volunteer reading of A Little Cook Book for a Little Girl (1905), ch. 2, 45-second excerpt",
+      "licence": "Public domain (LibriVox recording, Public Domain Mark 1.0)",
+      "date": "2026-12-22",
+      "bytes": 360741,
       "faceless": true
     }
   ]
