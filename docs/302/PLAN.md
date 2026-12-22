@@ -15,7 +15,7 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
    must-fixes join this list.
 3. **Private repo** with no other studio's data, keys or history. Tested engine fixes flow one way, from the
    original to here.
-4. **Fix the eight gaps below**, add 302's logo and colors, and rewrite every screen, email and help page for
+4. **Fix the gaps below**, add 302's logo and colors, and rewrite every screen, email and help page for
    any client. Remove what the README, CLAUDE.md and RUNBOOK still say about the original's own studios
    **before** anyone at 302 gets access to this repo.
 5. **Prove studio1 end to end:** invite, login, a 10-minute and a 45-minute video, clips, a digest, pause,
@@ -24,7 +24,7 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
    each studio's usage and status, and read the costs and sign-ups page, built from
    `COSTS-AND-SIGNUPS.md`. Never on a public page or in the public site's files.
 
-## The eight gaps
+## The gaps
 
 1. **Video cutting** moves off GitHub to Cloudflare Containers.
 2. **Client footage** goes only to AI that can't train on it. Free AI is for demos.
@@ -36,6 +36,12 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
 7. **No campaign Clipping in 302** (owner, 21 Dec 2026: "clipping is aobut clipping other people's content and making moneny off of it; the studio itself creates clips fo the user's content"). 302 clients get clips cut from their own uploads, which the studio already does. The Clipping tab, its campaign jobs and auto-posting are switched off in every 302 studio's config; the code stays, retired, never deleted.
 8. **YouTube sign-in** approved by Google under 302's name. Until then, clients post through Buffer or
    download the full video.
+9. **Each client's own branding** (owner, 21 Dec 2026: "each customer will want their own branding"). 302 Digital's
+   brand is on my302studio.com and login emails; inside a studio the client's own logo and colors are one theme in
+   `studios/themes.json`, drafted by Claude with the brand skill from what 302 hands over. Steps: `BRAND.md`.
+10. **302's AI account settings:** the OpenRouter key Will sent (21 Dec 2026, in the vault as
+   `OPENROUTER_API_KEY_302`, $10 cap) must have "providers that may train on inputs" turned off in OpenRouter's
+   privacy settings before any client footage or text reaches it. Only Will can set it; it goes in his email.
 
 ## Standing decisions
 
