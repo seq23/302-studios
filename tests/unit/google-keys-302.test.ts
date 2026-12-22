@@ -2,7 +2,6 @@
 // Actions-only job key, as Worker secrets from the host's 0600 files, and nothing else of the host's. The sample
 // studio holds nothing. Proven on the real registry (studios/*.json) and on every place that refuses a key.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 // @ts-expect-error plain .mjs without types
 import { envBlock, loadRegistry, secretPlan, hostKeysBound } from "../../scripts/studio.mjs";
