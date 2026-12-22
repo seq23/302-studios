@@ -32,15 +32,20 @@ emails, and on a small "by 302 Digital" line in each studio's footer.
 
 ## Layer 2: each client's own brand (inside their studio)
 
-Each client wants their studio to look like their own brand. A studio's look is config, never a code fork: it is
-one theme entry in `studios/themes.json`, served as `/studio-theme.css`.
+Each client's studio shows the client's own name, logo and brand colour (owner, 21 Dec 2026: "each customer will want
+their own branding"). It is data, never a code fork, and none of it is in this public repo: it lives in the team
+database and in the client's own studio.
 
-Adding a client's brand:
+Adding a client's brand (panel: `~/Work/tasks/302-client-brand-panel.md`):
 
-1. On handover (team pages, plan step 6), the 302 team gives the client's logo, plus their brand colors or their
-   website link.
-2. Claude runs the brand skill on what was given. It drafts the theme: accent, dark surface, page ground, focus
-   color and two fonts. It checks contrast at 390 px in light and dark, and it never copies the 302 Digital colors.
-3. The theme goes in as one `themes.json` entry, and the studio's registry entry names that theme. The client sees
-   it at their first login.
-4. If no brand is given, the studio uses `slate`, the neutral default for client studios.
+1. On the hand-over form (`/team/new`) the 302 team gives the business name, optionally the logo (with a tick that the
+   client allows 302 to use it) and optionally a brand colour (`#rrggbb`).
+2. Provisioning copies the logo into the studio's own storage and the colour becomes the studio's accent
+   (`scripts/lib/accent.mjs` picks readable ink, light and dark; it is checked by a contrast property test). The name is
+   the studio's name everywhere, including the browser tab.
+3. Later, 302 changes the name or colour from `/team/studios` ("Edit brand"); that studio alone is redeployed
+   (about 3 minutes).
+4. No colour means the neutral default (`slate`); no logo means the plain square mark beside the name.
+
+Not built (so never promised): fonts, a favicon from the logo, the logo or colour in the weekly email, replacing the
+logo from the team page, a client-facing Brand screen, custom domains, custom CSS (refused).

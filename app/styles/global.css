@@ -628,7 +628,7 @@ p {
   min-height: var(--touch);
   padding: 0 var(--space-md);
   border-radius: var(--pill);
-  border: 1px solid var(--gold);
+  border: 1px solid var(--gold-edge, var(--gold));
   background: var(--gold);
   color: var(--accent-ink);
   font-weight: 700;
@@ -1116,7 +1116,7 @@ a.list-row:hover .title {
   height: 48px;
   border-radius: 50%;
   background: var(--espresso);
-  color: var(--gold);
+  color: var(--gold-on-dark, var(--gold));
   border: 1px solid var(--gold);
   box-shadow: var(--shadow-soft);
   display: grid;
@@ -1161,7 +1161,7 @@ a.list-row:hover .title {
   border-color: var(--danger);
 }
 .toast a {
-  color: var(--gold);
+  color: var(--gold-on-dark, var(--gold));
   font-weight: 700;
 }
 @keyframes rise {
@@ -1263,7 +1263,7 @@ a.list-row:hover .title {
   height: 32px;
   border-radius: 50%;
   background: var(--espresso);
-  color: var(--gold);
+  color: var(--gold-on-dark, var(--gold));
   font-family: var(--font-display);
   font-size: var(--text-sm);
   font-weight: 700;

@@ -70,8 +70,9 @@ export async function act(key: string | undefined, s: StudioEntry, action: Actio
   }
 }
 
-export async function audit(db: D1Database, actor: string, action: Action | "export", studio: string, ok: boolean): Promise<void> {
-  if (action === "reset") await db.prepare("INSERT INTO studio_resets (actor, studio, ok) VALUES (?, ?, ?)").bind(actor, studio, ok ? 1 : 0).run();
+export async function audit(db: D1Database, actor: string, action: Action | "export" | "brand", studio: string, ok: boolean): Promise<void> {
+  if (action === "brand") await db.prepare("INSERT INTO studio_brand_edits (actor, studio, ok) VALUES (?, ?, ?)").bind(actor, studio, ok ? 1 : 0).run();
+  else if (action === "reset") await db.prepare("INSERT INTO studio_resets (actor, studio, ok) VALUES (?, ?, ?)").bind(actor, studio, ok ? 1 : 0).run();
   else await db.prepare("INSERT INTO studio_audit (actor, action, studio, ok) VALUES (?, ?, ?, ?)").bind(actor, action, studio, ok ? 1 : 0).run();
 }
 
@@ -83,5 +84,5 @@ export interface StudioAuditRow {
   ok: number;
 }
 export async function recentStudioAudit(db: D1Database, n = 20): Promise<StudioAuditRow[]> {
-  return (await db.prepare("SELECT at, actor, action, studio, ok FROM studio_audit UNION ALL SELECT at, actor, 'reset' AS action, studio, ok FROM studio_resets ORDER BY at DESC LIMIT ?").bind(n).all<StudioAuditRow>()).results ?? [];
+  return (await db.prepare("SELECT at, actor, action, studio, ok FROM studio_audit UNION ALL SELECT at, actor, 'reset' AS action, studio, ok FROM studio_resets UNION ALL SELECT at, actor, 'brand' AS action, studio, ok FROM studio_brand_edits ORDER BY at DESC LIMIT ?").bind(n).all<StudioAuditRow>()).results ?? [];
 }

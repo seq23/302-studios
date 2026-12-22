@@ -133,13 +133,15 @@ const STUDIO_MSG: Record<string, string> = {
 
 const size = (b: number | null) => (b == null ? "unknown" : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.round(b / 1e3)} KB`);
 const n = (x: number | null) => (x == null ? "unknown" : String(x));
-const SA: Record<string, string> = { pause: "paused", resume: "resumed", delete: "set to delete", cancel_delete: "cancelled the delete of", reset: "reset to unclaimed", export: "downloaded" };
+const SA: Record<string, string> = { pause: "paused", resume: "resumed", delete: "set to delete", cancel_delete: "cancelled the delete of", reset: "reset to unclaimed", export: "downloaded", brand: "edited the brand of" };
 
 const HANDOVER_MSG: Record<string, string> = {
   started: "Started. The studio is being made now. This page shows each step; the invite goes to the owner when it is live.",
   retried: "Started again.",
   already: "That studio was already started. It is shown below.",
   noretry: "That studio cannot be started again from here.",
+  brand: "Saved. The studio is updating with its new name and colour: about 3 minutes.",
+  brand_nostart: "Saved, but the update did not start (GitHub did not accept it). Press Edit brand and Save again in a minute.",
 };
 export const STUDIO_FLASH = [...Object.keys(STUDIO_MSG), ...Object.keys(HANDOVER_MSG)];
 
@@ -161,14 +163,18 @@ function handoverRows(hs: Handover[], at: number): string {
                 ? `<p class="sub">Live. Sending the invite.</p>`
                 : `<p class="sub">${esc(STEPS[h.step] ?? STEPS.queued)}…</p>`;
       const retry = h.status === "failed" || h.status === "live" || stale ? `<div class="acts"><form method="post" action="/team/new/retry"><input type="hidden" name="slug" value="${esc(h.slug)}"><button class="btn2" type="submit">${h.status === "live" ? "Send the invite again" : "Try again"}</button></form></div>` : "";
+      const edit =
+        h.status === "live" || h.status === "invited"
+          ? `<details class="rm"><summary class="btn2">Edit brand</summary><form class="add" method="post" action="/team/studios/brand"><input type="hidden" name="slug" value="${esc(h.slug)}"><label for="bn-${esc(h.slug)}">Business name</label><input id="bn-${esc(h.slug)}" name="name" required minlength="2" maxlength="80" autocomplete="off" value="${esc(h.name)}"><label for="ba-${esc(h.slug)}">Brand colour</label><span class="colour"><input id="ba-${esc(h.slug)}" name="accent" type="color" value="${esc(h.brand_accent ?? "#1a73e8")}"><label class="check" for="bu-${esc(h.slug)}"><input id="bu-${esc(h.slug)}" name="use_accent" type="checkbox" value="yes"${h.brand_accent ? " checked" : ""}> Use this colour</label></span><label for="bt-${esc(h.slug)}">Or type the colour code</label><input id="bt-${esc(h.slug)}" name="accent_text" type="text" autocapitalize="none" autocomplete="off" maxlength="7" size="9" placeholder="#1a73e8" value=""><p class="hint">Only the name and colour change. The logo, the email and her data stay as they are. It takes about 3 minutes to show.</p><button class="btn" type="submit">Save and update the studio</button></form></details>`
+          : "";
       const logo = h.logo_type ? `<img class="logo" src="/team/new/logo?slug=${encodeURIComponent(h.slug)}" alt="" width="40" height="40">` : "";
-      return `<li class="row"><div class="who2"><span class="em">${logo}${esc(h.name)}</span><span class="chip st-${esc(h.status)}">${chip}</span></div><p class="sub">${esc(h.slug)} · started ${esc(day(h.created_at))}</p>${line}${retry}</li>`;
+      return `<li class="row"><div class="who2"><span class="em">${logo}${esc(h.name)}</span><span class="chip st-${esc(h.status)}">${chip}</span></div><p class="sub">${esc(h.slug)} · started ${esc(day(h.created_at))}</p>${line}${retry}${edit}</li>`;
     })
     .join("");
   return `<h2>Handing over</h2><ul class="rows">${items}</ul>`;
 }
 
-export function newStudioPage(user: { email: string; role: Role }, requestId: string, flash?: { err: string }, keep: { name?: string; email?: string } = {}): string {
+export function newStudioPage(user: { email: string; role: Role }, requestId: string, flash?: { err: string }, keep: { name?: string; email?: string; accent?: string } = {}): string {
   const err = flash ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : "";
   return page(
     "New studio",
@@ -182,7 +188,14 @@ export function newStudioPage(user: { email: string; role: Role }, requestId: st
 <input id="nemail" name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" required value="${esc(keep.email ?? "")}">
 <label for="nlogo">Logo (optional)</label>
 <input id="nlogo" name="logo" type="file" accept="image/svg+xml,image/png,image/jpeg,image/webp,.svg,.png,.jpg,.jpeg,.webp">
-<p class="hint">SVG, PNG, JPEG or WebP, up to 2 MB. We check the file itself, not its name.</p>
+<p class="hint">SVG, PNG, JPEG or WebP, up to 2 MB. We check the file itself, not its name. It shows beside her business name inside her studio.</p>
+<label class="check" for="nrights"><input id="nrights" name="logo_rights" type="checkbox" value="yes"> The client gave us this logo to use in her studio</label>
+<p class="hint">Needed only when you attach a logo.</p>
+<label for="naccent">Brand colour (optional)</label>
+<span class="colour"><input id="naccent" name="accent" type="color" value="${esc(keep.accent || "#1a73e8")}" aria-describedby="naccenth"><label class="check" for="nuse"><input id="nuse" name="use_accent" type="checkbox" value="yes"${keep.accent ? " checked" : ""}> Use this colour</label></span>
+<label for="naccenttext">Or type the colour code</label>
+<input id="naccenttext" name="accent_text" type="text" inputmode="text" autocapitalize="none" autocomplete="off" maxlength="7" size="9" placeholder="#1a73e8" value="">
+<p class="hint" id="naccenth">Her buttons, links and highlights use it, and the text on them is set to stay readable. Leave both alone to keep the standard look. A typed code wins over the picker.</p>
 <button class="btn" type="submit">Create the studio</button>
 </form>
 <p class="sub"><a href="/team/studios">Back to Studios</a></p>`,
@@ -192,7 +205,7 @@ export function newStudioPage(user: { email: string; role: Role }, requestId: st
 }
 
 export function studiosPage(user: { email: string; role: Role }, rows: { s: StudioEntry; read: Read }[], audit: StudioAuditRow[], flash?: { key: string; err?: string }, handovers: Handover[] = [], at = Date.now()): string {
-  const msg = flash?.err ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : flash && (STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key]) ? `<p class="msg${["confirm", "unknown", "noretry"].includes(flash.key) ? " err" : ""}" role="status">${esc(STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key])}</p>` : "";
+  const msg = flash?.err ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : flash && (STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key]) ? `<p class="msg${["confirm", "unknown", "noretry", "brand_nostart"].includes(flash.key) ? " err" : ""}" role="status">${esc(STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key])}</p>` : "";
   const items = rows
     .map(({ s, read }) => {
       const head = `<div class="who2"><span class="em">${esc(s.name)}</span><span class="chip">${esc(s.slug)}</span></div><p class="sub"><a href="${esc(s.url)}">${esc(s.url.replace(/^https:\/\//, ""))}</a></p>`;

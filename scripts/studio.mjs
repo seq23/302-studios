@@ -20,12 +20,13 @@
 // straight into `wrangler secret put` / `gh secret set` on stdin, never printed.
 import { spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { refusedHostKeys } from "./lib/owner-identifiers.mjs";
 import { privateDirOf, readPrivateEntries } from "./lib/private-registry.mjs";
+import { accentVars } from "./lib/accent.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 /** The committed wrangler.jsonc always carries this placeholder (the repo is public); only the gitignored deploy config gets the real account. */
@@ -209,6 +210,12 @@ export function themeFor(studio, themes) {
   const t = themes[studio.theme];
   if (!t) throw new Error(`studio ${studio.slug}: theme "${studio.theme}" is not in studios/themes.json`);
   const { _about, ...rest } = t;
+  // A client's own colour (studio.brandAccent, set at hand-over) is laid over the theme's two var blocks; no colour leaves the theme untouched.
+  if (studio.brandAccent) {
+    const a = accentVars(studio.brandAccent);
+    rest.light = { ...(rest.light ?? {}), ...a.light };
+    rest.dark = { ...(rest.dark ?? {}), ...a.dark };
+  }
   return { ...rest, wordmark: { name: studio.appName, ...(t.wordmark ?? {}), ...(studio.wordmark ?? {}) } };
 }
 
@@ -904,6 +911,24 @@ async function deploy(target) {
 /** The config wrangler is about to read still holds the public placeholder account: a sentence saying so, else null. Pure. */
 export function accountProblem(configText, file = "wrangler.jsonc") {
   return /"account_id"\s*:\s*"SET_302_ACCOUNT_ID"/.test(configText) ? `${file} has no Cloudflare account: set CLOUDFLARE_ACCOUNT_ID, then npm run studio:gen` : null;
+}
+
+/** The studio's own R2 and D1 for scripts/lib/brand-logo.mjs (copyBrandLogo): put one object, run one query. Both throw on failure. */
+export function brandLogoTools(slug) {
+  const { s } = studioBySlug(slug);
+  return {
+    put: async (objectKey, bytes, type) => {
+      const dir = mkdtempSync(path.join(tmpdir(), "logo-"));
+      const file = path.join(dir, "logo");
+      try {
+        writeFileSync(file, bytes, { mode: 0o600 });
+        wrangler(["r2", "object", "put", `${s.r2.bucket}/${objectKey}`, "--file", file, "--content-type", type, "--remote"], { quiet: true });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    sql: async (q) => wrangler(["d1", "execute", s.d1.name, "--remote", "--env", s.slug, "--json", "--command", q], { quiet: true }).out,
+  };
 }
 
 /**

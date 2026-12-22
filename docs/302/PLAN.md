@@ -45,8 +45,8 @@ Approved 21 Dec 2026. Follow it in order. Costs and accounts: [`COSTS-AND-SIGNUP
    which the site hands to the right studio (`site/src/oauthRelay.ts`), so the Google app lists that one address
    and a new studio never needs a change in Google's console.
 9. **Each client's own branding** (owner, 21 Dec 2026: "each customer will want their own branding"). 302 Digital's
-   brand is on my302studio.com and login emails; inside a studio the client's own logo and colors are one theme in
-   `studios/themes.json`, drafted by Claude with the brand skill from what 302 hands over. Steps: `BRAND.md`.
+   brand is on my302studio.com and login emails; inside a studio the client's own name, logo and brand colour are set on the hand-over form
+   (`/team/new`) and editable from `/team/studios`. Steps: `BRAND.md`.
 10. **302's AI account settings:** the OpenRouter key Will sent (21 Dec 2026, in the vault as
    `OPENROUTER_API_KEY_302`, $10 cap) must have "providers that may train on inputs" turned off in OpenRouter's
    privacy settings before any client footage or text reaches it. Only Will can set it; it goes in his email.

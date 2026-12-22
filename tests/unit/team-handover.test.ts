@@ -77,12 +77,14 @@ async function login(): Promise<string> {
   outbox.length = 0;
   return (r.headers.get("set-cookie") ?? "").split(";")[0];
 }
-const formOf = (o: { name?: string; email?: string; id?: string; logo?: Uint8Array | null; type?: string }) => {
+const formOf = (o: { name?: string; email?: string; id?: string; logo?: Uint8Array | null; type?: string; rights?: boolean; accent?: string }) => {
   const fd = new FormData();
   fd.set("name", o.name ?? CLIENT_NAME);
   fd.set("email", o.email ?? CLIENT_MAIL);
   fd.set("request_id", o.id ?? "req-0000000000000001");
   if (o.logo) fd.set("logo", new File([o.logo as unknown as ArrayBuffer], "logo", { type: o.type ?? "image/png" }));
+  if (o.logo && o.rights !== false) fd.set("logo_rights", "yes");
+  if (o.accent !== undefined) fd.set("accent_text", o.accent);
   return fd;
 };
 async function addStudio(cookie: string, o: Parameters<typeof formOf>[0] = {}) {
@@ -280,7 +282,7 @@ describe("the signed registry", () => {
   beforeEachCreate();
   function beforeEachCreate() {
     beforeEach(async () => {
-      const c = checkForm({ name: CLIENT_NAME, email: CLIENT_MAIL, requestId: "req-0000000000000001", logo: PNG });
+      const c = checkForm({ name: CLIENT_NAME, email: CLIENT_MAIL, requestId: "req-0000000000000001", logo: PNG, logoRights: "yes" });
       if (!c.ok) throw new Error("setup");
       await createHandover(site.DB, c, "a@example.test");
     });
@@ -296,7 +298,7 @@ describe("the signed registry", () => {
     const r = await registry("GET", "/api/team/registry");
     expect(r.status).toBe(200);
     const text = await r.text();
-    expect(JSON.parse(text).studios).toEqual([{ slug: "studio1", name: CLIENT_NAME, status: "creating", d1_id: null }]);
+    expect(JSON.parse(text).studios).toEqual([{ slug: "studio1", name: CLIENT_NAME, status: "creating", d1_id: null, brand_accent: null }]);
     expect(text).not.toContain(CLIENT_MAIL);
     expect(text).not.toContain("@");
   });
@@ -583,5 +585,179 @@ describe("parity covers handed-over studios", () => {
     expect(read).toBeGreaterThan(-1);
     expect(read).toBeLessThan(y.indexOf("node scripts/parity-check.mjs"));
     expect(y).toContain("TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}");
+  });
+});
+
+// ---------------------------------------------------------------- the client's brand (panel decisions 1, 2, 8)
+describe("the brand colour and logo rights on the hand-over form", () => {
+  it("a colour is stored as typed, lower-cased, and the signed registry read carries it", async () => {
+    const cookie = await login();
+    expect((await addStudio(cookie, { accent: "#1A73E8" })).status).toBe(303);
+    expect(rows()[0].brand_accent).toBe("#1a73e8");
+    const got = JSON.parse(await (await registry("GET", "/api/team/registry")).text());
+    expect(got.studios[0].brand_accent).toBe("#1a73e8");
+  });
+  it("no colour chosen stores nothing (the standard look)", async () => {
+    await addStudio(await login(), { accent: "" });
+    expect(rows()[0].brand_accent).toBeNull();
+  });
+  it("a colour that is not six hex digits is refused server-side and nothing is made", async () => {
+    const cookie = await login();
+    for (const bad of ["red", "#12", "#12345g", "#1234567", "javascript:1", "#fff;}</style>", "url(x)"]) {
+      const r = await addStudio(cookie, { accent: bad, id: `req-${Math.random().toString(16).slice(2).padEnd(16, "0")}` });
+      expect(r.status, bad).toBe(400);
+    }
+    expect(rows()).toHaveLength(0);
+    expect(dispatches).toHaveLength(0);
+  });
+  it("a logo without the rights tick is refused; with it, who ticked and when are kept", async () => {
+    const cookie = await login();
+    const no = await addStudio(cookie, { logo: PNG, rights: false });
+    expect(no.status).toBe(400);
+    expect(rows()).toHaveLength(0);
+    expect((await addStudio(cookie, { logo: PNG })).status).toBe(303);
+    expect(rows()[0]).toMatchObject({ logo_rights_by: O1 });
+    expect(Date.parse(String(rows()[0].logo_rights_at))).toBeGreaterThan(0);
+  });
+  it("no logo needs no tick", async () => {
+    expect((await addStudio(await login())).status).toBe(303);
+  });
+  it("the form page offers the colour and the rights tick", async () => {
+    const page = await (await team("GET", "/team/new", { cookie: await login() })).text();
+    expect(page).toContain('name="logo_rights"');
+    expect(page).toContain('name="accent"');
+    expect(page).toContain('name="use_accent"');
+  });
+});
+
+describe("migration 0004 (additive, pinned)", () => {
+  const sql = readFileSync(path.join(ROOT, "site/migrations/0004_handover_brand.sql"), "utf8");
+  it("only adds: no drop, delete, rename or table rebuild", () => {
+    expect(sql).not.toMatch(/\b(DROP|DELETE|RENAME|UPDATE)\b/i);
+    expect(sql.match(/ALTER TABLE/g)).toHaveLength(3);
+  });
+  it("the database refuses a stored colour that is not #rrggbb, even around the code", () => {
+    const ins = (v: string | null) => site.raw.prepare("INSERT INTO team_handovers (slug, name, name_key, owner_email, request_id, brand_accent, status, created_by) VALUES (?, 'n', ?, 'a@example.test', ?, ?, 'creating', 'x')").run(`studio${Math.floor(Math.random() * 1e6)}`, `k${Math.random()}`, `r${Math.random()}`, v);
+    expect(() => ins("#abcdef")).not.toThrow();
+    expect(() => ins(null)).not.toThrow();
+    expect(() => ins("#ABCDEF")).toThrow();
+    expect(() => ins("red")).toThrow();
+  });
+  it("a studio made before 0004 reads as no colour", () => {
+    expect(site.raw.prepare("PRAGMA table_info(team_handovers)").all().map((c) => (c as { name: string; notnull: number }).name)).toEqual(expect.arrayContaining(["brand_accent", "logo_rights_by", "logo_rights_at"]));
+    expect((site.raw.prepare("PRAGMA table_info(team_handovers)").all() as { name: string; notnull: number }[]).filter((c) => ["brand_accent", "logo_rights_by", "logo_rights_at"].includes(c.name)).every((c) => c.notnull === 0)).toBe(true);
+    expect(site.raw.prepare("SELECT name FROM sqlite_master WHERE name = 'studio_brand_edits'").all()).toHaveLength(1);
+  });
+});
+
+describe("Edit brand on /team/studios", () => {
+  const live = async (cookie: string, over: { name?: string; accent?: string; id?: string } = {}) => {
+    await addStudio(cookie, { name: over.name ?? CLIENT_NAME, accent: over.accent ?? "#112233", id: over.id });
+    const slug = (rows().at(-1) as { slug: string }).slug;
+    site.raw.prepare("UPDATE team_handovers SET status = 'live', d1_id = ? WHERE slug = ?").run(D1ID, slug);
+    dispatches.length = 0;
+    return slug;
+  };
+  const edit = (cookie: string | undefined, form: Record<string, string>) => team("POST", "/team/studios/brand", { form, cookie });
+  const brandAudit = () => site.raw.prepare("SELECT actor, studio, ok FROM studio_brand_edits").all() as { actor: string; studio: string; ok: number }[];
+
+  it("an owner changes the name and colour, that studio alone is redeployed, and the audit row is written", async () => {
+    const cookie = await login();
+    const slug = await live(cookie);
+    const r = await edit(cookie, { slug, name: "Zebra Realty Group", accent_text: "#FFD400" });
+    expect(r.headers.get("location")).toBe("/team/studios?m=brand");
+    expect(rows()[0]).toMatchObject({ name: "Zebra Realty Group", brand_accent: "#ffd400", status: "live", owner_email: CLIENT_MAIL });
+    expect(dispatches).toHaveLength(1);
+    expect(dispatches[0].url).toContain("/actions/workflows/redeploy-studio.yml/dispatches");
+    expect(JSON.parse(dispatches[0].body)).toEqual({ ref: "main", inputs: { slug } });
+    expect(dispatches[0].body).not.toContain("Zebra");
+    expect(brandAudit()).toEqual([{ actor: O1, studio: slug, ok: 1 }]);
+  });
+  it("clearing the colour goes back to the standard look", async () => {
+    const cookie = await login();
+    const slug = await live(cookie);
+    await edit(cookie, { slug, name: CLIENT_NAME, accent_text: "" });
+    expect(rows()[0].brand_accent).toBeNull();
+  });
+  it("changes only name and colour: the logo, email, slug and status stay", async () => {
+    const cookie = await login();
+    await addStudio(cookie, { logo: PNG, accent: "#112233" });
+    site.raw.prepare("UPDATE team_handovers SET status = 'invited', d1_id = ?").run(D1ID);
+    const before = site.raw.prepare("SELECT slug, owner_email, logo_type, length(logo_bytes) AS n, logo_rights_by, status, d1_id FROM team_handovers").get();
+    await edit(cookie, { slug: "studio1", name: "New Name Co", accent_text: "#445566" });
+    expect(site.raw.prepare("SELECT slug, owner_email, logo_type, length(logo_bytes) AS n, logo_rights_by, status, d1_id FROM team_handovers").get()).toEqual(before);
+  });
+  it("no session is the login and a member is refused: nothing changes, nothing is dispatched", async () => {
+    const cookie = await login();
+    const slug = await live(cookie);
+    expect([401, 302, 303]).toContain((await edit(undefined, { slug, name: "Hacked Co", accent_text: "#000000" })).status);
+    site.raw.prepare("INSERT INTO team_members (email, role, added_by) VALUES ('member@example.test', 'member', ?)").run(O1);
+    await team("POST", "/team/request", { form: { email: "member@example.test" } });
+    const code = /\b(\d{6})\b/.exec(outbox.at(-1)!.text)![1];
+    const v = await team("POST", "/team/verify", { form: { email: "member@example.test", code } });
+    const mc = (v.headers.get("set-cookie") ?? "").split(";")[0];
+    expect((await edit(mc, { slug, name: "Hacked Co", accent_text: "#000000" })).status).toBe(403);
+    expect(rows()[0]).toMatchObject({ name: CLIENT_NAME, brand_accent: "#112233" });
+    expect(dispatches).toHaveLength(0);
+    expect(brandAudit()).toHaveLength(0);
+  });
+  it("a bad colour, a bad name, a name another studio has, or an unknown slug changes nothing and starts nothing", async () => {
+    const cookie = await login();
+    const slug = await live(cookie);
+    const other = await live(cookie, { name: "Other Business", id: "req-0000000000000009" });
+    for (const f of [
+      { slug, name: CLIENT_NAME, accent_text: "red" },
+      { slug, name: "x", accent_text: "" },
+      { slug, name: "other business!", accent_text: "" },
+      { slug, name: "Sample", accent_text: "" },
+      { slug: "studio99", name: "Fine Name", accent_text: "" },
+      { slug: "../etc", name: "Fine Name", accent_text: "" },
+      { slug: "", name: "Fine Name", accent_text: "" },
+    ]) {
+      const r = await edit(cookie, f);
+      expect(r.status, JSON.stringify(f)).toBe(303);
+      expect(r.headers.get("location"), JSON.stringify(f)).not.toBe("/team/studios?m=brand");
+    }
+    expect(dispatches).toHaveLength(0);
+    expect(brandAudit()).toHaveLength(0);
+    expect((rows().find((r) => r.slug === slug) as { name: string }).name).toBe(CLIENT_NAME);
+    expect(other).not.toBe(slug);
+  });
+  it("a studio still being made or failed is not edited (nothing is online to update)", async () => {
+    const cookie = await login();
+    await addStudio(cookie);
+    dispatches.length = 0;
+    const r = await edit(cookie, { slug: "studio1", name: "Changed Name", accent_text: "#112233" });
+    expect(r.headers.get("location")).toContain("err=");
+    expect(rows()[0]).toMatchObject({ name: CLIENT_NAME, status: "creating" });
+    expect(dispatches).toHaveLength(0);
+  });
+  it("GitHub down: the new name is saved, the page says the update did not start, and the audit row says not ok", async () => {
+    const cookie = await login();
+    const slug = await live(cookie);
+    ghDown = true;
+    const r = await edit(cookie, { slug, name: "Zebra Realty Group", accent_text: "#112233" });
+    expect(r.headers.get("location")).toBe("/team/studios?m=brand_nostart");
+    expect(rows()[0].name).toBe("Zebra Realty Group");
+    expect(brandAudit()).toEqual([{ actor: O1, studio: slug, ok: 0 }]);
+    const page = await (await team("GET", "/team/studios?m=brand_nostart", { cookie })).text();
+    expect(page).toContain("did not start");
+  });
+  it("the page offers Edit brand on a live handed-over studio, and the success note is honest about the wait", async () => {
+    const cookie = await login();
+    await live(cookie);
+    const page = await (await team("GET", "/team/studios?m=brand", { cookie })).text();
+    expect(page).toContain("Edit brand");
+    expect(page).toContain('action="/team/studios/brand"');
+    expect(page).toMatch(/3 minutes/);
+  });
+  it("the redeploy workflow takes only the slug through env, reads keys from reviewed-main and runs only on main", () => {
+    const y = readFileSync(path.join(ROOT, ".github/workflows/redeploy-studio.yml"), "utf8");
+    expect(y).toContain("environment: reviewed-main");
+    expect(y).toContain("if: github.ref == 'refs/heads/main'");
+    expect(y).toContain('npm run studio:deploy "$SLUG"');
+    expect(y).toContain("node scripts/fetch-private-registry.mjs");
+    expect(y).not.toMatch(/run:.*\$\{\{ *inputs/);
+    expect(y).not.toContain("deploy:all");
   });
 });

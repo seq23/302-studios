@@ -6,7 +6,7 @@ import { activeMember, addMember, cleanEmail, createSession, endSession, ensureS
 import { addedMail, canSend, codeMail, sendTeamMail } from "./mail";
 import { renderMarkdown } from "./markdown";
 import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage, newStudioPage, STUDIO_FLASH, studiosPage } from "./views";
-import { checkForm, createHandover, getHandover, listHandovers, LOGO_MIME, markRetry, readForm, readLogo, startSetup, type Handover, type HandoverEnv } from "./handover";
+import { checkForm, createHandover, dispatchRedeploy, editBrand, getHandover, listHandovers, LOGO_MIME, markRetry, pickAccent, readForm, readLogo, startSetup, type Handover, type HandoverEnv } from "./handover";
 import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, STUDIOS, type Action, type Fetcher, type StudioEntry } from "./studios";
 
 export interface TeamDocs {
@@ -149,6 +149,7 @@ async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
   }
   if (path.startsWith("/team/admin/")) return admin(c, path);
   if (path === "/team/studios/act") return studiosAct(c);
+  if (path === "/team/studios/brand") return studiosBrand(c);
   if (path === "/team/new") return newPost(c);
   if (path === "/team/new/retry") return newRetry(c);
   return respond(messagePage("Not found", "There is nothing at this address."), 404);
@@ -292,6 +293,22 @@ async function studiosAct(c: Ctx): Promise<Response> {
   return redirect(r.ok ? `/team/studios?m=${action}` : `/team/studios?err=${encodeURIComponent(r.message ?? "That did not work.")}`);
 }
 
+/** Edit brand: name and colour of ONE handed-over studio. Saved here, then that studio alone is redeployed. */
+async function studiosBrand(c: Ctx): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  const body = (await readBody(c.request)) ?? {};
+  const slug = typeof body.slug === "string" ? body.slug : "";
+  const saved = await editBrand(c.env.DB, slug, body.name, pickAccent(body.accent_text, body.accent, body.use_accent));
+  if (!saved.ok) {
+    if (saved.code === "not_found") return redirect("/team/studios?m=unknown");
+    return redirect(`/team/studios?err=${encodeURIComponent(saved.message)}`);
+  }
+  const d = await dispatchRedeploy(c.env, slug, c.f);
+  await studioAudit(c.env.DB, o.s.email, "brand", slug, d.ok);
+  return redirect(d.ok ? "/team/studios?m=brand" : "/team/studios?m=brand_nostart");
+}
+
 /** The public registry plus every handed-over studio that is live: its pause, export and usage work like any other. */
 function withHandovers(hs: Handover[]): StudioEntry[] {
   const extra = hs.filter((h) => h.d1_id && (h.status === "live" || h.status === "invited") && !STUDIOS.some((s) => s.slug === h.slug)).map((h) => ({ slug: h.slug, name: h.name, url: `https://${h.slug}.my302studio.com`, demo: false }));
@@ -310,10 +327,10 @@ async function newPost(c: Ctx): Promise<Response> {
   const o = await owner(c);
   if (o instanceof Response) return o;
   const form = await readForm(c.request);
-  const refuse = (message: string, status: number, keep?: { name?: string; email?: string }) => respond(newStudioPage(o.s, newId(), { err: message }, keep), status);
+  const refuse = (message: string, status: number, keep?: { name?: string; email?: string; accent?: string }) => respond(newStudioPage(o.s, newId(), { err: message }, keep), status);
   if (!form.ok) return refuse(form.message, form.status);
   const checked = checkForm(form.input);
-  const keep = { name: typeof form.input.name === "string" ? form.input.name : "", email: typeof form.input.email === "string" ? form.input.email : "" };
+  const keep = { name: typeof form.input.name === "string" ? form.input.name : "", email: typeof form.input.email === "string" ? form.input.email : "", accent: typeof form.input.accent === "string" ? form.input.accent : "" };
   if (!checked.ok) return refuse(checked.message, checked.status, keep);
   const made = await createHandover(c.env.DB, checked, o.s.email);
   if (!made.ok) return refuse(made.message, made.status, keep);
