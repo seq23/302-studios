@@ -3,7 +3,7 @@
 import type { AuditRow, Member, Role } from "./db";
 import { TEAM_CAP } from "./db";
 import type { Read, StudioAuditRow, StudioEntry } from "./studios";
-import { isStale, STEPS, STOPS, type Handover } from "./handover";
+import { isStale, realDay, STEPS, STOPS, todayChicago, type Handover } from "./handover";
 import type { ReferralRow, SignupRow } from "../trial/app";
 
 export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -142,12 +142,21 @@ const HANDOVER_MSG: Record<string, string> = {
   retried: "Started again.",
   already: "That studio was already started. It is shown below.",
   noretry: "That studio cannot be started again from here.",
-  brand: "Saved. The studio is updating with its new name and colour: about 3 minutes.",
+  brand: "Saved. The studio is updating with its name and colour: about 3 minutes.",
   brand_nostart: "Saved, but the update did not start (GitHub did not accept it). Press Edit brand and Save again in a minute.",
 };
 export const STUDIO_FLASH = [...Object.keys(STUDIO_MSG), ...Object.keys(HANDOVER_MSG)];
 
 /** One line per handed-over studio: a chip for creating / live / invited, the step it is on, a named stop, a Retry. */
+/** One plain line for a founding tester's free period; nothing at all for an ordinary studio. */
+export function testerLine(until: string | null | undefined, at: number): string {
+  const d = realDay(until);
+  if (!d) return "";
+  const text = new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const over = d < todayChicago(at);
+  return `<p class="sub tester"><b>Founding tester</b> · ${over ? `free period ended ${esc(text)}` : `free until ${esc(text)}`}</p>`;
+}
+
 function handoverRows(hs: Handover[], at: number): string {
   if (!hs.length) return "";
   const items = hs
@@ -167,16 +176,16 @@ function handoverRows(hs: Handover[], at: number): string {
       const retry = h.status === "failed" || h.status === "live" || stale ? `<div class="acts"><form method="post" action="/team/new/retry"><input type="hidden" name="slug" value="${esc(h.slug)}"><button class="btn2" type="submit">${h.status === "live" ? "Send the invite again" : "Try again"}</button></form></div>` : "";
       const edit =
         h.status === "live" || h.status === "invited"
-          ? `<details class="rm"><summary class="btn2">Edit brand</summary><form class="add" method="post" action="/team/studios/brand"><input type="hidden" name="slug" value="${esc(h.slug)}"><label for="bn-${esc(h.slug)}">Business name</label><input id="bn-${esc(h.slug)}" name="name" required minlength="2" maxlength="80" autocomplete="off" value="${esc(h.name)}"><label for="ba-${esc(h.slug)}">Brand colour</label><span class="colour"><input id="ba-${esc(h.slug)}" name="accent" type="color" value="${esc(h.brand_accent ?? "#1a73e8")}"><label class="check" for="bu-${esc(h.slug)}"><input id="bu-${esc(h.slug)}" name="use_accent" type="checkbox" value="yes"${h.brand_accent ? " checked" : ""}> Use this colour</label></span><label for="bt-${esc(h.slug)}">Or type the colour code</label><input id="bt-${esc(h.slug)}" name="accent_text" type="text" autocapitalize="none" autocomplete="off" maxlength="7" size="9" placeholder="#1a73e8" value=""><p class="hint">Only the name and colour change. The logo, the email and her data stay as they are. It takes about 3 minutes to show.</p><button class="btn" type="submit">Save and update the studio</button></form></details>`
+          ? `<details class="rm"><summary class="btn2">Edit brand</summary><form class="add" method="post" action="/team/studios/brand"><input type="hidden" name="slug" value="${esc(h.slug)}"><label for="bn-${esc(h.slug)}">Business name</label><input id="bn-${esc(h.slug)}" name="name" required minlength="2" maxlength="80" autocomplete="off" value="${esc(h.name)}"><label for="ba-${esc(h.slug)}">Brand colour</label><span class="colour"><input id="ba-${esc(h.slug)}" name="accent" type="color" value="${esc(h.brand_accent ?? "#1a73e8")}"><label class="check" for="bu-${esc(h.slug)}"><input id="bu-${esc(h.slug)}" name="use_accent" type="checkbox" value="yes"${h.brand_accent ? " checked" : ""}> Use this colour</label></span><label for="bt-${esc(h.slug)}">Or type the colour code</label><input id="bt-${esc(h.slug)}" name="accent_text" type="text" autocapitalize="none" autocomplete="off" maxlength="7" size="9" placeholder="#1a73e8" value=""><input type="hidden" name="tester_form" value="1"><label class="check" for="bf-${esc(h.slug)}"><input id="bf-${esc(h.slug)}" name="founding_tester" type="checkbox" value="yes"${h.tester_free_until ? " checked" : ""}> Founding tester</label><label for="bd-${esc(h.slug)}">Free until</label><input id="bd-${esc(h.slug)}" name="free_until" type="date" value="${esc(h.tester_free_until ?? "")}"><p class="hint">Only the name, colour and founding-tester day change. The logo, the email and her data stay as they are. The name and colour take about 3 minutes to show; the free-until day shows here at once. Untick Founding tester to remove it.</p><button class="btn" type="submit">Save and update the studio</button></form></details>`
           : "";
       const logo = h.logo_type ? `<img class="logo" src="/team/new/logo?slug=${encodeURIComponent(h.slug)}" alt="" width="40" height="40">` : "";
-      return `<li class="row"><div class="who2"><span class="em">${logo}${esc(h.name)}</span><span class="chip st-${esc(h.status)}">${chip}</span></div><p class="sub">${esc(h.slug)} · started ${esc(day(h.created_at))}</p>${line}${retry}${edit}</li>`;
+      return `<li class="row"><div class="who2"><span class="em">${logo}${esc(h.name)}</span><span class="chip st-${esc(h.status)}">${chip}</span></div><p class="sub">${esc(h.slug)} · started ${esc(day(h.created_at))}</p>${testerLine(h.tester_free_until, at)}${line}${retry}${edit}</li>`;
     })
     .join("");
   return `<h2>Handing over</h2><ul class="rows">${items}</ul>`;
 }
 
-export function newStudioPage(user: { email: string; role: Role }, requestId: string, flash?: { err: string }, keep: { name?: string; email?: string; accent?: string } = {}): string {
+export function newStudioPage(user: { email: string; role: Role }, requestId: string, flash?: { err: string }, keep: { name?: string; email?: string; accent?: string; tester?: boolean; freeUntil?: string } = {}): string {
   const err = flash ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : "";
   return page(
     "New studio",
@@ -198,6 +207,10 @@ export function newStudioPage(user: { email: string; role: Role }, requestId: st
 <label for="naccenttext">Or type the colour code</label>
 <input id="naccenttext" name="accent_text" type="text" inputmode="text" autocapitalize="none" autocomplete="off" maxlength="7" size="9" placeholder="#1a73e8" value="">
 <p class="hint" id="naccenth">Her buttons, links and highlights use it, and the text on them is set to stay readable. Leave both alone to keep the standard look. A typed code wins over the picker.</p>
+<label class="check" for="ntester"><input id="ntester" name="founding_tester" type="checkbox" value="yes"${keep.tester ? " checked" : ""}> Founding tester: free for 3 months, no card</label>
+<label for="nuntil">Free until (optional)</label>
+<input id="nuntil" name="free_until" type="date" value="${esc(keep.freeUntil ?? "")}" aria-describedby="nuntilh">
+<p class="hint" id="nuntilh">Only for someone who signed the tester agreement. Leave the day empty for three months from today. It shows on the Studios page and nothing is charged or sent.</p>
 <button class="btn" type="submit">Create the studio</button>
 </form>
 <p class="sub"><a href="/team/studios">Back to Studios</a></p>`,
@@ -234,7 +247,7 @@ export function studiosPage(user: { email: string; role: Role }, rows: { s: Stud
   const msg = flash?.err ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : flash && (STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key]) ? `<p class="msg${["confirm", "unknown", "noretry", "brand_nostart"].includes(flash.key) ? " err" : ""}" role="status">${esc(STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key])}</p>` : "";
   const items = rows
     .map(({ s, read }) => {
-      const head = `<div class="who2"><span class="em">${esc(s.name)}</span><span class="chip">${esc(s.slug)}</span></div><p class="sub"><a href="${esc(s.url)}">${esc(s.url.replace(/^https:\/\//, ""))}</a></p>`;
+      const head = `<div class="who2"><span class="em">${esc(s.name)}</span><span class="chip">${esc(s.slug)}</span></div><p class="sub"><a href="${esc(s.url)}">${esc(s.url.replace(/^https:\/\//, ""))}</a></p>${testerLine(handovers.find((h) => h.slug === s.slug)?.tester_free_until, at)}`;
       if (!read.ok) return `<li class="row">${head}<p class="sub">${esc(read.why)}</p></li>`;
       const u = read.usage;
       const st = u.state.deletedAt ? `Deleted ${esc(day(u.state.deletedAt))}` : u.state.deleteAt ? `Paused, deleting on ${esc(day(u.state.deleteAt))}` : u.state.paused ? "Paused" : "Running";
