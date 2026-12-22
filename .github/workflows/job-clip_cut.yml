@@ -7,9 +7,18 @@ name: job-clip_cut
 on:
   repository_dispatch:
     types: [clip_cut]
+  # The same signed job, started with an Actions-only key (worker/services/github.ts): main only.
+  workflow_dispatch:
+    inputs:
+      job_id: { type: string, required: true }
+      nonce: { type: string, required: true }
+      ts: { type: string, required: true }
+      sig: { type: string, required: true }
+      worker_url: { type: string, required: true }
+      studio: { type: string, required: true }
 
 concurrency:
-  group: job-clip_cut-${{ github.event.client_payload.job_id }}
+  group: job-clip_cut-${{ (github.event.client_payload.job_id || inputs.job_id) }}
   cancel-in-progress: false
 
 env:
@@ -53,15 +62,15 @@ jobs:
         run: python3 jobs/clipping.py
         env:
           TEXT_LOCAL: "1"  # the answer of last resort: an open text model on this runner's CPU (jobs/ai.py ask_local_text)
-          JOB_ID: ${{ github.event.client_payload.job_id }}
-          JOB_NONCE: ${{ github.event.client_payload.nonce }}
-          JOB_TS: ${{ github.event.client_payload.ts }}
-          JOB_SIG: ${{ github.event.client_payload.sig }}
-          WORKER_URL: ${{ github.event.client_payload.worker_url }}
+          JOB_ID: ${{ (github.event.client_payload.job_id || inputs.job_id) }}
+          JOB_NONCE: ${{ (github.event.client_payload.nonce || inputs.nonce) }}
+          JOB_TS: ${{ (github.event.client_payload.ts || inputs.ts) }}
+          JOB_SIG: ${{ (github.event.client_payload.sig || inputs.sig) }}
+          WORKER_URL: ${{ (github.event.client_payload.worker_url || inputs.worker_url) }}
           RUN_ID: ${{ github.run_id }}
           OPENROUTER_JOB_BUDGET: "20"
-          JOB_STUDIO: ${{ github.event.client_payload.studio }}
-          JOB_SHARED_SECRET: ${{ secrets[format('JOB_SHARED_SECRET_{0}', github.event.client_payload.studio)] || secrets.JOB_SHARED_SECRET }}
+          JOB_STUDIO: ${{ (github.event.client_payload.studio || inputs.studio) }}
+          JOB_SHARED_SECRET: ${{ secrets[format('JOB_SHARED_SECRET_{0}', (github.event.client_payload.studio || inputs.studio))] || secrets.JOB_SHARED_SECRET }}
       - name: "Keep the local text model for the next run"
         if: always()
         uses: actions/cache/save@v4

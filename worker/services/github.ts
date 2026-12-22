@@ -28,6 +28,12 @@ export function dispatchBody(env: Pick<Env, "STUDIO_SLUG" | "PUBLIC_BASE_URL">, 
   return { event_type: type, client_payload: { job_id: p.jobId, nonce: p.nonce, ts: p.ts, sig: p.sig, worker_url: env.PUBLIC_BASE_URL, studio: studioSlug(env).toUpperCase() } };
 }
 
+/** The same signed payload as workflow_dispatch inputs (all strings), always on main. Pure. */
+export function workflowDispatchBody(env: Pick<Env, "STUDIO_SLUG" | "PUBLIC_BASE_URL">, type: JobType, p: { jobId: string; nonce: string; ts: number | string; sig: string }) {
+  const c = dispatchBody(env, type, p).client_payload;
+  return { ref: "main", inputs: { job_id: c.job_id, nonce: c.nonce, ts: String(c.ts), sig: c.sig, worker_url: c.worker_url, studio: c.studio } };
+}
+
 /**
  * Practice mode for the job runner (no GitHub set up yet): the job's stand-in runs right here, in
  * the Worker, the same way the local fake runner does, so a dump still turns into (practice) clips
@@ -107,7 +113,9 @@ export async function dispatchJob(env: Env, type: JobType, refId: string | null)
   const body = JSON.stringify({ job_id: jobId, nonce });
   const { timestamp, signature } = await signJobMessage(env.JOB_SHARED_SECRET, body);
   try {
-    const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/dispatches`, {
+    // workflow_dispatch on main: the studio's key needs only "Actions: write" on this one repo (never write
+    // access to its code). The job file is job-<type>.yml, and the signed payload rides as its inputs.
+    const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/job-${type}.yml/dispatches`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`,
@@ -115,7 +123,7 @@ export async function dispatchJob(env: Env, type: JobType, refId: string | null)
         "User-Agent": "creator-studios",
         "X-GitHub-Api-Version": "2022-11-28",
       },
-      body: JSON.stringify(dispatchBody(env, type, { jobId, nonce, ts: timestamp, sig: signature })),
+      body: JSON.stringify(workflowDispatchBody(env, type, { jobId, nonce, ts: timestamp, sig: signature })),
     });
     if (res.status !== 204) {
       const err = `GitHub answered ${res.status}`;
