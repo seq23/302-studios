@@ -1,22 +1,22 @@
 {
  "name": "Nova Bellamy",
  "tiktok": "@novabellamy.demo",
- "niche": "Real-life home: weeknight recipes, getting ready, weekend vlogs.",
+ "niche": "Real-life home kitchen: weeknight dinners, coffee at home and Sunday meal prep.",
  "location": "Wilmington, DE",
- "positioning": "Real-life home for women who want dinner, a decent morning and a weekend that feels like theirs.",
- "bio": "Weeknight recipes, get-ready-with-me mornings and slow weekend vlogs from a real home.",
+ "positioning": "Real-life home kitchen for women who want a good dinner and a good cup of coffee without the fuss.",
+ "bio": "Weeknight dinners, coffee at home and Sunday meal prep from a real kitchen.",
  "pillars": [
   {
    "title": "Weeknight recipes",
    "text": "Dinners that take 30 minutes and one pan"
   },
   {
-   "title": "Get ready with me",
-   "text": "Mornings and nights out, unhurried"
+   "title": "Coffee at home",
+   "text": "Cafe drinks from your own counter"
   },
   {
-   "title": "Weekend vlogs",
-   "text": "One real weekend, start to finish"
+   "title": "Sunday meal prep",
+   "text": "One afternoon, a week of easy lunches"
   }
  ],
  "series": [
@@ -35,41 +35,41 @@
  "themeClaim": "Recipe videos get the most saves.",
  "compHandle": "@homecook.demo",
  "profile": {
-  "who": "Nova Bellamy (demo): a real-life home creator in Wilmington, DE.",
-  "audience": "Women 25-44 who cook most nights and love a good weekend.",
+  "who": "Nova Bellamy (demo): a real-life home kitchen creator in Wilmington, DE.",
+  "audience": "Women 25-44 who cook most nights and make their coffee at home.",
   "goals": "10 posts a week, 2 paid partnerships a month.",
   "voice": "Warm, funny, unhurried.",
-  "themes": "Weeknight recipes\nGet ready with me\nWeekend vlogs",
-  "do_dont": "Do: real kitchens, real mornings. Don't: fake urgency.",
+  "themes": "Weeknight recipes\nCoffee at home\nSunday meal prep",
+  "do_dont": "Do: real kitchens, real counters. Don't: fake urgency.",
   "off_limits": "Alcohol brands, diet pills",
-  "deal_fit": "Home, kitchen, beauty, pantry, wellness.",
+  "deal_fit": "Kitchen, coffee, pantry, cookware, home.",
   "ctas": "Save this for your next weeknight."
  },
  "cta": "Save this for your next weeknight.",
- "hashtags": "#weeknightdinner #grwm #homevlog",
+ "hashtags": "#weeknightdinner #coffeeathome #mealprep",
  "fitReason": "Fits your Weeknight recipes theme",
  "prospectReason": "Home brand",
  "topics": [
   "Weeknight pasta",
   "Sunday meal prep",
-  "GRWM for brunch",
+  "Pour-over coffee at home",
   "Cozy fall kitchen reset",
-  "Thanksgiving table plan",
+  "Thanksgiving side dishes",
   "Holiday cookie night",
-  "GRWM date night",
-  "Slow Saturday vlog",
-  "Back-to-school mornings",
+  "Iced latte at home",
+  "Slow Saturday breakfast",
+  "Back-to-school lunches",
   "Sheet pan dinner",
   "Spring pantry clean-out",
-  "GRWM work week",
-  "Farmers market haul",
+  "Five-minute morning coffee",
+  "Farmers market dinner",
   "Easy soup season",
-  "Bedroom refresh",
+  "Fresh bread at home",
   "Birthday dinner at home",
   "Summer salad night",
-  "Laundry day reset",
-  "GRWM girls' trip",
-  "Cozy night in"
+  "Leftovers made new",
+  "Cold brew for the week",
+  "Cozy night in cocoa"
  ],
  "hooks": [
   "My {t} in 60 seconds",
