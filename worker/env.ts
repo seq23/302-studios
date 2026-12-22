@@ -92,6 +92,10 @@ export interface Env {
   SESSION_SECRET: string;
   SECRETS_KEY: string;
   JOB_SHARED_SECRET: string;
+  /** "containers" = a video job GitHub cannot take goes to the backup cutter (registry cutBackup; worker/services/cutBackup.ts). */
+  CUT_BACKUP?: string;
+  /** The backup cutter's containers (worker/containers/cutBox.ts), bound only when cutBackup is on. */
+  CUT_BOX?: DurableObjectNamespace;
   /**
    * Optional per-studio operator Bearer token (Worker secret, >= 32 chars). When set and matched
    * via `Authorization: Bearer <token>` (constant-time), authenticates `/api/*` routes (never

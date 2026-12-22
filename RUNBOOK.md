@@ -274,6 +274,17 @@ a channel. Receipts: the run's `clipping-test-run-TEST` artifact (`receipts.json
 `E2E_PORT=8931 bash tests/e2e/serve.sh` in one shell, `E2E_PORT=8931 node scripts/clipping-test-run.mjs`
 in another (needs the job's Python tools; JOB_HEAVY=1 installs them).
 
+## Backup cutter (Cloudflare Containers)
+
+Video jobs (cut, long edit, full video) run on GitHub Actions, always first (her ruling 22 Dec 2026: "no we need to
+keep them on gh and use cf as a back up"). With a studio's registry `cutBackup: true`, a job GitHub refuses, errors
+on, has no token for, or never starts within 45 minutes goes ONCE to a Cloudflare container (worker/services/cutBackup.ts,
+worker/containers/cutBox.ts, image `cut.Dockerfile`, standard-3). It runs the same job script with the same signed job
+env and reports back the same way; the first runner to read the job's spec has it, any other is refused (409). If the
+backup does not start it within 45 minutes either, the job fails as before. Off by default: turning it on adds the
+container to that studio's config, and deploying it needs Docker (the GitHub deploy runner has it). Containers bill
+on Workers Paid past 375 vCPU-minutes and 25 GiB-hours a month (docs/302/COSTS-AND-SIGNUPS.md).
+
 ## Deploy pipeline
 
 `check.yml` on every PR and push (merge gate, under 5 min) → on a green `check` of a push to main,

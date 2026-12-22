@@ -52,6 +52,7 @@ import { brandExamples } from "./routes/brandExamples";
 import { ops } from "./routes/ops";
 import { clipping } from "./routes/clipping";
 import { runCron } from "./crons/index";
+export { CutBox } from "./containers/cutBox";
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 

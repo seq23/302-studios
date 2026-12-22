@@ -8,6 +8,7 @@ import type { Env } from "../env";
 import { markJob } from "../services/github";
 import { JOB_HANDLERS } from "../jobs/registry";
 import { log } from "../lib/log";
+import { BACKUP_RUN_ID, backupFor, startBackup } from "../services/cutBackup";
 
 export const NEVER_STARTED_MIN = 45;
 export const RAN_TOO_LONG_MIN = 200;
@@ -17,11 +18,20 @@ export async function reapStuckJobs(env: Env, now = Date.now()): Promise<number>
   const neverStarted = new Date(now - NEVER_STARTED_MIN * 60_000).toISOString();
   const tooLong = new Date(now - RAN_TOO_LONG_MIN * 60_000).toISOString();
   const { results } = await env.DB.prepare(
-    "SELECT id, type, ref_id FROM jobs WHERE (status IN ('queued', 'dispatched') AND created_at < ?) OR (status = 'running' AND COALESCE(started_at, created_at) < ?) LIMIT 50",
+    "SELECT id, type, ref_id, nonce, status, run_id FROM jobs WHERE (status IN ('queued', 'dispatched') AND created_at < ?) OR (status = 'running' AND COALESCE(started_at, created_at) < ?) LIMIT 50",
   )
     .bind(neverStarted, tooLong)
-    .all<{ id: string; type: string; ref_id: string | null }>();
+    .all<{ id: string; type: string; ref_id: string | null; nonce: string; status: string; run_id: string | null }>();
+  let reaped = 0;
   for (const j of results) {
+    const handed = j.run_id?.startsWith(`${BACKUP_RUN_ID}:`) ? Date.parse(j.run_id.slice(BACKUP_RUN_ID.length + 1)) : null;
+    if (j.status !== "running") {
+      // GitHub never started it: the backup cutter gets it once (worker/services/cutBackup.ts).
+      if (handed === null && backupFor(env, j.type) && (await startBackup(env, j.type, j.id, j.nonce))) continue;
+      // The backup has it and its own clock has not run out yet.
+      if (handed !== null && handed > now - NEVER_STARTED_MIN * 60_000) continue;
+    }
+    reaped++;
     await markJob(env, j.id, "failed", REAPED_ERROR);
     const handler = JOB_HANDLERS[j.type as keyof typeof JOB_HANDLERS];
     try {
@@ -31,5 +41,5 @@ export async function reapStuckJobs(env: Env, now = Date.now()): Promise<number>
     }
     log.warn("jobs.reaped", { type: j.type });
   }
-  return results.length;
+  return reaped;
 }

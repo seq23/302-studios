@@ -1,0 +1,5 @@
+# Only the job scripts go into the backup cutter image (cut.Dockerfile).
+*
+!jobs/
+jobs/tests/
+**/__pycache__

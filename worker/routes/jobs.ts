@@ -91,7 +91,11 @@ jobs.get("/:id/spec", async (c) => {
   if (job instanceof Response) return job;
   const handler = JOB_HANDLERS[job.type];
   if (!handler) return fail(c, 422, "This job type has no handler yet.");
-  await markJob(c.env, job.id, "running", null, c.req.header("x-job-run-id") ?? null);
+  // One runner per job: when GitHub and the backup cutter both reach a job, the first to read its spec has it.
+  const runId = c.req.header("x-job-run-id") ?? null;
+  const held = await c.env.DB.prepare("SELECT status, run_id FROM jobs WHERE id = ?").bind(job.id).first<{ status: string; run_id: string | null }>();
+  if (held?.status === "running" && held.run_id && runId && held.run_id !== runId) return fail(c, 409, "Another runner already has this job.");
+  await markJob(c.env, job.id, "running", null, runId);
   const spec = await handler.buildSpec(c.env, job.id, job.ref_id);
   log.info("job.spec", { type: job.type });
   // Host-first studios: her own OpenRouter key rides along as the backup; jobs/common.py run() reads it

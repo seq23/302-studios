@@ -6,6 +6,7 @@ import { inPracticeOnly } from "../lib/practice";
 import { newId, nowIso } from "../lib/ids";
 import { log, safeError } from "../lib/log";
 import { signJobMessage } from "../lib/crypto";
+import { startBackup } from "./cutBackup";
 import { filesPlace } from "../domain/tidy";
 import { OWN_STORAGE_NEEDED_WORDS, STORAGE_UNSURE_WORDS } from "./s3files";
 
@@ -98,6 +99,7 @@ export async function dispatchJob(env: Env, type: JobType, refId: string | null)
   }
 
   if (!env.GITHUB_DISPATCH_TOKEN) {
+    if (await startBackup(env, type, jobId, nonce)) return { jobId, dispatched: true, error: null };
     await env.DB.prepare("UPDATE jobs SET status = 'failed', safe_error = ? WHERE id = ?").bind("GitHub job token missing", jobId).run();
     return { jobId, dispatched: false, error: "The dashboard cannot start jobs yet: the GitHub job token is missing." };
   }
@@ -117,8 +119,9 @@ export async function dispatchJob(env: Env, type: JobType, refId: string | null)
     });
     if (res.status !== 204) {
       const err = `GitHub answered ${res.status}`;
-      await env.DB.prepare("UPDATE jobs SET status = 'failed', safe_error = ? WHERE id = ?").bind(err, jobId).run();
       log.error("job.dispatch", { type, status: res.status });
+      if (await startBackup(env, type, jobId, nonce)) return { jobId, dispatched: true, error: null };
+      await env.DB.prepare("UPDATE jobs SET status = 'failed', safe_error = ? WHERE id = ?").bind(err, jobId).run();
       return { jobId, dispatched: false, error: err };
     }
     await env.DB.prepare("UPDATE jobs SET status = 'dispatched' WHERE id = ?").bind(jobId).run();
@@ -126,6 +129,7 @@ export async function dispatchJob(env: Env, type: JobType, refId: string | null)
     return { jobId, dispatched: true, error: null };
   } catch (e) {
     const err = safeError(e);
+    if (await startBackup(env, type, jobId, nonce)) return { jobId, dispatched: true, error: null };
     await env.DB.prepare("UPDATE jobs SET status = 'failed', safe_error = ? WHERE id = ?").bind(err, jobId).run();
     return { jobId, dispatched: false, error: err };
   }
