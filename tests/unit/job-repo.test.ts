@@ -1,6 +1,7 @@
 // A 302 client whose cut jobs run on 302's own runner dispatches there, never in practice mode
 // (studio1, 22 Dec 2026: GITHUB_REPO "" gave every dump 2-second stand-in clips and no GitHub run).
 import { describe, expect, it } from "vitest";
+// @ts-expect-error plain .mjs, no types
 import { loadRegistry, secretPlan, envBlock } from "../../scripts/studio.mjs";
 import { hostBase } from "@worker/lib/hostKeys";
 import type { Env } from "@worker/env";
