@@ -19,7 +19,7 @@ export const CLIENT_TEMPLATE = {
   theme: "slate",
   kind: "client",
   audienceTimezone: "America/Chicago",
-  photoPosts: { on: true, platforms: ["facebook", "instagram", "tiktok", "pinterest"], headsUpHours: 24, postHour: 11 },
+  photoPosts: { on: false, platforms: ["facebook", "instagram", "tiktok", "pinterest"], headsUpHours: 24, postHour: 11 },
   studioRules: { cta_phrases: [], cta_link: "", bar: 70, place_words: [], prices: false, clip_target: { min: 6, max: 10 } },
   upgrades: {
     pausePosting: true, bulkCalendar: true, postCheck: true, smartFill: true, emailDigest: true, lanes: true, workView: true,
