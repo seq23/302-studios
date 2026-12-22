@@ -3,11 +3,12 @@
 // (dist/client) and the same Worker bundle, so neither may carry a host identifier. Run after
 // `npm run build` (npm run check, and the deploy before it ships). The Worker bundle is produced
 // with `wrangler deploy --dry-run --outdir` for a client studio env, exactly what would ship.
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findIdentifiers } from "./lib/owner-identifiers.mjs";
+import { effectiveWranglerText, hasRealStudios } from "./studio.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -33,7 +34,13 @@ export async function scan(dirs) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const out = path.join(ROOT, "dist", "worker-scan");
-  const r = spawnSync("npx", ["wrangler", "deploy", "--dry-run", "--env", "sample1", "--outdir", out], { cwd: ROOT, encoding: "utf8" });
+  // The public copy has no studios/<slug>.json and so no wrangler.jsonc: build the PRETEND registry's config into
+  // a throwaway file beside the code (wrangler resolves main and assets from the config's folder), never committed.
+  const fixtureCfg = path.join(ROOT, "wrangler.fixture.jsonc");
+  const real = hasRealStudios(ROOT);
+  if (!real) await writeFile(fixtureCfg, effectiveWranglerText(ROOT));
+  const r = spawnSync("npx", ["wrangler", "deploy", "--dry-run", ...(real ? [] : ["--config", fixtureCfg]), "--env", "sample1", "--outdir", out], { cwd: ROOT, encoding: "utf8" });
+  if (!real) await rm(fixtureCfg, { force: true });
   if (r.status !== 0) {
     console.error(`bundle-scan: the Worker bundle did not build (${(r.stderr || r.stdout || "").split("\n").slice(-3).join(" ")})`);
     process.exit(1);

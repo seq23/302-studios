@@ -3,7 +3,7 @@
 // registry entry), or wrote a short phrase in its Brand Profile's "ctas" section. A section that
 // DESCRIBES how she takes enquiries ("For brand deals: email …") is not a chosen phrase: it never
 // reaches an end card, a caption or a voice-over. jobs/tests/test_clip_quality.py pins the engine side.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { chosenCtas, profileCtaPhrases, RULES_DEFAULT, studioRules } from "@shared/studioRules";
@@ -11,10 +11,11 @@ import { brandingFor } from "@worker/domain/looks";
 import { starterScript } from "@worker/domain/autoVoice";
 // @ts-expect-error plain .mjs module
 import { envBlock } from "../../scripts/studio.mjs";
+import { fixtureStudioFiles, fixtureStudioRaw, fixtureThemes } from "./helpers/registry";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const DESCRIBED = "For brand deals: email someone@example.com with brand, category, timeline, goals. For content: ask questions in captions, encourage shares ('send this to the friend who...'), follow for more, shop via affiliate links.";
-const themes = JSON.parse(readFileSync(path.join(ROOT, "studios", "themes.json"), "utf8"));
+const themes = fixtureThemes();
 
 describe("no default call to action, anywhere", () => {
   it("the defaults carry none and no stand-in phrase exists", () => {
@@ -24,10 +25,10 @@ describe("no default call to action, anywhere", () => {
     expect(src).not.toMatch(/FALLBACK_CTA|"Follow for more"/);
   });
   it("every studio without its own phrases in the registry has none; the ones that chose keep theirs", () => {
-    const slugs = readdirSync(path.join(ROOT, "studios")).filter((f) => f.endsWith(".json") && f !== "themes.json").map((f) => f.replace(/\.json$/, ""));
+    const slugs = fixtureStudioFiles().map((f) => f.replace(/\.json$/, ""));
     expect(slugs.length).toBeGreaterThanOrEqual(5);
     for (const slug of slugs) {
-      const reg = JSON.parse(readFileSync(path.join(ROOT, "studios", `${slug}.json`), "utf8"));
+      const reg = fixtureStudioRaw(slug);
       const rules = studioRules((envBlock(reg, themes) as { vars: Record<string, string> }).vars.STUDIO_RULES, null);
       const own = (reg.studioRules?.cta_phrases ?? []) as string[];
       expect(rules.cta_phrases, slug).toEqual(own);

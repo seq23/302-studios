@@ -3,7 +3,7 @@
 // only when the studio has its own free key, then pinned OpenRouter models, then a pinned Workers AI model
 // from an allowlist whose neuron rates can only over-count Cloudflare's price table.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Hono } from "hono";
 import type { Env } from "@worker/env";
@@ -18,7 +18,8 @@ import { parseUpgrades, UPGRADE_KEYS } from "@shared/upgrades";
 import { sqliteD1 } from "./helpers/sqlite-d1";
 import { memoryR2 } from "./helpers/r2-memory";
 // @ts-expect-error plain .mjs module
-import { envBlock, loadRegistry, secretPlan } from "../../scripts/studio.mjs";
+import { envBlock, secretPlan } from "../../scripts/studio.mjs";
+import { fixtureRegistry, fixtureStudioFiles, fixtureStudioRaw } from "./helpers/registry";
 
 const root = path.resolve(__dirname, "../..");
 const BASE = "https://studio.example";
@@ -135,20 +136,19 @@ describe("the pinned model table (shared/models.json)", () => {
 
 describe("which studios get pinned models", () => {
   it("on in every studio (owner, 15 Dec 2026: every studio gets the updates together)", () => {
-    const dir = path.join(root, "studios");
-    const files = readdirSync(dir).filter((x) => x.endsWith(".json") && x !== "themes.json");
+    const files = fixtureStudioFiles();
     expect(files.length).toBeGreaterThanOrEqual(7);
     for (const f of files) {
-      const s = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
+      const s = fixtureStudioRaw(f.replace(/\.json$/, ""));
       expect(s.upgrades?.pinnedModels === true, f).toBe(true);
     }
-    const { studios, themes } = loadRegistry(root);
+    const { studios, themes } = fixtureRegistry();
     const up = (slug: string) => parseUpgrades((envBlock(studios.find((s: { slug: string }) => s.slug === slug), themes) as { vars: Record<string, string> }).vars.UPGRADES);
     for (const s of studios) expect(up(s.slug).pinnedModels, s.slug).toBe(true);
   });
 
   it("the Gemini key is sample1's own optional secret file, never required and never a host fallback key", () => {
-    const reg = loadRegistry(root);
+    const reg = fixtureRegistry();
     const s1 = reg.studios.find((s: { slug: string }) => s.slug === "sample1");
     expect(s1.hostSecrets.GEMINI_API_KEY).toBe("studio-file?:GEMINI_API_KEY");
     expect(s1.hostKeys).toEqual(["OPENROUTER_API_KEY", "RESEND_API_KEY", "STUDIO_EMAIL_FROM"]);
@@ -157,8 +157,8 @@ describe("which studios get pinned models", () => {
   });
 
   it("sample1's What's new for this phase is replaced and short", () => {
-    const s = JSON.parse(readFileSync(path.join(root, "studios/sample1.json"), "utf8"));
-    expect(s.whatsNew.id).toBe("2026-12-rebuild-phase-6");
+    const s = fixtureStudioRaw("sample1");
+    expect(s.whatsNew.id).toBe("2026-01-fixture");
     expect(s.whatsNew.lines.length).toBeGreaterThan(0);
     expect(s.whatsNew.lines.length).toBeLessThanOrEqual(5);
     expect(s.whatsNew.lines.join(" ")).toMatch(/Brand examples/);

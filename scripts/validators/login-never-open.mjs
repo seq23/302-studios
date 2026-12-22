@@ -4,6 +4,7 @@
 // the session middleware nor the login routes test for one.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseJsonc } from "./studio-isolation.mjs";
 
 export function checkLogin(cfg, sources) {
@@ -26,7 +27,8 @@ export function checkLogin(cfg, sources) {
 }
 
 export default async function ({ root }) {
-  const cfg = parseJsonc(await readFile(path.join(root, "wrangler.jsonc"), "utf8"));
+  const studio = await import(pathToFileURL(path.join(root, "scripts", "studio.mjs")).href);
+  const cfg = parseJsonc(studio.effectiveWranglerText(root));
   const files = ["worker/env.ts", "worker/lib/auth.ts", "worker/routes/auth.ts", ".dev.vars.example", "tests/e2e/serve.sh", "playwright.config.ts", ".github/workflows/e2e.yml", ".github/workflows/deploy.yml", ".github/workflows/check.yml"];
   const sources = {};
   for (const f of files) sources[f] = await readFile(path.join(root, f), "utf8").catch(() => "");

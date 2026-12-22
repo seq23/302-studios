@@ -15,6 +15,8 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
 const RESERVED = /(?:^|\.)(?:example|test|invalid|localhost)$|^example\.(?:com|net|org)$/i;
 /** Exact addresses that are not a person: the platform sender, the provider's test sender, form placeholders, role-address test fixtures. */
 export const ALLOWED = [
+  // 302 Studios' own public contact: a role mailbox (info@) the front page, 404, privacy and terms publish on purpose (site/public).
+  "info@302digitaladvisory.com",
   "login@mail.spryexecutiveos.com",
   "onboarding@resend.dev",
   "hello@yourdomain.com",

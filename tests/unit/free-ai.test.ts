@@ -2,8 +2,7 @@
 // neurons a day Cloudflare bills, so: each studio spends only its share, checks the worst case first,
 // counts every call, and never calls with no share. worker/lib/freeAi.ts.
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
+import { fixtureStudioFiles, fixtureStudioRaw, fixtureWrangler } from "./helpers/registry";
 import { budgetOf, freeAi, IMAGE_TOKENS, MAX_OUTPUT_TOKENS, NEURONS_PER_INPUT_TOKEN, NEURONS_PER_OUTPUT_TOKEN, used, utcDay, worstCase } from "../../worker/lib/freeAi";
 
 /** A one-table D1 stand-in for ai_usage. */
@@ -71,14 +70,12 @@ describe("Cloudflare free AI share", () => {
     expect(rows.get("2026-10-24")!.neurons).toBeCloseTo(worstCase(msgs, 900));
   });
 
-  it("the shares in the registry sum to 8,500 or less of the account's free 10,000, and every studio's env carries its own", () => {
-    const root = path.resolve(__dirname, "../..");
-    const dir = path.join(root, "studios");
-    const shares = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "themes.json").map((f) => JSON.parse(readFileSync(path.join(dir, f), "utf8")));
+  it("the shares in the (fixture) registry sum to 8,500 or less of the account's free 10,000, and every studio's env carries its own", () => {
+    const shares = fixtureStudioFiles().map((f) => fixtureStudioRaw(f.replace(/\.json$/, "")));
     const total = shares.reduce((n, s) => n + (s.aiBudget ?? 0), 0);
     expect(total).toBeGreaterThan(0);
     expect(total).toBeLessThanOrEqual(8500);
-    const cfg = readFileSync(path.join(root, "wrangler.jsonc"), "utf8");
+    const cfg = fixtureWrangler();
     for (const s of shares) expect(cfg).toContain(`"STUDIO_AI_BUDGET": "${s.aiBudget ?? 0}"`);
   });
 });

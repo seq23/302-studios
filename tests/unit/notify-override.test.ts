@@ -7,8 +7,8 @@ import { routeRecipients, sendEmail, type EmailKind } from "@worker/services/ema
 import { hostBase } from "@worker/lib/hostKeys";
 import { HOST_EMAIL_STUDIOS } from "@worker/lib/mailbox";
 // @ts-expect-error plain .mjs module
-import { loadRegistry, secretPlan } from "../../scripts/studio.mjs";
-import path from "node:path";
+import { secretPlan } from "../../scripts/studio.mjs";
+import { fixtureRegistry } from "./helpers/registry";
 import { sqliteD1 } from "./helpers/sqlite-d1";
 
 const OWNER = "owner@owner.example";
@@ -54,7 +54,7 @@ describe("NOTIFY_EMAIL: every studio email to the host only", () => {
   });
 
   it("Porch & Party (sample1) carries NOTIFY_EMAIL from its own required 0600 file; Hadiyah and the samples do not", () => {
-    const reg = loadRegistry(path.resolve(__dirname, "../.."));
+    const reg = fixtureRegistry();
     for (const s of reg.studios) {
       const plan = secretPlan(s);
       if (s.slug === "sample1") expect(plan.NOTIFY_EMAIL).toBe("studio-file:NOTIFY_EMAIL");
@@ -80,7 +80,7 @@ describe("who mails the host developer (1 and 2 Nov 2026)", () => {
     const [local, domain] = m.trim().toLowerCase().split("@");
     return /^(gmail|googlemail)\.com$/.test(domain ?? "") && local.split("+")[0].replace(/\./g, "") === "devhost";
   };
-  const reg = loadRegistry(path.resolve(__dirname, "../.."));
+  const reg = fixtureRegistry();
   // Her own studios mail her: Porch & Party (2 Nov 2026) and her clips studio (11 Dec 2026: "i should get an
   // email with what has been sent out"). Every other studio never does.
   const HERS = ["sample1", "clips"];
@@ -104,7 +104,7 @@ describe("who mails the host developer (1 and 2 Nov 2026)", () => {
 
   it("every studio but Porch & Party: no notice and no reply-to addresses her, whatever spelling or reply-to it was handed", async () => {
     expect(others.length).toBeGreaterThanOrEqual(5);
-    expect(others).toContain("ashly");
+    expect(others).toContain("sample3");
     for (const slug of others) {
       for (const replyTo of [...VARIANTS, undefined]) {
         const calls = await realSends({ STUDIO_SLUG: slug, RESEND_REPLY_TO: replyTo } as Partial<Env>);

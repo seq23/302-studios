@@ -1,7 +1,7 @@
 // Clipping's pure rules (shared/clipping.ts): the per-studio flag and master switch, the rights gate,
 // the disclosure on every caption, the money estimate and the ranking by expected dollars.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { fixtureStudioRaw } from "./helpers/registry";
 import {
   CLIPPING_OFF,
   ESTIMATE_LABEL,
@@ -19,7 +19,7 @@ import {
   type CampaignFacts,
 } from "@shared/clipping";
 
-const reg = (slug: string) => JSON.parse(readFileSync(`studios/${slug}.json`, "utf8")) as { clipping?: Record<string, unknown> };
+const reg = (slug: string) => fixtureStudioRaw(slug) as { clipping?: Record<string, unknown> };
 const cfgOf = (slug: string) => {
   const c = reg(slug).clipping;
   return parseClipping(c ? JSON.stringify(c) : "");
@@ -31,11 +31,11 @@ describe("the per-studio flag", () => {
     expect(parseClipping("{nope")).toEqual(CLIPPING_OFF);
     expect(parseClipping('{"on":false,"running":true}')).toEqual(CLIPPING_OFF);
   });
-  it("Porch & Party Studio, Sheila and Mercedes have no Clipping (unchanged)", () => {
-    for (const slug of ["sample1", "sheila", "mercedes"]) expect(cfgOf(slug).on, slug).toBe(false);
+  it("the studios whose registry has no clipping line have no Clipping (fixture studios)", () => {
+    for (const slug of ["sample1", "fixfirst", "fixmail", "sample2"]) expect(cfgOf(slug).on, slug).toBe(false);
   });
-  it("Hadiyah and the sample studios have it, with the approve tap kept", () => {
-    for (const slug of ["hadiyah", "ashly", "sample3"]) {
+  it("the studios whose registry turns it on have it, with the approve tap kept (fixture studios)", () => {
+    for (const slug of ["fixhost", "sample3"]) {
       const c = cfgOf(slug);
       expect(c.on, slug).toBe(true);
       expect(c.doItForMe, slug).toBe(false);
