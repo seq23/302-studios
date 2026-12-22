@@ -194,10 +194,11 @@ export interface HomeVoiceCard {
   link: { to: string; label: string };
 }
 
-export function homeVoiceCard(i: { hasSample: boolean; engine: VoiceEngine; connection: string | null; problem: { note: string; fix: string | null } | null }): HomeVoiceCard {
+/** `canPremium` false = this studio cannot connect ElevenLabs (a 302 client): the card never names it. */
+export function homeVoiceCard(i: { hasSample: boolean; engine: VoiceEngine; connection: string | null; canPremium?: boolean; problem: { note: string; fix: string | null } | null }): HomeVoiceCard {
   if (i.problem) return { state: "problem", line: i.problem.note, link: i.problem.fix ? { to: `/help/${i.problem.fix}`, label: "How to fix" } : { to: "/voice", label: "Open Voice" } };
   if (!i.hasSample) return { state: "not_set_up", line: "Optional: record your voice so your clips can have voice overs in it", link: { to: "/voice", label: "Set up in 5 steps" } };
   if (i.engine === "elevenlabs") return { state: "premium_on", line: "Premium voice on", link: { to: "/voice", label: "Manage" } };
-  const line = i.connection === "ok" || i.connection === "error" ? "Built-in voice ready" : "Built-in voice ready · Premium available with ElevenLabs";
+  const line = i.canPremium === false || i.connection === "ok" || i.connection === "error" ? "Built-in voice ready" : "Built-in voice ready · Premium available with ElevenLabs";
   return { state: "built_in_ready", line, link: { to: "/voice", label: "Manage" } };
 }

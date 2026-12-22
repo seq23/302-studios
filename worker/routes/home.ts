@@ -24,6 +24,7 @@ import { log } from "../lib/log";
 import { readyEstimate } from "@shared/making";
 import { PROFILE_IN_USE } from "../lib/profileInUse";
 import { readSummary } from "../lib/postsList";
+import { mayConnect } from "@shared/connectOnly";
 
 export const home = new Hono<{ Bindings: Env; Variables: Vars }>();
 home.use("*", requireUser);
@@ -127,7 +128,7 @@ home.get("/", async (c) => {
     .first<{ version: number }>(),
     db.prepare(`SELECT version FROM brand_profile ${PROFILE_IN_USE}`).first(),
     db.prepare("SELECT 1 AS x FROM brand_profile LIMIT 1").first(),
-    listHealth(db),
+    listHealth(db, c.env),
     clearingSoon(c.env),
     fullVideoCards(c.env),
     dueDealItems(c.env, new Date(Date.now() + 2 * 86400_000)),
@@ -180,7 +181,7 @@ home.get("/", async (c) => {
   // A real error only: the built-in job failed, or ElevenLabs refused the key. Yellow (no cloning
   // on her plan, low credits) is not a problem here; the built-in voice covers it.
   const bad = health.find((h) => (h.name === "Voice" || h.name === "Voice · ElevenLabs") && h.light === "red");
-  const voice = homeVoiceCard({ hasSample: pv.hasSample, engine: chooseEngine(pv).engine, connection: pv.connection, problem: bad ? { note: bad.note, fix: bad.fix_guide } : null });
+  const voice = homeVoiceCard({ hasSample: pv.hasSample, engine: chooseEngine(pv).engine, connection: pv.connection, canPremium: mayConnect(c.env, "elevenlabs"), problem: bad ? { note: bad.note, fix: bad.fix_guide } : null });
 
   const out: HomeSummary = {
     getSetUp: setUp,

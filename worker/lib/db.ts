@@ -1,5 +1,6 @@
 import type { Env } from "../env";
 import { newId, nowIso } from "./ids";
+import { mayConnect } from "@shared/connectOnly";
 
 /** Read one JSON setting with a typed default. */
 export async function getSetting<T>(db: D1Database, key: string, fallback: T): Promise<T> {
@@ -35,15 +36,16 @@ export async function setHealth(db: D1Database, name: string, light: "green" | "
     .run();
 }
 
-export async function listHealth(db: D1Database) {
-  const { results } = await db.prepare("SELECT name, light, note, fix_guide, checked_at FROM health ORDER BY name").all<{
+/** The lights that mean something here: a studio that cannot connect ElevenLabs (a 302 client) never shows its light. */
+export async function listHealth(db: D1Database, env?: { STUDIO_KIND?: string }) {
+  const { results: all } = await db.prepare("SELECT name, light, note, fix_guide, checked_at FROM health ORDER BY name").all<{
     name: string;
     light: "green" | "yellow" | "red" | "grey";
     note: string;
     fix_guide: string | null;
     checked_at: string;
   }>();
-  return results;
+  return env && !mayConnect(env, "elevenlabs") ? all.filter((h) => h.name !== "Voice · ElevenLabs" && h.name !== "elevenlabs") : all;
 }
 
 export function parseJson<T>(s: string | null | undefined, fallback: T): T {

@@ -30,11 +30,11 @@ export function Help() {
   const nav = useNavigate();
   const { me } = useApp();
   // Open mode (no login) drops the "Log in" guide from the checklist, the topics and search.
-  const shown = visibleGuides(me?.authMode);
+  const shown = visibleGuides(me?.authMode, me?.bufferOnly === true);
   const [q, setQ] = useState("");
   const [ticks, setTicks] = useState<string[]>(() => readStore<string[]>(CHECKLIST_KEY, []));
   const settings = useLoad(() => get<SettingsShape>("/api/settings"));
-  const results = useMemo(() => searchGuides(q, me?.authMode), [q, me?.authMode]);
+  const results = useMemo(() => searchGuides(q, me?.authMode, me?.bufferOnly === true), [q, me?.authMode, me?.bufferOnly]);
   const checklist = CHECKLIST.map((slug) => shown.find((g) => g.slug === slug)).filter((g): g is (typeof shown)[number] => !!g);
   const done = checklist.filter((g) => ticks.includes(g.slug)).length;
 

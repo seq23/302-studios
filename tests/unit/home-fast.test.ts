@@ -69,6 +69,7 @@ describe("Home is fast", () => {
   });
 
   it("while Home loads (or its data is missing) the page shows its own words, never a blank", async () => {
+    // @ts-expect-error the app's .tsx is typechecked by tsconfig.json (DOM + JSX), not this worker-typed test config
     const { Home } = await import("../../app/pages/Home");
     const html = renderToString(createElement(MemoryRouter, null, createElement(Home)));
     expect(html).toContain("Hi Nova");
