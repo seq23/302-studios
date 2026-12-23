@@ -55,6 +55,7 @@ import { runCron } from "./crons/index";
 import { team } from "./routes/team";
 import { withStudioTitle } from "./lib/pageTitle";
 import { pausedGate, studioState, wipeIfDue } from "./lib/studioState";
+import { testSessionGate } from "./lib/testSession";
 export { CutBox } from "./containers/cutBox";
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -71,6 +72,9 @@ app.use("*", async (c, next) => {
 // A studio the 302 team paused or is deleting (worker/lib/studioState.ts): every /api and /media answer
 // except the team's own is a calm 423; the page itself still loads and shows that line.
 app.use("*", pausedGate);
+
+// A form proof's session (lib/testSession.ts) may use the setup and connection forms, nothing else.
+app.use("*", testSessionGate);
 
 app.get("/healthz", (c) => c.json({ ok: true, fake: fakeServices(c.env), env: envName(c.env), studio: studioSlug(c.env), login: authMode(c.env), build: c.env.BUILD_SHA ?? "" }));
 

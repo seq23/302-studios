@@ -85,3 +85,30 @@ list and setup are in `README.md`.
 
 ## Long videos
 - How a 45-minute, 4 GB upload is cut, how it is proven weekly, and the 19 old "RuntimeError at common.py:480" failures: `docs/LONG_VIDEOS.md`.
+
+## Form proofs (test sign-in)
+
+The team-site and studio forms sit behind an emailed code, so a deploy could not be proven without a person typing
+one. `site/src/team/testHarness.ts` mints short sessions for that, and `scripts/form-proof.mjs` uses them.
+
+Rerun the proofs for PRs #6 #18 #20 #68 #73, after a deploy (the key never leaves the vault):
+
+    cd ~/GitHub/boss-os && npm run -s vault:run -- node ~/GitHub/302-studios/scripts/form-proof.mjs
+    # --only 6,18   some of them      --studio studio3   another TEST studio
+
+Exit 0 all passed, 1 a proof failed (it prints expected and seen), 2 nothing could be proven. The first run of #68
+or #73 creates one studio named "TEST Form Proof", owned by the TEST owner address; later runs reuse it. #68 also
+starts a redeploy of the TEST studio it edits. Nothing is deleted: a "delete" in #18 is scheduled 30 days out and
+cancelled in the same run.
+
+What a TEST session may touch (`shared/testIdentity.ts` holds the names):
+
+- Identity: only `+test-` plus-addresses of the developer inbox, which is the deploy-time secret `DEVELOPER_EMAIL`
+  on the site Worker (set once with `wrangler secret put`) and on every studio; unset, the harness is closed.
+  The plain inbox address is a real member.
+- "A TEST studio": its name starts with "TEST" and its owner is that inbox. Studio slugs are all `studioN`, so
+  there is no `test-` slug to check.
+- Team site: the pages and forms in `testAllowed`, everything else 403. Studio: `testMay` in
+  `worker/lib/testSession.ts` (setup and connection forms only, nothing that spends AI money).
+- Sessions last 15 minutes. Minting needs `TEST_HARNESS_KEY` (vault and site Worker secret); without it, or with a
+  bad signature, `/team/test/*` is 404. To switch the harness off, delete that Worker secret.

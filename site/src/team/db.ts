@@ -1,5 +1,6 @@
 // Team data: members, sessions, audit. Every change is ONE batch (change + its audit row, and the
 // session delete on removal), so there is never a change without its audit line or the reverse.
+import { isTestIdentity, TEST_TTL_MS } from "../../../shared/testIdentity";
 import { sha256Hex } from "../../../shared/emailCode";
 
 export type Role = "owner" | "member";
@@ -102,7 +103,7 @@ export async function setRole(db: D1Database, actor: string, email: string, role
     db
       .prepare(
         `UPDATE team_members SET role = ? WHERE email = ? AND removed_at IS NULL AND role = ?
-         AND (? = 'owner' OR role != 'owner' OR (SELECT COUNT(*) FROM team_members WHERE role = 'owner' AND removed_at IS NULL AND email != ?) >= 1)`,
+         AND (? = 'owner' OR role != 'owner' OR (SELECT COUNT(*) FROM team_members WHERE role = 'owner' AND removed_at IS NULL AND email != ? AND email NOT LIKE '%+test-%@%') >= 1)`,
       )
       .bind(role, email, cur.role, role, email),
     db.prepare(AUDIT).bind(actor, "role", email, cur.role, role),
@@ -120,7 +121,7 @@ export async function removeMember(db: D1Database, actor: string, email: string)
       .prepare(
         `UPDATE team_members SET removed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), removed_by = ?
          WHERE email = ? AND removed_at IS NULL
-         AND (role != 'owner' OR (SELECT COUNT(*) FROM team_members WHERE role = 'owner' AND removed_at IS NULL AND email != ?) >= 1)`,
+         AND (role != 'owner' OR (SELECT COUNT(*) FROM team_members WHERE role = 'owner' AND removed_at IS NULL AND email != ? AND email NOT LIKE '%+test-%@%') >= 1)`,
       )
       .bind(actor, email, email),
     db.prepare(AUDIT).bind(actor, "remove", email, cur.role, null),
@@ -135,11 +136,12 @@ export async function removeMember(db: D1Database, actor: string, email: string)
 
 const sessionKey = (id: string) => sha256Hex(`team-session:${id}`);
 
-export async function createSession(db: D1Database, email: string): Promise<string> {
+export async function createSession(db: D1Database, email: string, testInbox?: string): Promise<string> {
   const b = new Uint8Array(32);
   crypto.getRandomValues(b);
   const id = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString();
+  // A TEST identity (a form proof) never holds a session longer than a proof takes.
+  const expires = new Date(Date.now() + (isTestIdentity(email, testInbox) ? TEST_TTL_MS : SESSION_DAYS * 86_400_000)).toISOString();
   await db.batch([
     db.prepare("INSERT INTO team_sessions (id_hash, email, expires_at) VALUES (?, ?, ?)").bind(await sessionKey(id), email, expires),
     db.prepare("INSERT INTO team_audit (actor, action, target, old_role, new_role) SELECT ?, 'login', ?, NULL, role FROM team_members WHERE email = ?").bind(email, email, email),
@@ -156,7 +158,29 @@ export async function sessionMember(db: D1Database, id: string): Promise<{ email
 }
 
 export async function endSession(db: D1Database, id: string): Promise<void> {
-  await db.prepare("DELETE FROM team_sessions WHERE id_hash = ?").bind(await sessionKey(id)).run();
+  const key = await sessionKey(id);
+  await db.prepare("DELETE FROM team_sessions WHERE id_hash = ?").bind(key).run();
+  await db.prepare("DELETE FROM team_test_sessions WHERE id_hash = ?").bind(key).run();
+}
+
+/** A form proof's own session (testHarness.ts): no roster row, gone in TEST_TTL_MS. */
+export async function createTestSession(db: D1Database, email: string, role: Role, now = Date.now()): Promise<{ id: string; expiresAt: string }> {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  const id = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const expiresAt = new Date(now + TEST_TTL_MS).toISOString();
+  await db.batch([
+    db.prepare("DELETE FROM team_test_sessions WHERE expires_at <= ?").bind(new Date(now).toISOString()),
+    db.prepare("INSERT INTO team_test_sessions (id_hash, email, role, expires_at) VALUES (?, ?, ?, ?)").bind(await sessionKey(id), email, role, expiresAt),
+  ]);
+  return { id, expiresAt };
+}
+
+export async function testSessionMember(db: D1Database, id: string): Promise<{ email: string; role: Role } | null> {
+  return db
+    .prepare("SELECT email, role FROM team_test_sessions WHERE id_hash = ? AND expires_at > ?")
+    .bind(await sessionKey(id), new Date().toISOString())
+    .first<{ email: string; role: Role }>();
 }
 
 /** Housekeeping after a login: removed members and their audit lines go 12 months after removal; old codes, sessions and limits go too. */
