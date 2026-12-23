@@ -11,6 +11,7 @@ import { hydrate, practice } from "./lib/practice";
 import { OWN_STORAGE_NEEDED_WORDS, STORAGE_UNSURE_WORDS } from "./services/s3files";
 import { drainPracticeJobs } from "./services/github";
 import { log, safeError } from "./lib/log";
+import { pullBackQueued } from "./crons/buffer-sync";
 import { canonicalRedirect } from "./lib/canonical-host";
 import { auth } from "./routes/auth";
 import { studio, themeCss } from "./routes/studio";
@@ -162,7 +163,11 @@ export default {
         // Paused or leaving: no scheduled work at all, except that every run deletes a leaving studio's data once its date is reached.
         const state = await studioState(e.DB).catch(() => null);
         if (state?.deleteAt) await wipeIfDue(e);
-        if (state?.paused) return;
+        // Buffer posts on its own: what a paused studio had queued there comes back out, so nothing goes out while paused.
+        if (state?.paused) {
+          await pullBackQueued(e).catch(() => log.warn("paused.pull_back_failed"));
+          return;
+        }
         await runCron(e, controller.cron);
         await drainPracticeJobs(e);
       }),
