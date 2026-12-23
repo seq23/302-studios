@@ -17,6 +17,7 @@ import { fillWeek, type ExistingPost, type SmartFill } from "@worker/domain/sync
 import { weekBounds, type SchedulableClip } from "@worker/domain/slotting";
 import { DEFAULT_WEEKLY_CAPS, LAUNCH_SLOTS } from "@shared/constants";
 import { bufferSync } from "@worker/crons/buffer-sync";
+import { setStudioState } from "@worker/lib/studioState";
 import { resetFakeBuffer } from "@worker/services/buffer";
 import { saveConnection } from "@worker/lib/connections";
 import { sendEmail } from "@worker/services/email";
@@ -260,6 +261,33 @@ describe("Posting on switch (pausePosting)", () => {
     await call("PATCH", "/api/settings", { posting_on: true });
     await bufferSync(env, { force: true });
     expect(posts().find((p) => p.id === "pst_a")!.status).toBe("in_buffer");
+  });
+
+  it("a studio 302 pauses (or deletes) has what it queued in Buffer pulled back on the next scheduled run; nothing new is loaded", async () => {
+    env = makeEnv(undefined); // no pausePosting switch: the team pause works on every studio
+    resetFakeBuffer();
+    await saveConnection(env, "buffer", "good-key-000000", "ok", {});
+    await seedClips(2);
+    const soon = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+    raw.exec(`INSERT INTO posts (id, clip_id, platform, scheduled_at) VALUES ('pst_a', 'clp_0', 'tiktok', '${soon(180)}'), ('pst_now', 'clp_1', 'tiktok', '${soon(5)}')`);
+    await bufferSync(env, { force: true });
+    expect(posts().find((p) => p.id === "pst_a")!.status).toBe("in_buffer");
+    // A post due in five minutes that Buffer already holds (it may be sending right now).
+    raw.exec(`UPDATE posts SET status = 'in_buffer', buffer_post_id = 'buf_now' WHERE id = 'pst_now'`);
+
+    await setStudioState(env.DB, { paused: true });
+    const runs: Promise<unknown>[] = [];
+    const tick = { waitUntil: (p: Promise<unknown>) => void runs.push(p), passThroughOnException() {} } as unknown as ExecutionContext;
+    await worker.scheduled!({ cron: "0 * * * *", scheduledTime: Date.now(), noRetry() {} } as ScheduledController, env, tick);
+    await Promise.all(runs);
+    // Out of Buffer and back on the calendar in its slot; a post due within ten minutes may already be sending, so it stays.
+    expect(posts().find((p) => p.id === "pst_a")).toMatchObject({ status: "planned", buffer_post_id: null });
+    expect(posts().find((p) => p.id === "pst_now")!.status).toBe("in_buffer");
+    // Still paused: a second run loads nothing back into Buffer.
+    runs.length = 0;
+    await worker.scheduled!({ cron: "0 * * * *", scheduledTime: Date.now(), noRetry() {} } as ScheduledController, env, tick);
+    await Promise.all(runs);
+    expect(posts().find((p) => p.id === "pst_a")!.status).toBe("planned");
   });
 });
 

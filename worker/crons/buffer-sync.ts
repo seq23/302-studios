@@ -185,6 +185,27 @@ export async function fullVideoHandoff(env: Env, clipId: string): Promise<void> 
   log.info("fullvideo.handoff", {});
 }
 
+/**
+ * Everything waiting in Buffer comes back out to the calendar, keeping its slot: posting turned off in
+ * Settings, or the studio paused or leaving (302's team page; worker/index.ts runs this even while the
+ * rest of a paused studio's schedule is stopped, since Buffer posts on its own). Posts due in the next
+ * ten minutes stay, since Buffer may already be sending them.
+ */
+export async function pullBackQueued(env: Env, client?: BufferClient, now = nowIso()): Promise<number> {
+  const soon = new Date(Date.parse(now) + 10 * 60_000).toISOString();
+  const { results: queued } = await env.DB.prepare("SELECT id, buffer_post_id FROM posts WHERE status = 'in_buffer' AND scheduled_at > ?").bind(soon).all<{ id: string; buffer_post_id: string | null }>();
+  if (!queued.length) return 0;
+  const buffer = client ?? (await getBuffer(env));
+  let back = 0;
+  for (const p of queued) {
+    if (p.buffer_post_id) await buffer.deletePost(p.buffer_post_id);
+    await env.DB.prepare("UPDATE posts SET status = 'planned', buffer_post_id = NULL WHERE id = ?").bind(p.id).run();
+    back++;
+  }
+  if (back) log.info("sync.pulled_back", { n: back });
+  return back;
+}
+
 export async function bufferSync(env: Env, opts: { force?: boolean } = {}): Promise<void> {
   // Requests actually sent (checkKey is three: account, channels, plan limits), not client method calls: the
   // log undercounted by one per check until the Phase 0 live test (25 Sep 2026).
@@ -213,16 +234,7 @@ export async function bufferSync(env: Env, opts: { force?: boolean } = {}): Prom
   // waiting there comes back out to the calendar, keeping its slot. Posts due in the next ten
   // minutes stay, since Buffer may already be sending them; read-back below still records them.
   const paused = await postingPaused(env);
-  let pausedBack = 0;
-  if (paused) {
-    const soon = new Date(Date.parse(now) + 10 * 60_000).toISOString();
-    const { results: queued } = await env.DB.prepare("SELECT id, buffer_post_id FROM posts WHERE status = 'in_buffer' AND scheduled_at > ?").bind(soon).all<{ id: string; buffer_post_id: string | null }>();
-    for (const p of queued) {
-      if (p.buffer_post_id) await client.deletePost(p.buffer_post_id);
-      await env.DB.prepare("UPDATE posts SET status = 'planned', buffer_post_id = NULL WHERE id = ?").bind(p.id).run();
-      pausedBack++;
-    }
-  }
+  const pausedBack = paused ? await pullBackQueued(env, client, now) : 0;
 
   // 2. Buffer state
   const buf = await bufferState(env, client, !!opts.force);
