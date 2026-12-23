@@ -1,14 +1,18 @@
 // A studio's state as 302's team sets it from my302studio.com/team/studios (worker/routes/team.ts):
 // paused (every /api answer except the team's is a calm 423, and no scheduled work runs) and
-// leaving (paused, then on the delete date the daily run deletes every file in 302's storage and every
+// leaving (paused, then on the delete date the hourly run deletes every file in 302's storage and every
 // row in the studio's database: 302's promise that a client's data is deleted within 30 days of leaving).
 // The Worker, its empty database and the settings row recording the deletion stay (retire, never kill).
+import { isOwnerInbox } from "../../shared/testIdentity";
 import type { Env } from "../env";
+import { developerEmail } from "./auth";
 import { getSetting, setSetting } from "./db";
 import { log } from "./log";
 import type { Context, Next } from "hono";
 
-export const DELETE_DAYS = 30;
+/** The promise is "deleted within 30 days of leaving". The delete time is set two hours short of that: the hourly
+ * run reaches it within the hour, with an hour to spare for a run that fails and repeats. */
+export const DELETE_AFTER_MS = 30 * 86_400_000 - 2 * 3_600_000;
 export const PAUSED_WORDS = "This studio is paused. Contact 302 Studios to turn it back on.";
 const KEY = "team_state";
 
@@ -58,12 +62,13 @@ export interface WipeResult {
  * table except d1_migrations and the one settings row that records the deletion. A studio whose files
  * live in the client's OWN storage keeps those (they are the client's account, not 302's). Repeats
  * safely: a table that cannot be emptied yet (a reference) is tried again in the next pass, and what
- * is left is logged and retried by the next daily run.
+ * is left is logged and retried by the next hourly run.
  */
 export async function wipeIfDue(env: Env, now = new Date()): Promise<WipeResult> {
   const s = await studioState(env.DB, now.getTime());
   const out: WipeResult = { wiped: false, files: 0, tables: 0, leftTables: [] };
-  if (!s.deleteAt || s.deletedAt || now.getTime() < Date.parse(s.deleteAt)) return out;
+  // `!(>=)`, not `<`: a delete date that cannot be read compares false both ways and must delete nothing.
+  if (!s.deleteAt || s.deletedAt || !(now.getTime() >= Date.parse(s.deleteAt))) return out;
   if (env.FILES_PLACE !== "own") {
     let cursor: string | undefined;
     do {
@@ -133,10 +138,21 @@ const KEEP_TABLES = new Set(["d1_migrations", "schema_version"]);
 export const TEST_FILE_PREFIX = "TEST-";
 const TEST_FILE_GLOBS = [`${TEST_FILE_PREFIX}*`, "TEST[0-9]-*", "TEST[0-9][0-9]-*"];
 
+/** The claimed login, else the registry var. Read raw: a claim that cannot be read throws (nothing is reset),
+ * it never reads as "nobody owns this". */
+async function claimedOwner(env: Env): Promise<string> {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'owner_email'").first<{ value: string }>();
+  const claimed = row ? (JSON.parse(row.value) as string | null) : null;
+  return (claimed || env.OWNER_EMAIL || "").trim().toLowerCase();
+}
+
 /** Why this studio cannot go back to an unclaimed slot, or null when it can. Reads only. */
 export async function realUse(env: Env): Promise<string | null> {
   if (env.DEMO_MODE === "1") return "This is the sample studio: it has no owner to reset.";
   if (env.FILES_PLACE === "own") return "This studio keeps its files in the client's own storage; 302 cannot empty it.";
+  // A studio somebody else owns is theirs, used or not: they may have signed in this morning and uploaded nothing.
+  const owner = await claimedOwner(env);
+  if (owner && !isOwnerInbox(owner, developerEmail(env))) return "This studio has an owner who is not 302: it is theirs, so it is not reset.";
   const db = env.DB;
   const posted = (await db.prepare("SELECT COUNT(*) AS n FROM posts WHERE status IN ('posted', 'in_buffer')").first<{ n: number }>())?.n ?? 0;
   if (posted) return "This studio has posted (or queued) to a real account: it has been used for real.";
@@ -161,7 +177,8 @@ export interface ResetResult {
 /**
  * Back to a new, unclaimed slot (owner's ask 22 Dec 2026): a client studio used only for 302's own tests loses
  * its owner, sessions, invites, every row and every file in 302's storage, and gets the rows a new studio
- * starts with. Refused for the sample studio and for any studio with real use (realUse). The next owner
+ * starts with. Refused for the sample studio, for a
+ * studio owned by anyone but 302's developer inbox, and for any studio with real use (realUse). The next owner
  * claims it with a fresh invite (npm run studio:invite <slug>).
  */
 export async function resetUnclaimed(env: Env): Promise<ResetResult> {

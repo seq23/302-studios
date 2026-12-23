@@ -23,7 +23,7 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    then from `site/`: `npx wrangler secret put TEAM_ADMIN_KEY < ~/.config/302-studios/secrets/TEAM_ADMIN_KEY`; every studio
    gets it from `npm run studio:secrets <slug>`. Until then the list says "Not linked" and no button does anything.
    Pause: the client sees "This studio is paused" and nothing scheduled runs. Delete: paused now; on the date
-   (30 days on) the daily run deletes every file in 302's storage and every row in its database (worker/lib/studioState.ts);
+   (within 30 days) an hourly run deletes every file in 302's storage and every row in its database (worker/lib/studioState.ts);
    the empty Worker and database stay until `wrangler delete` by hand. Download: one JSON file with every table
    (no logins, codes or keys) and a link to every file.
 1. **Porch & Party Studio's own OpenRouter key** (AI writing; owner's word 22 Oct 2026). Creating

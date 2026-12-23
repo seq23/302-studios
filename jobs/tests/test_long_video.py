@@ -421,6 +421,20 @@ class FailuresHaveNamesAndPlainCauses(unittest.TestCase):
             with self.assertRaises(CM.DownloadFailed):
                 job.download_input("raw/x.mp4", tmp / "x.mp4")
 
+    def test_a_runner_refused_a_job_another_runner_holds_reports_nothing(self) -> None:
+        env = {"JOB_ID": "j", "JOB_NONCE": "n", "WORKER_URL": "https://w.test", "JOB_SHARED_SECRET": "s", "RUN_ID": "2"}
+        calls: list[str] = []
+
+        def refused(req, timeout=None):  # type: ignore[no-untyped-def]
+            calls.append(req.full_url.rsplit("/", 1)[1])
+            raise urllib.error.HTTPError(req.full_url, 409, "held", {}, None)  # type: ignore[arg-type]
+
+        main = mock.Mock()
+        with mock.patch.dict(CM.os.environ, env), mock.patch("urllib.request.urlopen", side_effect=refused), mock.patch.object(CM.time, "sleep"), contextlib.redirect_stdout(io.StringIO()):
+            CM.run(main)
+        self.assertEqual(calls, ["spec"])
+        main.assert_not_called()
+
     def test_a_worker_that_does_not_answer_is_the_named_class_the_nineteen_old_failures_lacked(self) -> None:
         job = CM.Job(id="j", nonce="n", worker_url="https://w.test", secret="s", run_id="")
         with mock.patch("urllib.request.urlopen", side_effect=TimeoutError()), mock.patch.object(CM.time, "sleep"):

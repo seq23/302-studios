@@ -239,6 +239,26 @@ describe("the other signed test routes", () => {
   });
 });
 
+describe("DEVELOPER_EMAIL unset or changed while a TEST session is live", () => {
+  it("signs the minted session and the emailed-code TEST session out, never unfenced", async () => {
+    const minted = await mint("owner");
+    await call("POST", "/team/admin/add", { email: TEST_MEMBER, role: "owner" }, minted);
+    const viaCode = await login(TEST_MEMBER);
+    for (const inbox of [undefined, "", "someone.else@example.test"]) {
+      const closed = { ...env(), DEVELOPER_EMAIL: inbox };
+      for (const cookie of [minted, viaCode]) {
+        const plan = await handleTeam(new Request("https://localhost/team/plan", { headers: { cookie } }), closed, docs, fetcher);
+        expect(plan.status, String(inbox)).not.toBe(200);
+        const add = await handleTeam(new Request("https://localhost/team/admin/add", { method: "POST", headers: { cookie, origin: "https://localhost", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ email: M1, role: "member" }).toString() }), closed, docs, fetcher);
+        expect(add.status, String(inbox)).not.toBe(200);
+      }
+    }
+    expect(members().map((m) => m.email)).not.toContain(M1);
+    // Put back, the same sessions work again and are still fenced.
+    for (const cookie of [minted, viaCode]) expect((await call("GET", "/team/plan", null, cookie)).status).toBe(200);
+  });
+});
+
 describe("the studio side", () => {
   const ask = async () => studioApp.request("https://studio2/api/team/test-session", { method: "POST", headers: await teamSign(KEY, "POST", "/api/team/test-session") }, studioEnv);
   const sessions = () => (studioDb.raw.prepare("SELECT COUNT(*) AS n FROM sessions").get() as { n: number }).n;
@@ -270,6 +290,14 @@ describe("the studio side", () => {
   it("is a 404 without the team signature", async () => {
     expect((await studioApp.request("https://studio2/api/team/test-session", { method: "POST" }, studioEnv)).status).toBe(404);
     expect(sessions()).toBe(0);
+  });
+  it("closes a live session when DEVELOPER_EMAIL is unset or changed, or the studio stops being TEST", async () => {
+    const { cookie } = (await (await ask()).json()) as { cookie: string };
+    const read = async (over: Partial<Env>) => (await studioApp.request("https://studio2/api/setup", { headers: { cookie } }, { ...studioEnv, ...over } as Env)).status;
+    expect(await read({})).toBe(200);
+    for (const over of [{ DEVELOPER_EMAIL: undefined }, { DEVELOPER_EMAIL: "someone.else@example.test" }, { APP_NAME: "Real Client Studio" }]) {
+      expect(await read(over as Partial<Env>), JSON.stringify(over)).toBe(403);
+    }
   });
   it("fences that session to the setup and connection forms", async () => {
     const { cookie } = (await (await ask()).json()) as { cookie: string };

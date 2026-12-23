@@ -126,6 +126,16 @@ describe("one runner per job", () => {
     expect(job("j3")).toMatchObject({ status: "running", run_id: "cf-backup" });
     expect((await spec("123456")).status).toBe(409);
     expect((await spec("cf-backup")).status).not.toBe(409);
+    const report = async (runId: string) => {
+      const body = JSON.stringify({ ok: false, safe_error: "the second runner stopped" });
+      const { timestamp, signature } = await signJobMessage("job-secret-0123456789", body);
+      return app.request("https://acme/api/jobs/j3/callback", { method: "POST", body, headers: { "x-job-timestamp": String(timestamp), "x-job-signature": signature, "x-job-nonce": "n3", "x-job-run-id": runId } }, env());
+    };
+    // The refused runner's report changes nothing; the holder's report is still taken.
+    expect((await report("123456")).status).toBe(409);
+    expect(job("j3")).toMatchObject({ status: "running", safe_error: null });
+    expect((await report("cf-backup")).status).toBe(200);
+    expect(job("j3")).toMatchObject({ status: "failed" });
   });
 });
 

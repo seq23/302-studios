@@ -89,9 +89,15 @@ interface Ctx {
 async function currentSession(c: Ctx): Promise<{ id: string; email: string; role: Role; test: boolean } | null> {
   const id = await verifySessionCookie(c.secret, readCookie(c.request, cookieName(c.local)));
   if (!id) return null;
-  const m = (await sessionMember(c.env.DB, id)) ?? (await testSessionMember(c.env.DB, id));
-  // Any session for a TEST identity is fenced (testHarness.ts testAllowed), however it was made.
-  return m ? { id, ...m, test: isTestIdentity(m.email, c.env.DEVELOPER_EMAIL) } : null;
+  const member = await sessionMember(c.env.DB, id);
+  const m = member ?? (await testSessionMember(c.env.DB, id));
+  if (!m) return null;
+  // Any session for a TEST identity is fenced (testHarness.ts testAllowed), however it was made. A proof's
+  // session, or a "+test-" address, that the current DEVELOPER_EMAIL no longer vouches for (unset or
+  // changed) cannot be fenced, so it is signed out, never let through as a real member.
+  const test = isTestIdentity(m.email, c.env.DEVELOPER_EMAIL);
+  if (!test && (!member || /\+test-[^@]*@/i.test(m.email))) return null;
+  return { id, ...m, test };
 }
 
 export async function handleTeam(request: Request, env: HandoverEnv, docs: TeamDocs, f: Fetcher = fetch): Promise<Response> {

@@ -239,7 +239,7 @@ async function onCheckout(env: StudioEnv, deps: Deps, s: Record<string, any>): P
 }
 
 const INSERT =
-  "INSERT OR IGNORE INTO trial_signups (created_at, business, email, promo_code, referrer_email, checkout_session, customer, subscription, setup_cents, source, setup_state, status, plan_discount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+  "INSERT OR IGNORE INTO trial_signups (created_at, business, email, promo_code, referrer_email, checkout_session, customer, subscription, setup_cents, source, setup_state, status, plan_discount, trial_end, paid_at_checkout) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 async function recordStart(db: D1Database, deps: Deps, s: Record<string, any>, business: string): Promise<void> {
   const email = cleanEmail(s.customer_details?.email ?? s.customer_email);
@@ -249,7 +249,7 @@ async function recordStart(db: D1Database, deps: Deps, s: Record<string, any>, b
   const referrer = tester ? cleanEmail(s.metadata?.referrer) : null;
   await db
     .prepare(INSERT)
-    .bind(new Date(deps.now()).toISOString(), business, email, promo, referrer, s.id, s.customer, s.subscription, tester ? TESTER_SETUP_CENTS : SETUP_CENTS, "start", "pending", "trialing", 0)
+    .bind(new Date(deps.now()).toISOString(), business, email, promo, referrer, s.id, s.customer, s.subscription, tester ? TESTER_SETUP_CENTS : SETUP_CENTS, "start", "pending", "trialing", 0, null, 0)
     .run();
 }
 
@@ -258,7 +258,7 @@ async function recordLink(env: StudioEnv, deps: Deps, s: Record<string, any>): P
   const l = await readLinkSignup(env, deps, s);
   await db
     .prepare(INSERT)
-    .bind(new Date(deps.now()).toISOString(), l.business, l.email, l.promo, l.referrer, s.id, s.customer, s.subscription, l.setupCents, "payment_link", l.setupState, l.status || "trialing", l.planDiscount ? 1 : 0)
+    .bind(new Date(deps.now()).toISOString(), l.business, l.email, l.promo, l.referrer, s.id, s.customer, s.subscription, l.setupCents, "payment_link", l.setupState, l.status || "trialing", l.planDiscount ? 1 : 0, l.trialEnd, l.paid ? 1 : 0)
     .run();
   const row = await db.prepare("SELECT id FROM trial_signups WHERE checkout_session = ?").bind(s.id).first<{ id: number }>();
   if (row) for (const why of l.flags) await addFlag(db, row.id, why);
@@ -300,30 +300,58 @@ interface Signup {
   trial_end: string | null;
   setup_cents: number;
   plan_discount?: number;
+  source?: string;
+  paid_at_checkout?: number;
 }
 
-function endLabel(s: Signup): string {
-  return dayLabel(s.trial_end ? Date.parse(s.trial_end) : Date.parse(s.created_at) + 14 * 86_400_000);
+/** When the trial ends. Our own /start checkout asks for 14 days; a Payment Link's trial is never guessed. */
+function trialEndOf(s: Signup): number | null {
+  if (s.trial_end) return Date.parse(s.trial_end);
+  return s.source === "payment_link" ? null : Date.parse(s.created_at) + 14 * 86_400_000;
 }
 
 export async function trialMail(env: TrialEnv, s: Signup, kind: "welcome" | "d7" | "d12"): Promise<Mail> {
-  const end = endLabel(s);
+  const at = trialEndOf(s);
+  const end = at === null ? "" : dayLabel(at);
+  const paid = !!s.paid_at_checkout;
   const tok = await manageToken(env, s.id);
   const cancel = tok ? `https://${MAILHOST}/start/manage?t=${encodeURIComponent(tok)}` : "";
   const total = dollars(s.setup_cents + MONTHLY_CENTS);
   // Say a number only when it is the one that will be charged: a discounted or hand-set sign-up gets no guess.
-  const money = !s.setup_cents
-    ? `Your card is charged on ${end} at the price shown at checkout, then monthly until you cancel.`
-    : s.plan_discount
-      ? `On ${end} we charge the ${dollars(s.setup_cents)} one-time setup fee plus your first month at the price shown at checkout, then monthly until you cancel.`
-      : `On ${end} we charge ${total} (${dollars(s.setup_cents)} one-time setup + ${dollars(MONTHLY_CENTS)} first month), then ${dollars(MONTHLY_CENTS)} every month until you cancel.`;
-  const cancelLine = cancel ? `Cancel online any time before ${end} and you pay nothing: ${cancel}` : `To cancel before ${end} and pay nothing, reply to this email.`;
+  const when = end ? `On ${end}` : "With your first monthly charge";
+  const money = paid
+    ? end
+      ? `Your card is charged again on ${end} at the price shown at checkout, then monthly until you cancel.`
+      : `Your card is then charged monthly at the price shown at checkout until you cancel.`
+    : !s.setup_cents
+      ? `Your card is charged ${end ? `on ${end} ` : ""}at the price shown at checkout, then monthly until you cancel.`
+      : s.plan_discount
+        ? `${when} we charge the ${dollars(s.setup_cents)} one-time setup fee plus your first month at the price shown at checkout, then monthly until you cancel.`
+        : `${when} we charge ${total} (${dollars(s.setup_cents)} one-time setup + ${dollars(MONTHLY_CENTS)} first month), then ${dollars(MONTHLY_CENTS)} every month until you cancel.`;
+  const stop = paid ? "you are not charged again" : "you pay nothing";
+  const cancelLine = !end
+    ? cancel
+      ? `To stop any further charge, cancel online: ${cancel}`
+      : "To stop any further charge, reply to this email."
+    : cancel
+      ? `Cancel online any time before ${end} and ${stop}: ${cancel}`
+      : `To cancel before ${end} so ${stop}, reply to this email.`;
+  // Money taken at checkout: nothing here may say free or uncharged. No trial end: no date and no day count.
+  const free = !paid && !!end;
   const opening = {
-    welcome: `Your free 14 days have started, and nothing has been charged. Your card is saved with Stripe.`,
-    d7: `Your free trial has 7 days left. Nothing has been charged so far.`,
-    d12: `Your free trial ends in 2 days, on ${end}. Nothing has been charged so far.`,
+    welcome: paid
+      ? "You are in. Your card was charged at checkout."
+      : free
+        ? "Your free 14 days have started, and nothing has been charged. Your card is saved with Stripe."
+        : "You are in. Your card is saved with Stripe.",
+    d7: paid ? "Your card was charged at checkout. The next charge is a week away." : "Your free trial has 7 days left. Nothing has been charged so far.",
+    d12: paid ? `Your card was charged at checkout. The next charge is in 2 days, on ${end}.` : `Your free trial ends in 2 days, on ${end}. Nothing has been charged so far.`,
   }[kind];
-  const subject = { welcome: "You are in: your free 14 days have started", d7: `7 days left of your free trial (ends ${end})`, d12: `Your free trial ends in 2 days (${end})` }[kind];
+  const subject = {
+    welcome: free ? "You are in: your free 14 days have started" : "You are in",
+    d7: paid ? `7 days until your next charge (${end})` : `7 days left of your free trial (ends ${end})`,
+    d12: paid ? `2 days until your next charge (${end})` : `Your free trial ends in 2 days (${end})`,
+  }[kind];
   const invite = kind === "welcome" ? "Your studio invite comes in a separate email as soon as your studio is built. Once you are in, you can add your logo in Settings.\n\n" : "";
   const text = `Hi ${s.business},\n\n${opening}\n\n${invite}${money}\n\n${cancelLine}\n\nCancelling pauses your studio. You have 30 days to download your files, then everything in it is deleted. You get a receipt by email when we charge.\n\nQuestions? Reply to this email.\n\n302 Studios`;
   const body = esc(text).replace(/(https:\/\/[^\s<]+)/, '<a href="$1">$1</a>').replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>");
@@ -332,7 +360,7 @@ export async function trialMail(env: TrialEnv, s: Signup, kind: "welcome" | "d7"
 
 async function sendConfirmation(env: TrialEnv, deps: Deps, id: number): Promise<void> {
   const db = env.DB!;
-  const s = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents, plan_discount FROM trial_signups WHERE id = ? AND setup_state <> 'not_ours'").bind(id).first<Signup>();
+  const s = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents, plan_discount, source, paid_at_checkout FROM trial_signups WHERE id = ? AND setup_state <> 'not_ours'").bind(id).first<Signup>();
   if (!s) return;
   // Claim first, so a replayed event never sends it twice; give the claim back if the send fails.
   const claim = await db.prepare("INSERT OR IGNORE INTO trial_reminders (signup_id, kind, sent_at) VALUES (?, 'welcome', ?)").bind(id, new Date(deps.now()).toISOString()).run();
@@ -352,12 +380,13 @@ export async function runReminders(env: TrialEnv, deps: Deps = realDeps): Promis
   const db = env.DB;
   if (!db) return { sent: 0, failed: 0 };
   const now = deps.now();
-  const { results } = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents, plan_discount FROM trial_signups WHERE status = 'trialing' AND setup_state <> 'not_ours'").all<Signup>();
+  const { results } = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents, plan_discount, source, paid_at_checkout FROM trial_signups WHERE status = 'trialing' AND setup_state <> 'not_ours'").all<Signup>();
   let sent = 0;
   let failed = 0;
   for (const s of results ?? []) {
-    const end = s.trial_end ? Date.parse(s.trial_end) : Date.parse(s.created_at) + 14 * 86_400_000;
-    if (!(end > now)) continue;
+    // No known end = no reminder: "7 days left" would be a guess.
+    const end = trialEndOf(s);
+    if (end === null || !(end > now)) continue;
     const days = Math.floor((now - Date.parse(s.created_at)) / 86_400_000);
     const kind = days >= 12 ? "d12" : days >= 7 ? "d7" : null;
     if (!kind) continue;

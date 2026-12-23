@@ -17,6 +17,10 @@ export interface LinkSignup {
   setupState: "pending" | "manual" | "not_ours";
   planDiscount: boolean;
   status: string;
+  /** The subscription's own trial end; null = it has none, so no date is ever shown. */
+  trialEnd: string | null;
+  /** Stripe took money at checkout: nothing we send may call it free or uncharged. */
+  paid: boolean;
   flags: string[];
 }
 
@@ -56,7 +60,9 @@ export async function readLinkSignup(env: TrialEnv, deps: Deps, s: Record<string
   const flags: string[] = name.fromEmail ? ["business name taken from the email: check it with Edit brand"] : [];
   const sub = await stripeCall(env, deps, "GET", `/v1/subscriptions/${s.subscription}`, { "expand[0]": "discounts", "expand[1]": "latest_invoice.discounts" });
   const status = String(sub.status ?? "");
-  const base = { business: name.business, email, status, flags };
+  const trialEnd = typeof sub.trial_end === "number" ? new Date(sub.trial_end * 1000).toISOString() : null;
+  const paid = typeof s.amount_total === "number" && s.amount_total > 0;
+  const base = { business: name.business, email, status, trialEnd, paid, flags };
   const items: any[] = sub.items?.data ?? [];
   const price = items[0]?.price;
   if (items.length !== 1 || price?.unit_amount !== MONTHLY_CENTS || price?.currency !== "usd" || price?.recurring?.interval !== "month" || (price.recurring.interval_count ?? 1) !== 1 || (items[0]?.quantity ?? 1) !== 1) {
@@ -82,7 +88,7 @@ export async function readLinkSignup(env: TrialEnv, deps: Deps, s: Record<string
   }
   const planDiscount = found.length > 0;
   // Something paid at checkout means the link charges more than the trial plan (a setup fee, say): never add a second one.
-  if (typeof s.amount_total === "number" && s.amount_total > 0) {
+  if (paid) {
     flags.push("money was taken at checkout: no setup fee added, check what the Payment Link charges");
     return { ...base, promo, referrer, setupCents: 0, setupState: "manual", planDiscount };
   }

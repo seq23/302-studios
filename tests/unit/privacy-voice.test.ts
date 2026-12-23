@@ -27,3 +27,31 @@ describe("the privacy page tells the truth about voice, photos and the sample st
     expect(page).toMatch(/GitHub lends us a temporary computer/);
   });
 });
+
+describe("302's own home page", () => {
+  const read = (f: string) => readFileSync(`site/public/${f}`, "utf8");
+
+  it("How it works and the FAQ both say AI makes voice overs, hers only if she records one (panel legal floor 3)", () => {
+    const html = read("index.html");
+    const how = html.slice(html.indexOf("How does it work?"), html.indexOf('id="does"'));
+    const faq = [...html.matchAll(/<details><summary><h3>Who handles my footage\?<\/h3><\/summary><p>(.*?)<\/p><\/details>/g)].map((m) => m[1]);
+    const ld = JSON.parse(/<script type="application\/ld\+json">(\{[^\n]*"FAQPage"[^\n]*\})<\/script>/.exec(html)![1]!) as { mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }> };
+    const answer = ld.mainEntity.find((q) => q.name === "Who handles my footage?")!.acceptedAnswer.text;
+    expect(faq).toEqual([answer]);
+    for (const part of [how, answer]) {
+      expect(part).toContain("AI");
+      expect(part).toMatch(/makes? (a )?voice over/);
+      expect(part).toContain("from a sample of your own voice, only if you record one");
+    }
+  });
+
+  it("every rule in the stylesheet closes, so none is silently dropped", () => {
+    let depth = 0;
+    for (const ch of read("style.css").replace(/\/\*[\s\S]*?\*\//g, "")) {
+      if (ch === "{") depth++;
+      if (ch === "}") depth--;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    }
+    expect(depth).toBe(0);
+  });
+});

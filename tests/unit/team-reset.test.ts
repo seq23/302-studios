@@ -24,7 +24,7 @@ let env: Env;
 beforeEach(async () => {
   db = sqliteD1();
   r2 = memoryR2();
-  env = { DB: db.DB, FILES: r2.FILES, STUDIO_SLUG: "acme" } as unknown as Env;
+  env = { DB: db.DB, FILES: r2.FILES, STUDIO_SLUG: "acme", DEVELOPER_EMAIL: "dev@example.test" } as unknown as Env;
   // A 302 test run: an owner signed in, a TEST- upload with a clip, an email sent, settings changed, paused once.
   db.raw.exec(`
     INSERT INTO users (id, email, role, last_login_at) VALUES ('u1', 'owner@example.test', 'owner', '2026-12-22T10:00:00.000Z');
@@ -56,7 +56,25 @@ describe("reset to unclaimed", () => {
     const fresh = sqliteD1().raw.prepare("SELECT key, value FROM settings ORDER BY key").all() as { key: string; value: string }[];
     expect(fresh.map((x) => [x.key, x.value])).toEqual([...FRESH_SETTINGS].sort((a, b) => a[0].localeCompare(b[0])));
   });
+  const claim = (email: string) => void db.raw.prepare("INSERT INTO settings (key, value) VALUES ('owner_email', ?)").run(JSON.stringify(email));
+  it.each(["dev@example.test", "dev+studio1@example.test"])("still resets a studio 302 claimed itself for testing (%s)", async (email) => {
+    claim(email);
+    expect(await resetUnclaimed(env)).toMatchObject({ ok: true, files: 2 });
+    expect(contents(db)).toEqual(contents(sqliteD1()));
+  });
+  it("never resets when the claim cannot be read", async () => {
+    db.raw.exec("INSERT INTO settings (key, value) VALUES ('owner_email', 'not json')");
+    const before = contents(db);
+    await expect(resetUnclaimed(env)).rejects.toThrow();
+    expect(contents(db)).toEqual(before);
+    expect((await r2.FILES.list({})).objects).toHaveLength(2);
+  });
+  const theirs = /owner who is not 302/;
   const refused: [string, () => void | Promise<void>, RegExp][] = [
+    ["a client who claimed it and has uploaded nothing", () => void (db.raw.exec("DELETE FROM assets"), claim("client@example.test")), theirs],
+    ["a client who only recorded their voice", () => void (db.raw.exec("DELETE FROM assets; UPDATE voice SET sample_r2_key = 'voice/sample.webm'"), claim("client@example.test")), theirs],
+    ["a studio handed to a client by its OWNER_EMAIL secret", () => void ((env as { OWNER_EMAIL?: string }).OWNER_EMAIL = "client@example.test"), theirs],
+    ["a claimed studio when the developer address is not set", () => void (delete (env as { DEVELOPER_EMAIL?: string }).DEVELOPER_EMAIL, claim("dev@example.test")), theirs],
     ["the sample studio", () => void ((env as { DEMO_MODE?: string }).DEMO_MODE = "1"), /sample studio/],
     ["a studio on the client's own storage", () => void ((env as { FILES_PLACE?: string }).FILES_PLACE = "own"), /own storage/],
     ["a client's own upload", () => void db.raw.exec("INSERT INTO assets (id, dump_id, file_name, mime_type, r2_key) VALUES ('a2', 'd1', 'my-talk.mp4', 'video/mp4', 'k')"), /not 302 test files/],
@@ -76,4 +94,24 @@ describe("reset to unclaimed", () => {
       expect((await r2.FILES.list({})).objects).toHaveLength(2);
     });
   }
+});
+
+describe("reset when storage or the database fails", () => {
+  const down = async () => {
+    throw new Error("unavailable");
+  };
+  it.each(["list", "delete"] as const)("a failed files %s is never ok, keeps every row, and a rerun finishes", async (op) => {
+    const before = contents(db);
+    await expect(resetUnclaimed({ ...env, FILES: { ...r2.FILES, [op]: down } as unknown as R2Bucket })).rejects.toThrow("unavailable");
+    expect(contents(db)).toEqual(before);
+    expect(await resetUnclaimed(env)).toMatchObject({ ok: true, files: 2 });
+    expect(contents(db)).toEqual(contents(sqliteD1()));
+  });
+  it("a table that will not empty is never ok, and a rerun finishes", async () => {
+    db.raw.exec("CREATE TRIGGER stuck BEFORE DELETE ON emails_sent BEGIN SELECT RAISE(ABORT, 'unavailable'); END");
+    expect(await resetUnclaimed(env)).toMatchObject({ ok: false, leftTables: ["emails_sent"] });
+    db.raw.exec("DROP TRIGGER stuck");
+    expect(await resetUnclaimed(env)).toMatchObject({ ok: true, leftTables: [] });
+    expect(contents(db)).toEqual(contents(sqliteD1()));
+  });
 });
