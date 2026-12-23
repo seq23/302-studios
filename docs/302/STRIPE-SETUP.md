@@ -6,6 +6,8 @@ with one key. Opening sign-up is one switch.
 Terms of the offer (price set 22 Dec 2026: "$500 flat and $50 per month"): 14 days free with a card on file; on day 15
 $500 setup + $50 first month ($550), then $50 a month until cancelled. A tester's code makes setup $250 (first charge $300).
 10 referred customers who each pay 2 full months earn a tester a free year (counted on the Studios page; the grant is by hand).
+**The flip waits only for Stripe's account (302 Digital Advisory LLC) being live and Sequoia added to it.** No lawyer read and no
+written partner agreement: her ruling 22 Dec 2026, "we will not use a lawyer for anything here... this is a handshake deal".
 
 ## 1. Make the key (Will's Stripe account, 302 Digital Advisory LLC)
 
@@ -78,7 +80,7 @@ the customer, then end the trial early on the subscription and confirm ONE invoi
 back to `"0"`, run the command again with the **live** key and publish the new ids.
 
 1. Set `TRIAL_SIGNUP_ENABLED` to `"1"` and deploy. Open `/start`: it must show "Start my free 14 days", not the waitlist.
-2. Put the trial terms (`TERMS-TRIAL-DRAFT.md`) into `site/public/terms.html`, and add Stripe to the privacy page "Who else
+2. Replace the live terms with the trial terms (`TERMS-TRIAL-DRAFT.md`) (`site/public/terms.html`), and add Stripe to the privacy page "Who else
    handles it" (`site/public/privacy.html`; deliberately not there while sign-up is off).
 3. Change the `join-the-signup-waitlist` journey in `journeys.json` to walk the open page (never press the pay button).
 4. Home page link to `/start`, add `/start` to `site/public/sitemap.xml`, then Search Console + Bing/IndexNow
