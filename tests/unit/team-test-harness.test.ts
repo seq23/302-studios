@@ -258,6 +258,15 @@ describe("the studio side", () => {
     }
     expect(sessions()).toBe(0);
   });
+  it("signs an unclaimed TEST studio in as the developer, and leaves it unclaimed", async () => {
+    studioEnv = { ...studioEnv, APP_NAME: "TEST Studio Hand-over", OWNER_EMAIL: "", STUDIO_SLUG: "studio2" } as Env;
+    const r = await ask();
+    expect(r.status).toBe(200);
+    const owner = studioDb.raw.prepare("SELECT value FROM settings WHERE key = 'owner_email'").get() as { value: string } | undefined;
+    expect(owner?.value ?? null).toBeNull();
+    studioEnv = { ...studioEnv, APP_NAME: "Real Client Studio" } as Env;
+    expect((await ask()).status).toBe(409);
+  });
   it("is a 404 without the team signature", async () => {
     expect((await studioApp.request("https://studio2/api/team/test-session", { method: "POST" }, studioEnv)).status).toBe(404);
     expect(sessions()).toBe(0);
