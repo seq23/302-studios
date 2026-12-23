@@ -28,6 +28,8 @@ export interface TrialEnv extends TeamEnv {
   STRIPE_PRICE_MONTHLY?: string;
   STRIPE_PRICE_SETUP?: string;
   STRIPE_TESTER_COUPON?: string;
+  /** The customer portal settings scripts/stripe-setup.mjs made. Unset = the account's own default settings. */
+  STRIPE_PORTAL_CONFIG?: string;
   /** "1" opens sign-up. Anything else (default "0") shows the waitlist and can charge nobody. */
   TRIAL_SIGNUP_ENABLED?: string;
 }
@@ -195,7 +197,9 @@ export async function createCheckout(env: TrialEnv, deps: Deps, s: SessionIn): P
 }
 
 export async function portalUrl(env: TrialEnv, deps: Deps, customer: string, returnUrl: string): Promise<string> {
-  const r = await stripeCall<{ url?: string }>(env, deps, "POST", "/v1/billing_portal/sessions", { customer, return_url: returnUrl });
+  // Settings made by the API are never the account's default, so they are named here.
+  const configuration = real(env.STRIPE_PORTAL_CONFIG, /^bpc_\w+$/) ? env.STRIPE_PORTAL_CONFIG : "";
+  const r = await stripeCall<{ url?: string }>(env, deps, "POST", "/v1/billing_portal/sessions", { customer, return_url: returnUrl, ...(configuration ? { configuration } : {}) });
   if (typeof r.url !== "string" || !r.url.startsWith("https://billing.stripe.com/")) throw new StripeError(502, "no_url");
   return r.url;
 }
