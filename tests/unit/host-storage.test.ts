@@ -414,9 +414,14 @@ describe("her own bucket stays safe", () => {
     expect(await hers.head("photos/her-wedding.jpg")).not.toBeNull();
     expect(await old.head("raw/d/before")).not.toBeNull();
     expect((await files.get("raw/d/before"))!.size).toBe(20);
-    expect(await mayClear(files, "raw/d/before")).toBe(false);
-    expect(await mayClear(files, "raw/d/a")).toBe(true);
     const h = await harness({ FILES_PLACE: "own" });
+    expect(await mayClear(files, "raw/d/before", h.env.DB)).toBe(false);
+    expect(await mayClear(files, "raw/d/a", h.env.DB)).toBe(true);
+    // A bucket that does not answer (hers, the host's or one from before) is unknown: nothing is cleared.
+    const down = { head: () => Promise.reject(new Error("down")) } as unknown as R2Bucket;
+    for (const o of [{ write: down, host, readOnly: [] }, { write: hers, host: down, readOnly: [] }, { write: hers, host, readOnly: [down] }]) {
+      expect(await mayClear(new StudioFiles({ own: true, ...o }) as unknown as R2Bucket, "raw/d/gone", h.env.DB)).toBe(false);
+    }
     const r = await measureStorage({ ...h.env, FILES: files });
     expect(r.listed).toBe(10 + 20);
   });
