@@ -14,9 +14,9 @@
 import type { TeamEnv } from "../team/mail";
 
 export const TRIAL_DAYS = 14;
-export const MONTHLY_CENTS = 9900;
-export const SETUP_CENTS = 15000;
-export const TESTER_SETUP_CENTS = 7500;
+export const MONTHLY_CENTS = 5000;
+export const SETUP_CENTS = 50000;
+export const TESTER_SETUP_CENTS = 25000;
 export const WEBHOOK_TOLERANCE_S = 300;
 export const TZ = "America/Chicago";
 
@@ -138,7 +138,7 @@ export async function checkPromo(env: TrialEnv, deps: Deps, raw: string): Promis
 }
 
 // ---------- prices ----------
-/** The page promises $99 and $150. Refuse to open a checkout whose Stripe prices are not those. */
+/** The page promises $50 a month and $500 setup. Refuse to open a checkout whose Stripe prices are not those. */
 export async function pricesMatch(env: TrialEnv, deps: Deps): Promise<boolean> {
   try {
     const [m, s] = await Promise.all([stripeCall(env, deps, "GET", `/v1/prices/${env.STRIPE_PRICE_MONTHLY}`), stripeCall(env, deps, "GET", `/v1/prices/${env.STRIPE_PRICE_SETUP}`)]);
