@@ -330,6 +330,19 @@ describe("the signed registry", () => {
     const page = await (await team("GET", "/team/studios", { cookie: await login() })).text();
     expect(page).toContain(STOPS.DEPLOY_FAILED);
     expect(page).not.toMatch(/chip st-live/);
+    expect(page).not.toContain("Cause:");
+  });
+  it("a failed report's cause and run show on the status page; a key-shaped string and a foreign link do not", async () => {
+    const run = "https://github.com/seq23/302-studios/actions/runs/123456";
+    await registry("POST", "/api/team/registry/studio1/status", { state: "failed", step: "deploy", stop: "DEPLOY_FAILED", cause: `Authentication error [code: 10000] token ${"k".repeat(40)} <b>`, run_url: run });
+    let page = await (await team("GET", "/team/studios", { cookie: await login() })).text();
+    expect(page).toContain("Cause: <code>Authentication error [code: 10000] token [hidden] &lt;b&gt;</code>");
+    expect(page).toContain(`href="${run}"`);
+    expect(page).not.toContain("k".repeat(40));
+    await registry("POST", "/api/team/registry/studio1/status", { state: "failed", step: "deploy", stop: "DEPLOY_FAILED", run_url: "https://evil.example/actions/runs/1" });
+    page = await (await team("GET", "/team/studios", { cookie: await login() })).text();
+    expect(page).not.toContain("Cause:");
+    expect(page).not.toContain("evil.example");
   });
   it("invite: mails the owner from D1 with the studio's own link, then the row is final", async () => {
     await registry("POST", "/api/team/registry/studio1/status", { state: "live", d1_id: D1ID });
@@ -523,8 +536,9 @@ describe("deploy and provision jobs", () => {
   });
   it("a failed step is reported with its step name so the row says where it stopped", async () => {
     const { calls, fetcher } = fakeSite(stdRows);
-    await provision("studio5", { env: fullEnv, fetcher, root: mkdtempSync(path.join(tmpdir(), "p-")), say() {}, createFn: async (_s: string, o: { onStep: (s: string) => Promise<void> }) => { await o.onStep("deploy"); throw new Error("x"); } });
-    expect(JSON.parse(calls.at(-1)!.body)).toMatchObject({ state: "failed", step: "deploy", stop: "DEPLOY_FAILED" });
+    const onActions = { ...fullEnv, GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "seq23/302-studios", GITHUB_RUN_ID: "42" };
+    await provision("studio5", { env: onActions, fetcher, root: mkdtempSync(path.join(tmpdir(), "p-")), say() {}, createFn: async (_s: string, o: { onStep: (s: string) => Promise<void> }) => { await o.onStep("deploy"); throw new Error("Authentication error\n[code: 10000]"); } });
+    expect(JSON.parse(calls.at(-1)!.body)).toMatchObject({ state: "failed", step: "deploy", stop: "DEPLOY_FAILED", cause: "Authentication error [code: 10000]", run_url: "https://github.com/seq23/302-studios/actions/runs/42" });
   });
   it("provision: each failing step reports its own named stop, and never live", async () => {
     for (const [step, stop] of [["storage", "STORAGE_FAILED"], ["deploy", "DEPLOY_FAILED"], ["secrets", "SECRETS_FAILED"], ["checking", "CHECK_FAILED"]]) {

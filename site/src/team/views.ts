@@ -179,7 +179,7 @@ function handoverRows(hs: Handover[], at: number, refs: ReferralRow[], connected
       const chip = h.status === "failed" ? "Stopped" : h.status === "invited" ? "Invited" : h.status === "live" ? (h.stop ? "Live, not invited" : "Live") : stale ? "Stalled" : "Creating";
       const line =
         h.status === "failed" || (h.status === "live" && h.stop)
-          ? `<p class="sub err">${esc(STOPS[h.stop ?? ""] ?? STOPS.UNEXPECTED)}</p>`
+          ? `<p class="sub err">${esc(STOPS[h.stop ?? ""] ?? STOPS.UNEXPECTED)}</p>${h.stop_cause ? `<p class="sub">Cause: <code>${esc(h.stop_cause)}</code></p>` : ""}${h.stop_run_url ? `<p class="sub"><a href="${esc(h.stop_run_url)}" rel="noopener" target="_blank">Open the setup run</a></p>` : ""}`
           : stale
             ? `<p class="sub err">The setup has not moved for a while. Start it again.</p>`
             : h.status === "invited"

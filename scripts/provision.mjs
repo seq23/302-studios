@@ -35,8 +35,9 @@ export async function provision(slug, { env = process.env, root = ROOT, fetcher 
     const rows = await fetchPrivateRegistry({ key, fetcher });
     writePrivateEntries(root, rows, { only: slug, env, say });
   } catch (e) {
-    say(`NAMED STOP REGISTRY_UNREADABLE: ${String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 120)}`);
-    await report(env, slug, { state: "failed", stop: "REGISTRY_UNREADABLE" }, fetcher, say);
+    const cause = String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 120);
+    say(`NAMED STOP REGISTRY_UNREADABLE: ${cause}`);
+    await report(env, slug, { state: "failed", stop: "REGISTRY_UNREADABLE", cause, run_url: runUrlOf(env) }, fetcher, say);
     return { ok: false, stop: "REGISTRY_UNREADABLE" };
   }
   let step = "starting";
@@ -53,8 +54,10 @@ export async function provision(slug, { env = process.env, root = ROOT, fetcher 
     });
   } catch (e) {
     const stop = STOP_FOR_STEP[step] ?? "UNEXPECTED";
-    say(`NAMED STOP ${stop} (step ${step}): ${String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 160)}`);
-    await report(env, slug, { state: "failed", step: step in STOP_FOR_STEP ? step : undefined, stop }, fetcher, say);
+    const cause = String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 160);
+    say(`NAMED STOP ${stop} (step ${step}): ${cause}`);
+    // The same line the public log prints goes to the status page, with the run to read.
+    await report(env, slug, { state: "failed", step: step in STOP_FOR_STEP ? step : undefined, stop, cause, run_url: runUrlOf(env) }, fetcher, say);
     return { ok: false, stop };
   }
   if (!result?.link) {
@@ -79,6 +82,9 @@ export async function provision(slug, { env = process.env, root = ROOT, fetcher 
   say(`${slug}: live and invited`);
   return { ok: true, stop: null };
 }
+
+/** This run's page on GitHub, from the variables Actions sets; undefined off Actions. */
+export const runUrlOf = (env) => (env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined);
 
 async function report(env, slug, body, fetcher, say) {
   try {
