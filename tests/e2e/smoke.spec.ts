@@ -258,10 +258,12 @@ test.describe("guard rails", () => {
       await page.goto("/dump");
       await page.locator("[data-more-options] > summary").click(); // new is picked for her; this opens the cutting choices
       await page.locator('input[type="file"]').setInputFiles({ name: "same.mp4", mimeType: "video/mp4", buffer: bytes });
-      await expect(page.getByText(/Uploaded|Failed/)).toBeVisible({ timeout: 20_000 });
-      return page.getByText("Uploaded").isVisible();
+      // Exact words: the refusal under a failed file itself says "You already uploaded…".
+      await expect(page.getByText(/^(Uploaded|Failed)$/)).toBeVisible({ timeout: 20_000 });
+      return page.getByText("Uploaded", { exact: true }).isVisible();
     };
     expect(await upload()).toBe(true);
     expect(await upload()).toBe(false);
+    await expect(page.locator("[data-upload-error]")).toContainText("You already uploaded this exact video before.");
   });
 });

@@ -68,7 +68,10 @@ async function homeNotice(page: Page, key: string) {
 async function connectYouTube(page: Page) {
   await page.goto("/settings/connections");
   const card = page.locator("[data-youtube-direct]");
-  await expect(card.getByText("Google then shows “Google hasn't verified this app”")).toBeVisible();
+  // The warning shows only while Google reviews the app, and the button to tap names this studio's own address.
+  const warning = card.locator("[data-unverified-note]");
+  await expect(warning).toContainText("If Google shows “Google hasn't verified this app”");
+  await expect(warning).toContainText(`Go to ${new URL(page.url()).hostname} (unsafe)`);
   await card.getByRole("link", { name: "Connect YouTube (full videos)" }).click();
   await expect(page.getByText("YouTube connected. Your full videos now upload straight to your channel")).toBeVisible();
   await expect(card.getByText(/Connected · Practice channel/)).toBeVisible();
