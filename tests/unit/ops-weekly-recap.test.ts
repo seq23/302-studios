@@ -61,6 +61,31 @@ describe("signed weekly recap", () => {
     expect(await r.json()).toMatchObject({ ok: true, sent: true });
     expect(db.raw.prepare("SELECT to_email FROM emails_sent WHERE kind = 'weekly_recap'").all()).toEqual([{ to_email: "claimed@example.com" }]);
   });
+  const oneClipWaiting = () =>
+    db.raw.exec(`INSERT INTO dumps (id, door, notes, status) VALUES ('dmp_n', 'new', '', 'ready');
+      INSERT INTO assets (id, dump_id, file_name, mime_type, r2_key, upload_status) VALUES ('ast_n', 'dmp_n', 'TEST-n.mp4', 'video/mp4', 'raw/dmp_n/a', 'uploaded');
+      INSERT INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, r2_key, status) VALUES ('clp_n', 'ast_n', 'dmp_n', 0, 5, 'montage', 'clips/dmp_n/k.mp4', 'approved');`);
+  it("nobody to send to (unclaimed studio): says it was not sent (was sent: true with no email at all)", async () => {
+    env = { ...env, OWNER_EMAIL: undefined } as unknown as Env;
+    oneClipWaiting();
+    const r = await post(sign("{}"));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ ok: true, sent: false, reason: "no_recipient" });
+    expect(sent().n).toBe(0);
+  });
+  it("a refused send answers an error, never sent", async () => {
+    const EMAIL = { send: async () => Promise.reject(new Error("TEST refusal")) };
+    env = { ...env, FAKE_SERVICES: "0", EMAIL, STUDIO_EMAIL_ADDRESS: "login@studio.example" } as unknown as Env;
+    oneClipWaiting();
+    const r = await post(sign("{}"));
+    expect(r.status).toBe(502);
+    expect(await r.json()).toMatchObject({ ok: false, sent: false, reason: "send_failed" });
+  });
+  it("a practice record (no email account at all) is not a send", async () => {
+    env = { ...env, FAKE_SERVICES: "0", PRACTICE: ["resend"] } as unknown as Env;
+    oneClipWaiting();
+    expect(await (await post(sign("{}"))).json()).toMatchObject({ sent: false, reason: "practice" });
+  });
   it("a studio with the recap switched off sends nothing", async () => {
     await setSetting(env.DB, "features", { voice: true, deeper_research: false, weekly_recap: false, help_ask: false });
     expect(await (await post(sign("{}"))).json()).toMatchObject({ sent: false, reason: "switched_off" });

@@ -93,7 +93,8 @@ ops.post("/weekly-recap", async (c) => {
   // On demand it goes out now, even on a studio that digests its emails (the Monday lane still queues).
   const r = await weeklyRecap(c.env, { sendNow: true });
   await recordEvent(c.env.DB, "weekly.ops_recap", null, r, OPS_ACTOR);
-  return c.json({ ok: true, ...r });
+  // A refused send is an error status, so `studio.mjs weekly-recap` exits non-zero.
+  return c.json({ ok: true, ...r }, r.reason === "send_failed" ? 502 : 200);
 });
 
 ops.post("/rewrite-words", async (c) => {
