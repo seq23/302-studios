@@ -21,7 +21,8 @@ const WEBHOOK_MAX_BYTES = 256 * 1024;
 const FORM_MAX_BYTES = 4096;
 
 const HEADERS: Record<string, string> = {
-  "Content-Security-Policy": "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self' https://checkout.stripe.com; base-uri 'none'; frame-ancestors 'none'",
+  // Cloudflare injects its Web Analytics beacon into the page; it reports to this host (/cdn-cgi/rum) or to cloudflareinsights.com.
+  "Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; img-src 'self'; form-action 'self' https://checkout.stripe.com; base-uri 'none'; frame-ancestors 'none'",
   "Cache-Control": "no-store",
   "Strict-Transport-Security": "max-age=31536000",
   "X-Content-Type-Options": "nosniff",
