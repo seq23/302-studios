@@ -1,8 +1,7 @@
-# Trial terms: DRAFT (not live; no lawyer read, her ruling 22 Dec 2026)
+# Trial terms: the source list (no lawyer read, her ruling 22 Dec 2026)
 
-Nothing here is on the live site. It lists what the sign-up page and emails already promise, so the terms carry the same words the
-code prints (`site/src/trial/pages.ts`, `app.ts` `trialMail`), and the panel's Legal floor
-(`~/Work/tasks/302-launch-offer-panel.md`). The live `terms.html` is not changed by this build.
+Items 1 to 8 are in `site/public/terms.html` as of the opening-day change. They carry the same words the code prints
+(`site/src/trial/pages.ts`, `app.ts` `trialMail`) and the panel's Legal floor (`~/Work/tasks/302-launch-offer-panel.md`).
 
 1. **Offer.** Free for 14 days with a card on file. The page prints the real end date, e.g. "Free until 6 Jan. On 6 Jan we charge
    $550 ($500 one-time setup + $50 first month), then $50 every month until you cancel." Button: "Start my free 14 days".

@@ -241,9 +241,9 @@ describe("the webhook", () => {
 });
 
 describe("closed means a waitlist, and nothing can charge", () => {
-  it("the shipped config has the switch at 0, Stripe-shaped ids (from scripts/stripe-setup.mjs) and no secret", () => {
+  it("the shipped config has the switch at 1, Stripe-shaped ids (from scripts/stripe-setup.mjs) and no secret", () => {
     const w = readFileSync(path.resolve(__dirname, "../../site/wrangler.jsonc"), "utf8");
-    expect(w).toMatch(/"TRIAL_SIGNUP_ENABLED":\s*"0"/);
+    expect(w).toMatch(/"TRIAL_SIGNUP_ENABLED":\s*"1"/);
     expect(w).toMatch(/"STRIPE_PRICE_MONTHLY":\s*"price_[A-Za-z0-9]+"/);
     expect(w).toMatch(/"STRIPE_PRICE_SETUP":\s*"price_[A-Za-z0-9]+"/);
     expect(w).toMatch(/"STRIPE_TESTER_COUPON":\s*"302_TESTER_HALF"/);

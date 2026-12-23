@@ -555,7 +555,7 @@ describe("the Stripe setup script", () => {
     await a.run();
     for (const [name, value] of a.written) vars.write(name, value);
     for (const [name, value] of a.written) expect(vars.read(name)).toBe(value);
-    expect(readFileSync(file, "utf8")).toContain('"TRIAL_SIGNUP_ENABLED": "0"');
+    expect(readFileSync(file, "utf8")).toContain('"TRIAL_SIGNUP_ENABLED": "1"');
     expect(() => vars.write("STRIPE_PRICE_MONTHLY", 'x", "TRIAL_SIGNUP_ENABLED": "1')).toThrow();
   });
   it("the doc lists every permission the key needs", () => {

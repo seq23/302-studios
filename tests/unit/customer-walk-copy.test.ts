@@ -45,9 +45,11 @@ describe("the public pages give a visitor a next step", () => {
   });
 
   it("each mail button shows the address too, for a phone with no mail app set up", () => {
-    const buttons = [...home.matchAll(/<a class="btn" href="mailto:[^"]+">[^<]*<\/a><\/p>\s*(<p[^>]*>.*?<\/p>)?/g)];
-    expect(buttons.length).toBeGreaterThan(0);
-    for (const b of buttons) expect(b[1] ?? "").toContain(">info@my302studio.com</a>");
+    // Sign-up is open: the buttons go to /start and "Ask for a studio" is a text link beside the written address.
+    const asks = [...home.matchAll(/<p[^>]*>(?:(?!<\/p>).)*?<a[^>]* href="mailto:[^"]*subject=[^"]*"[^>]*>(?:(?!<\/p>).)*<\/p>(?:\s*<p[^>]*>(?:(?!<\/p>).)*<\/p>)?/g)];
+    expect(asks.length).toBeGreaterThan(0);
+    for (const a of asks) expect(a[0]).toContain(">info@my302studio.com</a>");
+    expect([...home.matchAll(/<a class="btn" href="\/start">/g)]).toHaveLength(2);
   });
 
   it("the closed sign-up page and its thank-you both lead to what she would get", () => {
