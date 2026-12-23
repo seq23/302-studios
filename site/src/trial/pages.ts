@@ -54,11 +54,12 @@ ${code ? `<p class="small">We check this code with our payment provider when you
 
 export function waitlistPage(opts: { done?: boolean; error?: string } = {}): string {
   const body = opts.done
-    ? `<h1>You are on the list</h1><p class="lede">Thank you. We will write once, the day sign-up opens, and not before.</p><p><a href="/">Back to 302 Studios</a></p>`
+    ? `<h1>You are on the list</h1><p class="lede">Thank you. We will write once, the day sign-up opens, and not before.</p><p><a href="https://demo.my302studio.com/">Look around the sample studio</a></p><p><a href="/">Back to 302 Studios</a></p>`
     : `<h1>Not open yet</h1><p class="lede">Self-serve sign-up is not open yet. When it opens: ${TRIAL_DAYS} days free with a card on file. Then a one-time ${dollars(SETUP_CENTS)} setup fee (${dollars(TESTER_SETUP_CENTS)} with a tester code), charged with your first month, and ${dollars(MONTHLY_CENTS)} a month. Leave your email and we will write once, the day it opens.</p>
 ${opts.error ? `<p class="msg err" role="alert">${esc(opts.error)}</p>` : ""}
 <form method="post" action="/start/waitlist" class="signup"><label for="w">Your email</label><input id="w" name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email">
-<p class="small">Only this one email, about this. We do not charge anything.</p><button class="btn" type="submit">Join the waitlist</button></form>`;
+<p class="small">Only this one email, about this. We do not charge anything.</p><button class="btn" type="submit">Join the waitlist</button></form>
+<p>Not sure what you would get? <a href="/">See how it works</a> or <a href="https://demo.my302studio.com/">look around the sample studio</a>.</p>`;
   return `${HEAD("Sign-up not open yet · 302 Studios", "noindex,nofollow")}${body}${FOOT}`;
 }
 

@@ -1472,7 +1472,7 @@ a.list-row:hover .title {
   margin-top: var(--space-2xs);
   border-radius: var(--radius);
   background: var(--warning-soft);
-  color: var(--ink);
+  color: var(--text);
 }
 .looks-q-text { font-size: var(--text-md); }
 .looks-q-say { align-self: center; font-weight: 700; }
@@ -1486,7 +1486,7 @@ a.list-row:hover .title {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  color: var(--ink);
+  color: var(--text);
   text-align: left;
   font: inherit;
   cursor: pointer;

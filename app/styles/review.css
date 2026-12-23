@@ -80,6 +80,7 @@
 }
 .clip-media {
   position: relative;
+  width: 100%; /* else max-height narrows the box and it sits left with a blank strip */
   aspect-ratio: 9 / 16;
   max-height: 460px;
   background: var(--espresso);

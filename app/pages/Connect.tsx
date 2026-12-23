@@ -189,7 +189,7 @@ export function Connect() {
           </>
         }
         title="Connections"
-        lede="You always log in on TikTok, Instagram, Google or Buffer’s own page. We never see your passwords, and keys are stored encrypted in your Cloudflare account."
+        lede="You always log in on TikTok, Instagram, Google or Buffer’s own page. We never see your passwords, and keys are stored encrypted in your studio."
       />
 
       {oauthNote ? (
