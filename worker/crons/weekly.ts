@@ -32,11 +32,11 @@ export async function weekly(env: Env): Promise<void> {
   await weeklyRecap(env);
 }
 
-export type RecapResult = { sent: boolean; reason?: "switched_off" | "nothing_happened"; ok?: boolean; lines?: number };
+export type RecapResult = { sent: boolean; reason?: "switched_off" | "nothing_happened" | "no_recipient" | "send_failed" | "practice"; ok?: boolean; lines?: number };
 
 /**
  * The recap email alone (the Monday lane calls it after the stats; the 302 team can run it on demand
- * through POST /api/team/weekly-recap to prove a studio's email). It goes only to the studio's own
+ * through POST /api/ops/weekly-recap to prove a studio's email). It goes only to the studio's own
  * notify list, as on Monday.
  */
 export async function weeklyRecap(env: Env, opts: { sendNow?: boolean } = {}): Promise<RecapResult> {
@@ -76,5 +76,8 @@ export async function weeklyRecap(env: Env, opts: { sendNow?: boolean } = {}): P
   const { html, text } = emailFrame("Your week at a glance", lines, { label: "Open the dashboard", url: env.PUBLIC_BASE_URL });
   const r = await sendEmail(env, { kind: "weekly_recap", to: s.notify_emails, subject: "Weekly recap", html, text, sendNow: opts.sendNow });
   log.info("weekly.recap", { posted: postedN, planned: plannedN, followups_due: due.length });
-  return { sent: true, ok: r.ok, lines: lines.length };
+  // "sent" only when a message left: a refused send, an empty recipient list (nobody has claimed the
+  // studio, or only the host's blocked address is on it) and a practice record are not a send.
+  const reason = !r.ok ? "send_failed" : !r.providerId ? "no_recipient" : r.providerId.startsWith("practice_") ? "practice" : null;
+  return reason ? { sent: false, reason, ok: r.ok, lines: lines.length } : { sent: true, ok: true, lines: lines.length };
 }
