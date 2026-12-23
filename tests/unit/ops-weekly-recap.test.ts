@@ -82,7 +82,7 @@ describe("signed weekly recap", () => {
     expect(await r.json()).toMatchObject({ ok: false, sent: false, reason: "send_failed" });
   });
   it("a practice record (no email account at all) is not a send", async () => {
-    env = { ...env, FAKE_SERVICES: "0" } as unknown as Env;
+    env = { ...env, FAKE_SERVICES: "0", PRACTICE: ["resend"] } as unknown as Env;
     oneClipWaiting();
     expect(await (await post(sign("{}"))).json()).toMatchObject({ sent: false, reason: "practice" });
   });
