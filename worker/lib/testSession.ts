@@ -14,8 +14,12 @@ import { studioState } from "./studioState";
 export const TEST_SESSION_PREFIX = "test-";
 
 export async function createTestOwnerSession(env: Env, now = Date.now()): Promise<{ ok: true; cookie: string; expiresAt: string } | { ok: false; why: string }> {
-  const email = await ownerEmail(env);
-  if (studioSlug(env) === "demo" || !isTestStudio(env.APP_NAME ?? "", email, developerEmail(env))) return { ok: false, why: "This is not a TEST studio." };
+  // A TEST studio not yet claimed (no owner address) signs in as the developer, who already logs in with
+  // owner rights (lib/auth.ts allowedRole) without ever becoming its owner: settings.owner_email stays empty.
+  const owner = await ownerEmail(env);
+  const dev = developerEmail(env);
+  const email = owner || dev;
+  if (studioSlug(env) === "demo" || !dev || !isTestStudio(env.APP_NAME ?? "", email, dev)) return { ok: false, why: "This is not a TEST studio." };
   if ((await studioState(env.DB)).deletedAt) return { ok: false, why: "This studio's data is deleted." };
   const user = await ensureUser(env, email, "owner");
   const b = new Uint8Array(32);
