@@ -26,6 +26,10 @@ export interface Handover {
   status: Status;
   step: string;
   stop: string | null;
+  /** The failed step's last error line (the public Actions log prints the same line); null when none came. */
+  stop_cause: string | null;
+  /** The Actions run that stopped, so "Try again" can be read first. */
+  stop_run_url: string | null;
   d1_id: string | null;
   logo_type: LogoKind | null;
   brand_accent: string | null;
@@ -236,7 +240,7 @@ export async function readForm(request: Request): Promise<{ ok: true; input: For
 
 // ------------------------------------------------------------------ storage
 
-const COLS = "slug, name, status, step, stop, d1_id, logo_type, brand_accent, tester_free_until, tester_code, created_by, created_at, updated_at";
+const COLS = "slug, name, status, step, stop, stop_cause, stop_run_url, d1_id, logo_type, brand_accent, tester_free_until, tester_code, created_by, created_at, updated_at";
 
 function b64(bytes: Uint8Array): string {
   let s = "";
@@ -399,6 +403,15 @@ export async function handleRegistry(request: Request, env: HandoverEnv & { DB?:
   }
 }
 
+/** The cause line as shown: one line, no control characters, anything key-shaped hidden, 200 characters at most. */
+export function stopCause(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const line = v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\b[A-Za-z0-9_-]{32,}\b/g, "[hidden]").replace(/\s+/g, " ").trim().slice(0, 200);
+  return line || null;
+}
+/** Only this repo's own Actions run pages. */
+export const runUrl = (v: unknown): string | null => (typeof v === "string" && /^https:\/\/github\.com\/seq23\/302-studios\/actions\/runs\/\d{1,20}$/.test(v) ? v : null);
+
 async function jobStatus(db: D1Database, h: Handover, b: Record<string, unknown>): Promise<Response> {
   const state = b.state;
   const step = typeof b.step === "string" && STEP_NAMES.includes(b.step) ? b.step : null;
@@ -411,7 +424,7 @@ async function jobStatus(db: D1Database, h: Handover, b: Record<string, unknown>
     if (!d1 && !h.d1_id) return jsonOut({ error: "d1_id" }, 400);
     await db.prepare("UPDATE team_handovers SET status = 'live', step = 'ready', stop = NULL, d1_id = COALESCE(?, d1_id), updated_at = ? WHERE slug = ?").bind(d1, now(), h.slug).run();
   } else if (state === "failed" && typeof b.stop === "string" && b.stop in STOPS) {
-    await db.prepare("UPDATE team_handovers SET status = 'failed', step = COALESCE(?, step), stop = ?, d1_id = COALESCE(?, d1_id), updated_at = ? WHERE slug = ?").bind(step, b.stop, d1, now(), h.slug).run();
+    await db.prepare("UPDATE team_handovers SET status = 'failed', step = COALESCE(?, step), stop = ?, stop_cause = ?, stop_run_url = ?, d1_id = COALESCE(?, d1_id), updated_at = ? WHERE slug = ?").bind(step, b.stop, stopCause(b.cause), runUrl(b.run_url), d1, now(), h.slug).run();
   } else return jsonOut({ error: "state" }, 400);
   return jsonOut({ ok: true });
 }
