@@ -6,6 +6,7 @@ import type { Env, Vars } from "../env";
 import { teamVerify } from "../../shared/teamSign";
 import { DELETE_DAYS, NOT_EXPORTED, resetUnclaimed, SECRET_COLUMN, setStudioState, studioState, userTables } from "../lib/studioState";
 import { studioSlug } from "../env";
+import { createTestOwnerSession } from "../lib/testSession";
 import { log } from "../lib/log";
 
 export const team = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -81,6 +82,14 @@ team.post("/delete", async (c) => {
   const at = new Date(Date.now() + DELETE_DAYS * 86_400_000).toISOString();
   log.info("team.delete.set", {});
   return c.json({ ok: true, state: await setStudioState(c.env.DB, { paused: true, deleteAt: at }) });
+});
+
+/** A 15-minute owner session for a form proof: TEST studios only, and only its setup forms (lib/testSession.ts). */
+team.post("/test-session", async (c) => {
+  const r = await createTestOwnerSession(c.env);
+  if (!r.ok) return c.json({ error: r.why }, 409);
+  log.info("team.test_session", {});
+  return c.json({ ok: true, cookie: r.cookie, expiresAt: r.expiresAt });
 });
 
 /** Back to an unclaimed slot: only a client studio used for 302's own tests (lib/studioState.ts resetUnclaimed). */

@@ -1,6 +1,7 @@
 // The team's sender, behind one small service so tests and local dev use a fake. Real sending is
 // Cloudflare Email Service (Workers binding `EMAIL`, from login@my302studio.com). No binding or a
 // failed send is a plain refusal, never a pretend success. The fake only runs on localhost.
+import { isTestIdentity } from "../../../shared/testIdentity";
 import { isLocalHost } from "../../../shared/emailCode";
 
 export const FROM = { email: "login@my302studio.com", name: "302 Studios" };
@@ -25,6 +26,10 @@ export interface TeamEnv {
   TEAM_SESSION_SECRET?: string;
   /** Shared with every studio (worker/routes/team.ts): signs /team/studios calls. Unset = the list says "Not linked". */
   TEAM_ADMIN_KEY?: string;
+  /** Signs /team/test/* (testHarness.ts): TEST sessions for post-deploy form proofs. Unset = 404. */
+  TEST_HARNESS_KEY?: string;
+  /** The developer inbox (deploy-time secret, never committed): the only base of a TEST identity. */
+  DEVELOPER_EMAIL?: string;
   FAKE_SERVICES?: string;
 }
 
@@ -36,7 +41,9 @@ export const canSend = (env: TeamEnv, hostname: string): boolean => fakeOn(env, 
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export async function sendTeamMail(env: TeamEnv, hostname: string, mail: Mail): Promise<MailResult> {
+export async function sendTeamMail(env: TeamEnv, hostname: string, message: Mail): Promise<MailResult> {
+  // Anything sent to a TEST identity (a form proof) says so in its subject.
+  const mail = isTestIdentity(message.to, env.DEVELOPER_EMAIL) ? { ...message, subject: `TEST: ${message.subject}` } : message;
   if (fakeOn(env, hostname)) {
     outbox.push(mail);
     return { ok: true };

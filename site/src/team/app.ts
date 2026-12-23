@@ -1,10 +1,12 @@
 // The team area of my302studio.com: /team (login), /team/plan, /team/costs, /team/admin.
 // Every route here is server-checked: no page body leaves without a live session (read fresh from D1),
 // and the admin routes need an owner. Responses to a person who is not on the team never say so.
+import { isTestIdentity } from "../../../shared/testIdentity";
+import { testAllowed, testRoutes, testStudios } from "./testHarness";
 import { testerCode } from "./testerCode";
 import { codesReady, type Deps, type TrialEnv } from "../trial/stripe";
 import { checkCode, consumeCode, devCodeField, mintCode, signSession, underIpLimit, verifySessionCookie, VERIFY_PER_IP, isLocalHost } from "../../../shared/emailCode";
-import { activeMember, addMember, cleanEmail, createSession, endSession, ensureSeed, listMembers, purge, recentAudit, removeMember, sessionMember, setRole, SESSION_DAYS, type Role } from "./db";
+import { activeMember, addMember, cleanEmail, createSession, endSession, ensureSeed, listMembers, purge, recentAudit, removeMember, sessionMember, testSessionMember, setRole, SESSION_DAYS, type Role } from "./db";
 import { addedMail, canSend, codeMail, sendTeamMail } from "./mail";
 import { renderMarkdown } from "./markdown";
 import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage, newStudioPage, STUDIO_FLASH, studiosPage } from "./views";
@@ -84,11 +86,12 @@ interface Ctx {
   f: Fetcher;
 }
 
-async function currentSession(c: Ctx): Promise<{ id: string; email: string; role: Role } | null> {
+async function currentSession(c: Ctx): Promise<{ id: string; email: string; role: Role; test: boolean } | null> {
   const id = await verifySessionCookie(c.secret, readCookie(c.request, cookieName(c.local)));
   if (!id) return null;
-  const m = await sessionMember(c.env.DB, id);
-  return m ? { id, ...m } : null;
+  const m = (await sessionMember(c.env.DB, id)) ?? (await testSessionMember(c.env.DB, id));
+  // Any session for a TEST identity is fenced (testHarness.ts testAllowed), however it was made.
+  return m ? { id, ...m, test: isTestIdentity(m.email, c.env.DEVELOPER_EMAIL) } : null;
 }
 
 export async function handleTeam(request: Request, env: HandoverEnv, docs: TeamDocs, f: Fetcher = fetch): Promise<Response> {
@@ -115,9 +118,15 @@ export async function handleTeam(request: Request, env: HandoverEnv, docs: TeamD
 async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
   const { request: req } = c;
   const method = req.method;
+  const cookieFor = async (id: string) => `${cookieName(c.local)}=${await signSession(c.secret, id)}`;
+  // Signed, cookie-less: it cannot be driven by another site's page, so it sits before the Origin check.
+  if (path.startsWith("/team/test/")) return testRoutes(c.env, req, path, cookieFor, c.f);
   if (method === "POST") {
     // A browser always sends Origin on a cross-site or same-site POST; no Origin or another one is refused.
     if (req.headers.get("origin") !== c.url.origin) return respond(messagePage("Refused", "That request did not come from this site."), 403);
+  }
+  if ((await currentSession(c))?.test && !(await testAllowed(c.env.DB, req, path, readBody, c.env.DEVELOPER_EMAIL))) {
+    return respond(messagePage("Refused", "A TEST session may only use TEST studios and TEST addresses."), 403);
   }
   if (method === "GET" || method === "HEAD") {
     if (path === "/team") {
@@ -205,7 +214,7 @@ async function verify(c: Ctx): Promise<Response> {
   const member = await activeMember(env.DB, email);
   if (!member) return fail(401);
   if (!(await consumeCode(env.DB, "team_codes", checked.id))) return fail(401);
-  const id = await createSession(env.DB, email);
+  const id = await createSession(env.DB, email, env.DEVELOPER_EMAIL);
   await purge(env.DB).catch((e) => console.warn("team.purge.failed", (e as Error)?.name));
   const cookie = setCookie(c.local, await signSession(c.secret, id), SESSION_DAYS * 86_400);
   return asJson ? json({ ok: true }, 200, { "Set-Cookie": cookie }) : redirect("/team/plan", { "Set-Cookie": cookie });
@@ -243,7 +252,7 @@ async function admin(c: Ctx, path: string): Promise<Response> {
 
 const OWNERS_ONLY = "<h1>Owners only</h1><p>Only an owner can see and change the studios. Ask one of the owners.</p>";
 
-async function owner(c: Ctx): Promise<{ s: { id: string; email: string; role: Role } } | Response> {
+async function owner(c: Ctx): Promise<{ s: { id: string; email: string; role: Role; test: boolean } } | Response> {
   const s = await currentSession(c);
   if (!s) return respond(loginPage({ notice: "Log in to read this." }), 401);
   if (s.role !== "owner") return respond(docPage("Owners only", OWNERS_ONLY, s, "plan"), 403);
@@ -254,16 +263,20 @@ async function studiosGet(c: Ctx, path: string): Promise<Response> {
   const o = await owner(c);
   if (o instanceof Response) return o;
   const key = c.env.TEAM_ADMIN_KEY;
-  const hs = await listHandovers(c.env.DB);
-  const all = withHandovers(hs);
+  // A TEST session sees TEST studios only: no real studio, client name, sign-up, referral or teammate.
+  const mine = o.s.test ? await testStudios(c.env.DB, c.env.DEVELOPER_EMAIL) : null;
+  const hs = mine ?? (await listHandovers(c.env.DB));
+  const all = mine ? withHandovers(hs).filter((s) => mine.some((t) => t.slug === s.slug)) : withHandovers(hs);
   if (path === "/team/studios") {
     const rows = await Promise.all(all.map(async (s) => ({ s, read: await readUsage(key, s, c.f) })));
     const m = c.url.searchParams.get("m") ?? "";
     const err = c.url.searchParams.get("err") ?? "";
     // The sign-up lists never take the studios page down: an unreadable table just shows none.
-    const signups = await listSignups(c.env.DB).catch(() => []);
-    const referrals = await referralCounts(c.env.DB).catch(() => []);
-    return respond(studiosPage(o.s, rows, await recentStudioAudit(c.env.DB), err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined, hs, Date.now(), signups, referrals, codesReady(c.env as Ctx["env"] & TrialEnv)), 200);
+    const signups = mine ? [] : await listSignups(c.env.DB).catch(() => []);
+    const referrals = mine ? [] : await referralCounts(c.env.DB).catch(() => []);
+    const log = await recentStudioAudit(c.env.DB);
+    const seen = mine ? log.filter((a) => isTestIdentity(a.actor, c.env.DEVELOPER_EMAIL) && mine.some((t) => t.slug === a.studio)) : log;
+    return respond(studiosPage(o.s, rows, seen, err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined, hs, Date.now(), signups, referrals, codesReady(c.env as Ctx["env"] & TrialEnv)), 200);
   }
   const studio = findStudio(c.url.searchParams.get("slug") ?? undefined, all);
   if (!studio || !key) return respond(messagePage("Not found", "There is nothing at this address."), 404);
