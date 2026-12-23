@@ -44,6 +44,20 @@ describe("302 studio email", () => {
     expect(r).toMatchObject({ ok: true, providerId: "re_1" });
     expect(sent).toEqual([]);
   });
+  it("a recurring email carries List-Unsubscribe to its Settings page; a sender that refuses the header still delivers it", async () => {
+    await sendEmail(env, { ...recap, unsubscribeUrl: "https://studio1.my302studio.com/settings" });
+    expect(sent).toEqual([expect.objectContaining({ headers: { "List-Unsubscribe": "<https://studio1.my302studio.com/settings>" } })]);
+    const got: Record<string, unknown>[] = [];
+    const picky = { send: async (m: Record<string, unknown>) => { if (m.headers) throw new Error("header not allowed"); got.push(m); } };
+    const r = await sendEmail({ ...env, EMAIL: picky } as unknown as Env, { ...recap, unsubscribeUrl: "https://x.example/settings" });
+    expect(r.ok).toBe(true);
+    expect(got).toHaveLength(1);
+    expect(got[0].headers).toBeUndefined();
+  });
+  it("a one-off email carries no List-Unsubscribe", async () => {
+    await sendEmail(env, recap);
+    expect(sent[0]).not.toHaveProperty("headers");
+  });
   it("a refused send is red with the reason, never recorded as sent", async () => {
     const r = await sendEmail({ ...env, EMAIL: { send: async () => { throw new Error("sender not verified"); } } } as unknown as Env, recap);
     expect(r.ok).toBe(false);

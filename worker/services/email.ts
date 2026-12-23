@@ -33,6 +33,8 @@ export interface OutgoingEmail {
   sendNow?: boolean;
   /** Needs her before the next weekly digest (worker/lib/digestQueue.ts); unset = decided by the kind. */
   urgent?: boolean;
+  /** Where the reader turns this email off (a page, never a one-click link): sent as List-Unsubscribe, which mail providers expect on a recurring email. */
+  unsubscribeUrl?: string;
 }
 
 export interface EmailResult {
@@ -56,7 +58,14 @@ export const hasCloudflareMail = (env: Pick<Env, "EMAIL" | "STUDIO_EMAIL_ADDRESS
 async function sendCloudflare(env: Env, mail: OutgoingEmail): Promise<EmailResult> {
   const name = (env.APP_NAME || "Studio").replace(/[<>"]/g, "");
   try {
-    for (const to of mail.to) await env.EMAIL!.send({ to, from: { email: env.STUDIO_EMAIL_ADDRESS!, name }, subject: mail.subject, text: mail.text, html: mail.html });
+    const base = { from: { email: env.STUDIO_EMAIL_ADDRESS!, name }, subject: mail.subject, text: mail.text, html: mail.html };
+    const headers = mail.unsubscribeUrl ? { "List-Unsubscribe": `<${mail.unsubscribeUrl}>` } : null;
+    for (const to of mail.to) {
+      if (!headers) { await env.EMAIL!.send({ to, ...base }); continue; }
+      // The header only helps the email reach the inbox: if the sender refuses it, send without it.
+      try { await env.EMAIL!.send({ to, ...base, headers }); }
+      catch (e) { log.warn("email.header_refused", { kind: mail.kind, reason: String((e as Error)?.message ?? "").slice(0, 80) }); await env.EMAIL!.send({ to, ...base }); }
+    }
     return { ok: true, providerId: `cf_${newId("em")}`, error: null };
   } catch (e) {
     return { ok: false, providerId: null, error: scrubRefusal(`Cloudflare Email did not send it: ${(e as Error)?.message ?? "no answer"}`) };
