@@ -241,11 +241,14 @@ describe("the webhook", () => {
 });
 
 describe("closed means a waitlist, and nothing can charge", () => {
-  it("the shipped config has the switch at 0 and only placeholder ids", () => {
+  it("the shipped config has the switch at 0, Stripe-shaped ids (from scripts/stripe-setup.mjs) and no secret", () => {
     const w = readFileSync(path.resolve(__dirname, "../../site/wrangler.jsonc"), "utf8");
     expect(w).toMatch(/"TRIAL_SIGNUP_ENABLED":\s*"0"/);
-    expect(w).toMatch(/"STRIPE_PRICE_MONTHLY":\s*"price_PLACEHOLDER/);
-    expect(w).toMatch(/"STRIPE_PRICE_SETUP":\s*"price_PLACEHOLDER/);
+    expect(w).toMatch(/"STRIPE_PRICE_MONTHLY":\s*"price_[A-Za-z0-9]+"/);
+    expect(w).toMatch(/"STRIPE_PRICE_SETUP":\s*"price_[A-Za-z0-9]+"/);
+    expect(w).toMatch(/"STRIPE_TESTER_COUPON":\s*"302_TESTER_HALF"/);
+    expect(w).toMatch(/"STRIPE_PORTAL_CONFIG":\s*"bpc_[A-Za-z0-9]+"/);
+    expect(w).toMatch(/"STRIPE_WEBHOOK_ID":\s*"we_[A-Za-z0-9]+"/);
     expect(w).not.toMatch(/(sk|rk|whsec)_(test|live)?_?[A-Za-z0-9]{8,}/);
   });
   it("the shipped placeholders open nothing even with the switch on", () => {
