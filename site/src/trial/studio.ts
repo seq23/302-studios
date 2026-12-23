@@ -61,7 +61,8 @@ async function linkStudio(db: D1Database, s: Row): Promise<string | null> {
 /** Start the setup job once per studio; a refused start is noted and given back, so the daily run tries again. */
 async function start(env: StudioEnv & { DB: D1Database }, deps: Deps, id: number, slug: string): Promise<void> {
   const d = await startSetup(env, slug, deps.fetch as typeof fetch);
-  if (d.ok) return void (await note(env.DB, id, null));
+  // Marked as started here too, so a retried job is not started again by the next event or run.
+  if (d.ok) return void (await env.DB.prepare("UPDATE trial_signups SET studio_started_at = ?, studio_note = NULL WHERE id = ?").bind(new Date(deps.now()).toISOString(), id).run());
   await env.DB.prepare("UPDATE trial_signups SET studio_started_at = NULL, studio_note = ? WHERE id = ?").bind(`studio not started: ${STOPS[d.stop] ?? d.stop}`, id).run();
 }
 
