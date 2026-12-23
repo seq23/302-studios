@@ -57,6 +57,13 @@ export const signupsOpen = (env: TrialEnv): boolean =>
   real(env.STRIPE_PRICE_SETUP, /^price_\w+$/) &&
   real(env.STRIPE_TESTER_COUPON, /^[\w-]{3,}$/);
 
+/**
+ * The TEST walk of a closed sign-up (trial/app.ts, team/testHarness.ts): everything real sign-up needs except the
+ * switch, and only with a test-mode Stripe key, so a live key can never open anything this way.
+ */
+export const testSignupsOpen = (env: TrialEnv): boolean =>
+  /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY ?? "") && (env.TEAM_SESSION_SECRET?.length ?? 0) >= 16 && signupsOpen({ ...env, TRIAL_SIGNUP_ENABLED: "1" });
+
 export class StripeError extends Error {
   constructor(
     public status: number,

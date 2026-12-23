@@ -176,6 +176,26 @@ export async function createTestSession(db: D1Database, email: string, role: Rol
   return { id, expiresAt };
 }
 
+// ---- the one-time link to a TEST session (testHarness.ts). Its hash never works as a session id (other prefix). ----
+const linkKey = (token: string) => sha256Hex(`team-start-link:${token}`);
+
+export async function createStartLink(db: D1Database, email: string, role: Role, now = Date.now()): Promise<{ token: string; expiresAt: string }> {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  const token = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const expiresAt = new Date(now + TEST_TTL_MS).toISOString();
+  await db.prepare("INSERT INTO team_test_sessions (id_hash, email, role, expires_at) VALUES (?, ?, ?, ?)").bind(await linkKey(token), email, role, expiresAt).run();
+  return { token, expiresAt };
+}
+
+/** Spends the link: the same statement reads and removes it, so a second open gets nothing. */
+export async function takeStartLink(db: D1Database, token: string): Promise<{ email: string; role: Role } | null> {
+  return db
+    .prepare("DELETE FROM team_test_sessions WHERE id_hash = ? AND expires_at > ? RETURNING email, role")
+    .bind(await linkKey(token), new Date().toISOString())
+    .first<{ email: string; role: Role }>();
+}
+
 export async function testSessionMember(db: D1Database, id: string): Promise<{ email: string; role: Role } | null> {
   return db
     .prepare("SELECT email, role FROM team_test_sessions WHERE id_hash = ? AND expires_at > ?")

@@ -102,6 +102,21 @@ or #73 creates one studio named "TEST Form Proof", owned by the TEST owner addre
 starts a redeploy of the TEST studio it edits. Nothing is deleted: a "delete" in #18 is scheduled 30 days out and
 cancelled in the same run.
 
+### Walking the sign-up while it is closed
+
+`/start` shows the public the waitlist until sign-up opens. This prints a one-time link that opens the real sign-up
+in one browser, so the whole Stripe test-mode walk can be done on the live site:
+
+    cd ~/GitHub/boss-os && npm run -s vault:run -- node ~/GitHub/302-studios/scripts/start-test-link.mjs
+
+- Paste the link into the address bar of a private window (it takes the place of any /team sign-in in that browser).
+  It works once, and the session lasts 15 minutes.
+- It works only while the site's `STRIPE_SECRET_KEY` is a test-mode key (`sk_test_` or `rk_test_`). With a live key
+  the command exits 1 and `/start` stays the waitlist.
+- The business name must start with `TEST ` and the email must be a `+test-` plus-address of the developer inbox (the
+  command prints it); anything else is refused. Checkout, webhook, emails and the TEST studio then run as for anyone.
+  A person, not an agent, enters Stripe's test card.
+
 What a TEST session may touch (`shared/testIdentity.ts` holds the names):
 
 - Identity: only `+test-` plus-addresses of the developer inbox, which is the deploy-time secret `DEVELOPER_EMAIL`

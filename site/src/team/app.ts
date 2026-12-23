@@ -1,8 +1,9 @@
 // The team area of my302studio.com: /team (login), /team/plan, /team/costs, /team/admin.
 // Every route here is server-checked: no page body leaves without a live session (read fresh from D1),
 // and the admin routes need an owner. Responses to a person who is not on the team never say so.
-import { isTestIdentity } from "../../../shared/testIdentity";
-import { testAllowed, testRoutes, testStudios } from "./testHarness";
+import { isTestIdentity, TEST_TTL_MS } from "../../../shared/testIdentity";
+import { cookieName, readCookie } from "./cookie";
+import { enterStartLink, testAllowed, testRoutes, testStudios } from "./testHarness";
 import { testerCode } from "./testerCode";
 import { codesReady, type Deps, type TrialEnv } from "../trial/stripe";
 import { checkCode, consumeCode, devCodeField, mintCode, signSession, underIpLimit, verifySessionCookie, VERIFY_PER_IP, isLocalHost } from "../../../shared/emailCode";
@@ -46,17 +47,9 @@ const redirect = (to: string, extra: Record<string, string> = {}) => new Respons
 
 const wantsJson = (r: Request) => (r.headers.get("content-type") ?? "").includes("application/json") || (r.headers.get("accept") ?? "").includes("application/json");
 
-/** Cookie name and flags: the strict `__Host-` form everywhere except plain-http localhost (dev). */
-const cookieName = (local: boolean) => (local ? "team" : "__Host-team");
+/** Cookie flags (the name is cookie.ts). */
 function setCookie(local: boolean, value: string, maxAge: number): string {
   return `${cookieName(local)}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${local ? "" : "; Secure"}`;
-}
-function readCookie(request: Request, name: string): string | undefined {
-  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
-    const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
-  }
-  return undefined;
 }
 
 async function readBody(request: Request): Promise<Record<string, string> | null> {
@@ -125,6 +118,12 @@ async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
   const { request: req } = c;
   const method = req.method;
   const cookieFor = async (id: string) => `${cookieName(c.local)}=${await signSession(c.secret, id)}`;
+  // The one-time link from scripts/start-test-link.mjs: the token in it is the proof, and it works once.
+  if (path === "/team/test/enter" && method === "GET") {
+    const s = await enterStartLink(c.env, c.url.searchParams.get("t") ?? "");
+    if (!s) return new Response("Not found.", { status: 404 });
+    return redirect("/start", { "Set-Cookie": setCookie(c.local, await signSession(c.secret, s.id), TEST_TTL_MS / 1000) });
+  }
   // Signed, cookie-less: it cannot be driven by another site's page, so it sits before the Origin check.
   if (path.startsWith("/team/test/")) return testRoutes(c.env, req, path, cookieFor, c.f);
   if (method === "POST") {
