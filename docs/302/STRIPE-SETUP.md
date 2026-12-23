@@ -71,9 +71,11 @@ receipt), and decide tax with the accountant (the code sets none).
 
 ## 4. Open sign-up
 
-With a test key: set `TRIAL_SIGNUP_ENABLED` to `"1"` on a local run, sign up with Stripe's test card, watch the webhook
-arrive and the pending setup item appear on the customer, then use a test clock to jump past the trial and confirm ONE
-invoice of $550 (or $300 with a code). Then run the command again with the **live** key and publish the new ids.
+Test run first, with a test key: run the command above, publish those ids, set `TRIAL_SIGNUP_ENABLED` to `"1"` and deploy
+for the length of the test. Sign up on `/start` with Stripe's test card and a business name that starts with TEST (it builds a
+real studio: delete it afterwards). Check that the webhook was delivered in the Dashboard and that the setup item is pending on
+the customer, then end the trial early on the subscription and confirm ONE invoice of $550 (or $300 with a code). Set the switch
+back to `"0"`, run the command again with the **live** key and publish the new ids.
 
 1. Set `TRIAL_SIGNUP_ENABLED` to `"1"` and deploy. Open `/start`: it must show "Start my free 14 days", not the waitlist.
 2. Put the trial terms (`TERMS-TRIAL-DRAFT.md`) into `site/public/terms.html`, and add Stripe to the privacy page "Who else

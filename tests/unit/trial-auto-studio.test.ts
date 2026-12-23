@@ -11,6 +11,7 @@ import { buildStudio, retryStudios } from "../../site/src/trial/studio";
 import { testerCode, testerCodes } from "../../site/src/team/testerCode";
 import { handleTeam } from "../../site/src/team/app";
 import { handleRegistry } from "../../site/src/team/handover";
+import { waitlistPage } from "../../site/src/trial/pages";
 import { inviteMail } from "../../site/src/team/inviteMail";
 import { outbox, type TeamEnv } from "../../site/src/team/mail";
 import { STUDIOS } from "../../site/src/team/studios";
@@ -230,6 +231,13 @@ describe("one code per founding tester", () => {
     tester("Nova!", "studio8", "other@example.test");
     expect(await testerCode(env(), s.deps, "studio8")).toEqual({ ok: true, code: "NOVA502" });
   });
+  it("never hands a tester a code somebody else made in Stripe", async () => {
+    tester();
+    const byHand: Promo = { id: "promo_hand", code: "NOVA50", active: true, metadata: {}, promotion: { coupon: "SOMETHINGELSE" } };
+    const s = fake({ promos: [byHand] });
+    expect(await testerCode(env(), s.deps, "studio9")).toEqual({ ok: true, code: "NOVA502" });
+    expect(s.made("POST", "/v1/promotion_codes")).toHaveLength(1);
+  });
   it("works on an account with the older API version", async () => {
     tester();
     const s = fake({ oldApi: true });
@@ -383,6 +391,12 @@ it("the customer portal uses the settings the setup script made, once they are r
   await portalUrl(env({ STRIPE_PORTAL_CONFIG: "bpc_123" }), s.deps, "cus_1", "https://my302studio.com/start");
   await portalUrl(env({ STRIPE_PORTAL_CONFIG: "PLACEHOLDER_portal_config" }), s.deps, "cus_1", "https://my302studio.com/start");
   expect(s.made("POST", "/v1/billing_portal/sessions").map((c) => c.params.get("configuration"))).toEqual(["bpc_123", null]);
+});
+
+it("the waitlist page states the whole price: the setup fee, the tester price and the month", () => {
+  const page = waitlistPage();
+  expect(page).toContain("14 days free with a card on file");
+  expect(page).toContain("one-time $500 setup fee ($250 with a tester code), charged with your first month, and $50 a month");
 });
 
 // ---------- the setup script ----------
