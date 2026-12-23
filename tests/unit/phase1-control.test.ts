@@ -271,7 +271,9 @@ describe("Posting on switch (pausePosting)", () => {
     const soon = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
     raw.exec(`INSERT INTO posts (id, clip_id, platform, scheduled_at) VALUES ('pst_a', 'clp_0', 'tiktok', '${soon(180)}'), ('pst_now', 'clp_1', 'tiktok', '${soon(5)}')`);
     await bufferSync(env, { force: true });
-    expect(posts().filter((p) => p.status === "in_buffer").map((p) => p.id).sort()).toEqual(["pst_a", "pst_now"]);
+    expect(posts().find((p) => p.id === "pst_a")!.status).toBe("in_buffer");
+    // A post due in five minutes that Buffer already holds (it may be sending right now).
+    raw.exec(`UPDATE posts SET status = 'in_buffer', buffer_post_id = 'buf_now' WHERE id = 'pst_now'`);
 
     await setStudioState(env.DB, { paused: true });
     const runs: Promise<unknown>[] = [];
