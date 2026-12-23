@@ -291,7 +291,7 @@ export function Review() {
 
   return (
     <div className="page review-page">
-      <PageHead title="New posts to look at" lede="Say yes to the clips and photo posts you’d post and no to the rest. Nothing posts until you say yes, except photo posts in a studio where they are switched on to go out on their own (you get a heads-up first, and can skip any one in Photos).">
+      <PageHead title="New posts to look at" lede="Say yes to the clips and photo posts you’d post and no to the rest. Nothing posts until you say yes. One exception: if your studio sends photo posts out on its own, you hear first and can skip any one in Photo sets.">
         {tab === "new" && newIds.length > 0 ? (
           <>
             <button className="btn quiet" disabled={busy} onClick={() => setRejecting(newIds)}>

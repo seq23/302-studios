@@ -80,6 +80,7 @@
 }
 .clip-media {
   position: relative;
+  width: 100%; /* else max-height narrows the box and it sits left with a blank strip */
   aspect-ratio: 9 / 16;
   max-height: 460px;
   background: var(--espresso);
@@ -204,7 +205,7 @@
 }
 .danger-text,
 .danger-text:hover {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 /* The selection bar: an espresso surface pinned above the tab bar */
 .select-bar {
@@ -442,7 +443,7 @@ label.link-btn { cursor: pointer; }
 label.link-btn.is-disabled { opacity: 0.5; pointer-events: none; }
 
 /* The on-screen beats after the hook (no voice over): read-only, under the hook. */
-.clip-beats { margin: 4px 0 0; font-size: 0.875rem; color: var(--muted, inherit); }
+.clip-beats { margin: 4px 0 0; font-size: 0.875rem; color: var(--text-muted, inherit); }
 .clip-beats-label { font-weight: 600; }
 
 /* A long status pill wraps inside the card instead of running off its edge (seen at 390 px). */

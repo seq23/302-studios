@@ -92,7 +92,7 @@
   color: var(--text-soft);
 }
 .home-voice-line.bad {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 .home-voice .home-go {
   min-height: var(--touch);
@@ -371,7 +371,7 @@
 .home-making {
   /* sits right under the greeting, as part of the head, so Home still fits one phone screen */
   margin: calc(var(--space-2xs, 4px) - var(--space-md)) 0 0;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 

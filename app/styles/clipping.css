@@ -49,7 +49,7 @@
 }
 .clip-rights.ok::before {
   content: "✓ ";
-  color: var(--success);
+  color: var(--success-ink);
 }
 .clip-rights.bad {
   color: var(--warning-ink);
@@ -97,7 +97,7 @@
 }
 .clip-figures dt {
   font-size: var(--text-sm);
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .clip-figures dd {
   margin: 0;
