@@ -226,7 +226,7 @@ export async function addSetupFee(env: TrialEnv, deps: Deps, o: { customer: stri
     customer: o.customer,
     subscription: o.subscription,
     ...price,
-    description: "One-time setup fee: we build your studio with your logo and set it up with you",
+    description: "One-time setup fee: we build your studio under your business name and set it up with you",
     "metadata[kind]": "setup_fee",
   };
   if (o.tester && !o.exactCents) params["discounts[0][coupon]"] = env.STRIPE_TESTER_COUPON ?? "";
