@@ -63,6 +63,10 @@ describe("What I dumped", () => {
     };
     const own = await setUp("own");
     expect((await files(own)).map((f) => [f.kept, f.clears_on])).toEqual([[true, null]]);
+    // Uploaded before she connected her storage: nothing of it is cleared under her switch either, so the file says kept.
+    own.db.raw.exec(`INSERT INTO connections (service, status, secret_enc, meta) VALUES ('storage', 'ok', 'x', '{"saved_at":"2099-01-01T00:00:00.000Z"}')`);
+    expect((await files(own))[0].kept).toBe(true);
+    own.db.raw.exec("DELETE FROM connections WHERE service = 'storage'");
     own.db.raw.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('keep_originals', 'false')").run();
     const off = await files(own);
     expect(off[0].kept).toBe(false);

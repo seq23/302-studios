@@ -8,6 +8,9 @@ import { Hono } from "hono";
 import { clearDate, originalsToken, readOriginalsToken, retentionStep, type RetentionDump } from "@worker/domain/retention";
 import { originalsRetention } from "@worker/lib/retention";
 import { originals } from "@worker/routes/originals";
+import { enforceBudget } from "@worker/lib/storage";
+import { StudioFiles } from "@worker/services/s3files";
+import { memoryR2 } from "./helpers/r2-memory";
 import { RAW_RETENTION_DAYS } from "@shared/constants";
 import { BASE_URL, harness } from "./helpers/studio-fix-env";
 
@@ -193,5 +196,54 @@ describe("Keep my originals (Settings, on by default)", () => {
     const r = await originalsRetention(h.env, at(30));
     expect(r.cleared_files).toBe(1);
     expect(await h.r2.FILES.head("raw/dmp_r/ast_r1")).toBeNull();
+  });
+});
+
+// She connected her own storage and pressed Move my files: two uploads checked out, one did not (its
+// copy in her bucket is damaged). Decided per file by where the checked copy lives, never by upload date.
+async function halfMoved(keepMyOriginals: boolean) {
+  const h = await harness({ FILES_PLACE: "own" });
+  if (!keepMyOriginals) h.db.raw.exec(`INSERT INTO settings (key, value) VALUES ('keep_originals', 'false')`);
+  await h.dumpWith("dmp_m", ["ast_ok1", "ast_ok2", "ast_bad"].map((id) => ({ id, name: `${id}.MOV`, mime: "video/quicktime", exif: 1 })));
+  await h.cut("dmp_m", undefined, 2);
+  h.db.raw.exec(`UPDATE dumps SET ready_at = '${READY}' WHERE id = 'dmp_m'; UPDATE jobs SET status = 'done' WHERE ref_id = 'dmp_m'; UPDATE assets SET created_at = '${READY}', size_bytes = 2000000000 WHERE dump_id = 'dmp_m'`);
+  const host = h.r2.FILES;
+  const hers = memoryR2().FILES;
+  const keys = { ok: ["raw/dmp_m/ast_ok1", "raw/dmp_m/ast_ok2"], bad: "raw/dmp_m/ast_bad" };
+  for (const key of keys.ok) await hers.put(key, new Uint8Array((await host.head(key))!.size));
+  await hers.put(keys.bad, new Uint8Array(1));
+  for (const [key, state] of [...keys.ok.map((k) => [k, "verified"]), [keys.bad, "failed"]]) h.db.raw.exec(`INSERT INTO file_moves (key, size_bytes, state, updated_at) VALUES ('${key}', 1, '${state}', '${READY}')`);
+  const env = { ...h.env, FILES: new StudioFiles({ write: hers, own: true, host, readOnly: [] }) as unknown as R2Bucket };
+  const has = async (bucket: R2Bucket) => (await Promise.all([...keys.ok, keys.bad].map(async (k) => !!(await bucket.head(k))))).map(Number).join("");
+  return { h, env, hers, host, has };
+}
+
+describe("a half-moved upload: her checked originals are never deleted by us", () => {
+  it("Keep on: every copy in her bucket survives every clear path; our host copy goes only for a checked file", async () => {
+    const { h, env, hers, host, has } = await halfMoved(true);
+    expect((await originalsRetention(env, at(1))).host_copies).toBe(0);
+    let copies = 0;
+    for (const day of [8, 20, 40, 400]) {
+      const r = await originalsRetention(env, at(day));
+      copies += r.host_copies;
+      expect(r).toMatchObject({ warned14: 0, warned3: 0, cleared_files: 0 });
+    }
+    // An old shared-storage heads-up and a studio over its ceiling: the budget clear takes nothing of hers either.
+    h.db.raw.exec(`INSERT INTO file_notices (dump_id, stage, batch_id, sent_at) VALUES ('dmp_m', '3', 'fnb_old123', '${READY}'); INSERT OR REPLACE INTO settings (key, value) VALUES ('storage_report', '{"other_bytes":20000000000}')`);
+    await enforceBudget(env, at(400));
+    expect(await has(hers)).toBe("111");
+    expect(await has(host)).toBe("001");
+    expect(copies).toBe(2);
+    expect(h.one<{ n: number }>("SELECT COUNT(*) AS n FROM assets WHERE dump_id = 'dmp_m' AND raw_deleted_at IS NOT NULL").n).toBe(0);
+  });
+
+  it("Keep off: nothing of the upload is warned about or cleared until every file is checked, and the budget clear never takes the unchecked one", async () => {
+    const { h, env, hers, host, has } = await halfMoved(false);
+    for (const day of [20, 27, 40, 400]) expect(await originalsRetention(env, at(day))).toMatchObject({ warned14: 0, warned3: 0, cleared_files: 0, held_files: 1 });
+    expect(await has(hers)).toBe("111");
+    h.db.raw.exec(`INSERT INTO file_notices (dump_id, stage, batch_id, sent_at) VALUES ('dmp_m', '3', 'fnb_old123', '${READY}'); INSERT OR REPLACE INTO settings (key, value) VALUES ('storage_report', '{"other_bytes":20000000000}')`);
+    await enforceBudget(env, at(400));
+    expect(await hers.head("raw/dmp_m/ast_bad")).not.toBeNull();
+    expect(await host.head("raw/dmp_m/ast_bad")).not.toBeNull();
   });
 });
