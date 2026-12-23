@@ -15,6 +15,7 @@ import { waitlistPage } from "../../site/src/trial/pages";
 import { inviteMail } from "../../site/src/team/inviteMail";
 import { outbox, type TeamEnv } from "../../site/src/team/mail";
 import { STUDIOS } from "../../site/src/team/studios";
+// @ts-expect-error plain .mjs, no types
 import { signHeaders } from "../../scripts/lib/private-registry.mjs";
 // @ts-expect-error plain .mjs, no types
 import { setupStripe, varsFile, EVENTS, HOOK_URL, KEY_SCOPES } from "../../scripts/stripe-setup.mjs";
@@ -22,7 +23,6 @@ import { sqliteD1 } from "./helpers/sqlite-d1";
 
 const ROOT = path.resolve(__dirname, "../..");
 const NOW = Date.now();
-const DAY = 86_400_000;
 const KEY = ["sk", "test", "FAKEFAKEFAKE0001"].join("_");
 const WHSEC = ["whsec", "FAKEFAKEFAKE0002"].join("_");
 const ADMIN = "team-admin-key-for-tests-0123456789abcdef";
