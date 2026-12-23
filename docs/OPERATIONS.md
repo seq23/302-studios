@@ -95,6 +95,7 @@ Rerun the proofs for PRs #6 #18 #20 #68 #73, after a deploy (the key never leave
 
     cd ~/GitHub/boss-os && npm run -s vault:run -- node ~/GitHub/302-studios/scripts/form-proof.mjs
     # --only 6,18   some of them      --studio studio3   another TEST studio
+    # add `| tee ~/Work/tasks/302-form-proof-result.md` to keep the result (the PR's outcome check reads it)
 
 Exit 0 all passed, 1 a proof failed (it prints expected and seen), 2 nothing could be proven. The first run of #68
 or #73 creates one studio named "TEST Form Proof", owned by the TEST owner address; later runs reuse it. #68 also
