@@ -73,11 +73,12 @@ receipt), and decide tax with the accountant (the code sets none).
 
 ## 4. Open sign-up
 
-Test run first, with a test key: run the command above, publish those ids, set `TRIAL_SIGNUP_ENABLED` to `"1"` and deploy
-for the length of the test. Sign up on `/start` with Stripe's test card and a business name that starts with TEST (it builds a
-real studio: delete it afterwards). Check that the webhook was delivered in the Dashboard and that the setup item is pending on
-the customer, then end the trial early on the subscription and confirm ONE invoice of $550 (or $300 with a code). Set the switch
-back to `"0"`, run the command again with the **live** key and publish the new ids.
+Test run first, with a test key: run the command above and publish those ids, leaving `TRIAL_SIGNUP_ENABLED` at `"0"`.
+Open `/start` with the one-time TEST link (`docs/OPERATIONS.md`, "Walking the sign-up while it is closed"); the public
+still sees the waitlist. Sign up with Stripe's test card and a business name that starts with TEST (it builds a real
+studio: delete it afterwards). Check that the webhook was delivered in the Dashboard and that the setup item is pending
+on the customer, then end the trial early on the subscription and confirm ONE invoice of $550 (or $300 with a code).
+Then run the command again with the **live** key and publish the new ids.
 
 1. Set `TRIAL_SIGNUP_ENABLED` to `"1"` and deploy. Open `/start`: it must show "Start my free 14 days", not the waitlist.
 2. Replace the live terms with the trial terms (`TERMS-TRIAL-DRAFT.md`) (`site/public/terms.html`), and add Stripe to the privacy page "Who else

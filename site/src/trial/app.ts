@@ -4,15 +4,17 @@
 //  - Nothing here can charge on day 1: the Checkout Session has no one-time line (stripe.ts sessionParams) and the
 //    setup fee is a pending invoice item added only to a subscription that is still trialing (addSetupFee).
 //  - Closed (switch off, key unset, placeholder id) = a waitlist page. Stripe down = the same page. Never a 500.
+//    While closed, a harness TEST session with a test-mode key may walk it, with a TEST name and address only.
 //  - A webhook without a valid signature records nothing. A replayed event records nothing twice.
 //  - The promo code is checked against Stripe on the server, never believed from the browser.
 import { hmacHex, timingSafeEqual, underIpLimit } from "../../../shared/emailCode";
 import { cleanEmail } from "../team/db";
 import { esc, sendTeamMail, type Mail } from "../team/mail";
+import { testAllowed, testSession } from "../team/testHarness";
 import { messagePage, startPage, thanksPage, waitlistPage } from "./pages";
 import { readLinkSignup } from "./link";
 import { addFlag, alertTeam, buildStudio, mailHost, type StudioEnv } from "./studio";
-import { addSetupFee, pendingItems, checkPromo, createCheckout, dayKey, dayLabel, dollars, MONTHLY_CENTS, portalUrl, pricesMatch, realDeps, signupsOpen, stripeReady, trialEndMs, verifySignature, SETUP_CENTS, TESTER_SETUP_CENTS, type Deps, type TrialEnv } from "./stripe";
+import { addSetupFee, pendingItems, checkPromo, createCheckout, dayKey, dayLabel, dollars, MONTHLY_CENTS, portalUrl, pricesMatch, realDeps, signupsOpen, stripeReady, testSignupsOpen, trialEndMs, verifySignature, SETUP_CENTS, TESTER_SETUP_CENTS, type Deps, type TrialEnv } from "./stripe";
 
 const GO_PER_IP = 10;
 const WAITLIST_PER_IP = 5;
@@ -77,7 +79,7 @@ export async function handleTrial(request: Request, env: StudioEnv, deps: Deps =
   const p = url.pathname.replace(/\/+$/, "") || "/";
   const post = request.method === "POST";
   if (p === "/api/stripe/webhook") return post ? webhook(request, env, deps) : new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
-  if (p === "/start" && request.method === "GET") return startGet(url, env, deps);
+  if (p === "/start" && request.method === "GET") return startGet(request, url, env, deps);
   if (p === "/start/thanks" && request.method === "GET") return html(thanksPage(), 200, false);
   if (p === "/start/manage" && request.method === "GET") return manage(request, url, env, deps);
   if (p === "/start/go" && post) return go(request, url, env, deps);
@@ -85,9 +87,13 @@ export async function handleTrial(request: Request, env: StudioEnv, deps: Deps =
   return html(messagePage("Not found", "That page does not exist."), 404, false);
 }
 
-function startGet(url: URL, env: TrialEnv, deps: Deps): Response {
-  if (!canOpen(env)) return html(waitlistPage(), 200, false);
-  return html(startPage({ now: deps.now(), code: clean(url.searchParams.get("code"), 40) }));
+/** While sign-up is closed, only a harness TEST session with a test-mode Stripe key may walk it. */
+const testWalk = async (env: TrialEnv, request: Request) => !canOpen(env) && !!env.DB && testSignupsOpen(env) && (await testSession(env, request));
+
+async function startGet(request: Request, url: URL, env: TrialEnv, deps: Deps): Promise<Response> {
+  const testing = (await testWalk(env, request)) && (await testAllowed(env.DB!, request, "/start", readForm, env.DEVELOPER_EMAIL));
+  if (!canOpen(env) && !testing) return html(waitlistPage(), 200, false);
+  return html(startPage({ now: deps.now(), code: clean(url.searchParams.get("code"), 40) }), 200, !testing);
 }
 
 async function joinWaitlist(request: Request, url: URL, env: TrialEnv): Promise<Response> {
@@ -112,10 +118,19 @@ const DOWN = "We could not reach our payment provider just now, and nothing was 
 
 async function go(request: Request, url: URL, env: TrialEnv, deps: Deps): Promise<Response> {
   if (!sameOrigin(request, url)) return html(messagePage("That did not work", "Reload the page and try again."), 403, false);
-  if (!canOpen(env)) return html(waitlistPage(), 200, false);
+  const testing = await testWalk(env, request);
+  if (!canOpen(env) && !testing) return html(waitlistPage(), 200, false);
   const t = await tries(env.DB!, "start-go", request, GO_PER_IP);
   if (t === "store") return html(waitlistPage({ error: "We could not start your sign-up just now, and nothing was charged. Please try again in a few minutes." }), 503, false);
   if (t === "over") return html(messagePage("Too many tries", "Too many tries from this connection. Please wait a few minutes and try again."), 429, false);
+  // The check reads the same values the checkout below uses (first value wins, business cleaned the same way).
+  const testFields = async (r: Request) => {
+    const f = await readForm(r);
+    return f && { business: clean(f.business, 80), email: f.email ?? "" };
+  };
+  if (testing && !(await testAllowed(env.DB!, request, "/start/go", testFields, env.DEVELOPER_EMAIL))) {
+    return html(messagePage("Refused", "A TEST sign-up needs a business name that starts with TEST and a +test- email address of the developer inbox."), 403, false);
+  }
   const form = await readForm(request);
   const now = deps.now();
   const business = clean(form?.business, 80);
