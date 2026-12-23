@@ -28,6 +28,8 @@ export interface TrialEnv extends TeamEnv {
   STRIPE_PRICE_MONTHLY?: string;
   STRIPE_PRICE_SETUP?: string;
   STRIPE_TESTER_COUPON?: string;
+  /** The customer portal settings scripts/stripe-setup.mjs made. Unset = the account's own default settings. */
+  STRIPE_PORTAL_CONFIG?: string;
   /** "1" opens sign-up. Anything else (default "0") shows the waitlist and can charge nobody. */
   TRIAL_SIGNUP_ENABLED?: string;
 }
@@ -43,6 +45,9 @@ const real = (v: string | undefined, prefix: RegExp): v is string => typeof v ==
 /** Can the server talk to Stripe and read its webhooks at all? (Existing customers still need the webhook while sign-up is closed.) */
 export const stripeReady = (env: TrialEnv): boolean =>
   real(env.STRIPE_SECRET_KEY, /^(sk|rk)_(test|live)_\w{8,}$/) && real(env.STRIPE_WEBHOOK_SECRET, /^whsec_\w{8,}$/);
+
+/** Can we create a tester's promotion code? Needs the key and the tester coupon, not the open switch. */
+export const codesReady = (env: TrialEnv): boolean => real(env.STRIPE_SECRET_KEY, /^(sk|rk)_(test|live)_\w{8,}$/) && real(env.STRIPE_TESTER_COUPON, /^[\w-]{3,}$/);
 
 /** New sign-ups are open only with the switch on AND every key and id real. Anything else = waitlist, nothing can charge. */
 export const signupsOpen = (env: TrialEnv): boolean =>
@@ -192,7 +197,9 @@ export async function createCheckout(env: TrialEnv, deps: Deps, s: SessionIn): P
 }
 
 export async function portalUrl(env: TrialEnv, deps: Deps, customer: string, returnUrl: string): Promise<string> {
-  const r = await stripeCall<{ url?: string }>(env, deps, "POST", "/v1/billing_portal/sessions", { customer, return_url: returnUrl });
+  // Settings made by the API are never the account's default, so they are named here.
+  const configuration = real(env.STRIPE_PORTAL_CONFIG, /^bpc_\w+$/) ? env.STRIPE_PORTAL_CONFIG : "";
+  const r = await stripeCall<{ url?: string }>(env, deps, "POST", "/v1/billing_portal/sessions", { customer, return_url: returnUrl, ...(configuration ? { configuration } : {}) });
   if (typeof r.url !== "string" || !r.url.startsWith("https://billing.stripe.com/")) throw new StripeError(502, "no_url");
   return r.url;
 }
@@ -205,21 +212,24 @@ export type SetupResult = { state: "queued"; item: string } | { state: "failed";
  * trial and never on day 1. Refuses (and says why) unless the subscription is still trialing, the item is not attached to
  * any invoice yet, and Stripe's price is the amount the page promised. Throws on a Stripe outage so the webhook is retried.
  */
-export async function addSetupFee(env: TrialEnv, deps: Deps, o: { customer: string; subscription: string; tester: boolean }): Promise<SetupResult & { status: string; trialEnd: number | null }> {
+export async function addSetupFee(env: TrialEnv, deps: Deps, o: { customer: string; subscription: string; tester: boolean; exactCents?: number }): Promise<SetupResult & { status: string; trialEnd: number | null }> {
   const sub = await stripeCall(env, deps, "GET", `/v1/subscriptions/${o.subscription}`);
   const nowS = Math.floor(deps.now() / 1000);
   const trialEnd = typeof sub.trial_end === "number" ? sub.trial_end : null;
   const status = String(sub.status ?? "");
   const base = { status, trialEnd };
   if (status !== "trialing" || !trialEnd || trialEnd <= nowS) return { ...base, state: "failed", why: "not_trialing" };
+  // A sign-up whose subscription already carries a discount gets the setup fee as an exact, non-discountable
+  // amount, so that discount can never touch it and it is never discounted twice.
+  const price: Record<string, string> = o.exactCents ? { amount: String(o.exactCents), currency: "usd", discountable: "false" } : { "pricing[price]": env.STRIPE_PRICE_SETUP ?? "" };
   const params: Record<string, string> = {
     customer: o.customer,
     subscription: o.subscription,
-    "pricing[price]": env.STRIPE_PRICE_SETUP ?? "",
-    description: "One-time setup fee: we build your studio with your logo and set it up with you",
+    ...price,
+    description: "One-time setup fee: we build your studio under your business name and set it up with you",
     "metadata[kind]": "setup_fee",
   };
-  if (o.tester) params["discounts[0][coupon]"] = env.STRIPE_TESTER_COUPON ?? "";
+  if (o.tester && !o.exactCents) params["discounts[0][coupon]"] = env.STRIPE_TESTER_COUPON ?? "";
   const item = await stripeCall(env, deps, "POST", "/v1/invoiceitems", params, `setup-fee:${o.subscription}`);
   const undo = async (why: string): Promise<SetupResult & { status: string; trialEnd: number | null }> => {
     await stripeCall(env, deps, "DELETE", `/v1/invoiceitems/${item.id}`).catch(() => null);
@@ -227,8 +237,19 @@ export async function addSetupFee(env: TrialEnv, deps: Deps, o: { customer: stri
   };
   // Attached to an invoice already = it would bill now. Take it back out.
   if (item.invoice) return undo("attached_to_invoice");
-  if (item.amount !== SETUP_CENTS) return undo("price_mismatch");
+  if (item.amount !== (o.exactCents ?? SETUP_CENTS)) return undo("price_mismatch");
   return { ...base, state: "queued", item: String(item.id) };
+}
+
+/**
+ * What is already waiting on this customer's next invoice: our own setup fee (a retried event), or something a
+ * person added by hand. Either way nothing more is added.
+ */
+export async function pendingItems(env: TrialEnv, deps: Deps, customer: string, subscription: string): Promise<{ ours: string | null; other: boolean }> {
+  const list = await stripeCall<{ data?: any[] }>(env, deps, "GET", "/v1/invoiceitems", { customer, pending: "true", limit: "20" });
+  const items = list.data ?? [];
+  const mine = items.find((i) => i?.metadata?.kind === "setup_fee" && (!i.subscription || i.subscription === subscription));
+  return { ours: mine ? String(mine.id) : null, other: !mine && items.some((i) => Number(i?.amount) > 0) };
 }
 
 // ---------- the webhook signature ----------

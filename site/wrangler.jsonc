@@ -14,14 +14,16 @@
   "d1_databases": [{ "binding": "DB", "database_name": "my302studio-team", "database_id": "fd7ab00b-d1ea-4ad6-bcdd-49ec7a40ef67", "migrations_dir": "migrations" }],
   // Team login codes go out through Cloudflare Email Service, only from this address.
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["login@my302studio.com"] }],
-  // Self-serve sign-up (src/trial). Placeholders until the Stripe account exists (docs/302/STRIPE-SETUP.md). The switch
+  // Self-serve sign-up (src/trial). Placeholders until the Stripe account exists (docs/302/STRIPE-SETUP.md; scripts/stripe-setup.mjs fills the ids). The switch
   // stays "0" and sign-up stays closed until a real key AND real ids are set. Secrets STRIPE_SECRET_KEY and
   // STRIPE_WEBHOOK_SECRET are never here: `wrangler secret put`, from stdin.
   "vars": {
     "TRIAL_SIGNUP_ENABLED": "0",
     "STRIPE_PRICE_MONTHLY": "price_PLACEHOLDER_monthly",
     "STRIPE_PRICE_SETUP": "price_PLACEHOLDER_setup",
-    "STRIPE_TESTER_COUPON": "PLACEHOLDER_tester_coupon"
+    "STRIPE_TESTER_COUPON": "PLACEHOLDER_tester_coupon",
+    "STRIPE_PORTAL_CONFIG": "PLACEHOLDER_portal_config",
+    "STRIPE_WEBHOOK_ID": "PLACEHOLDER_webhook_id"
   },
   // Daily 16:00 UTC (10:00 or 11:00 Central): the day-7 and day-12 trial reminder emails.
   "triggers": { "crons": ["0 16 * * *"] },

@@ -12,13 +12,16 @@ const AMBER = "#F59E0B";
 const GRAY = "#6B7280";
 const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
 
-export const inviteMail = (to: string, name: string, link: string): Mail => {
+/** A founding tester's invite also carries their code. `open` = the sign-up page can take it today. */
+export const inviteMail = (to: string, name: string, link: string, tester: { code: string; open: boolean } | null = null): Mail => {
+  const codeLine = tester ? `Your tester code is ${tester.code}: your followers get 14 days free and half off setup when they sign up at https://my302studio.com/start and enter it.${tester.open ? "" : " Sign-up there is not open yet."}` : "";
   const n = esc(name);
   const l = esc(link);
   const text = [
     `Your ${name} studio is ready.`,
     `302 Digital set it up for you. Your contact is Will at 302 Digital. The studio takes the videos you already have, cuts them into short captioned clips and lines them up for the week. Nothing posts until you say yes.`,
     `Open your studio:\n${link}\nThe link works once and stays good for 14 days. After you open it, you log in with a code we email you. There is no password.`,
+    ...(codeLine ? [codeLine] : []),
     `Have these ready:\n- A free Buffer account (buffer.com) with your Instagram and TikTok added. This is how the posts you approve go out.\n- Your channels: the Instagram, TikTok or YouTube accounts you post on.\n- Optional: your own Claude, OpenAI or Gemini key, if you want the studio's AI work to run on your own account. You pay that company, and you can skip it.`,
     `Questions, or not sure this is for you? Reply to this email. It goes to Will at 302 Digital.`,
     `How we handle your data: ${PRIVACY_URL}\nTerms: ${TERMS_URL}\n302 Studios is run by 302 Digital Advisory LLC.`,
@@ -37,6 +40,7 @@ export const inviteMail = (to: string, name: string, link: string): Mail => {
 <p style="margin:0 0 4px;font:14px/1.5 ${FONT};color:${GRAY}">Or paste this link into your browser:</p>
 <p style="margin:0 0 16px;font:14px/1.5 ${FONT};word-break:break-all"><a href="${l}" style="color:${NAVY}">${l}</a></p>
 <p style="${p}">The link works once and stays good for 14 days. After you open it, you log in with a code we email you. There is no password.</p>
+${codeLine ? `<p style="${p}">${esc(codeLine)}</p>` : ""}
 <h2 style="margin:24px 0 8px;font:700 16px/1.3 ${FONT};color:${NAVY}">Have these ready</h2>
 <ul style="margin:0 0 16px;padding-left:20px;font:16px/1.55 ${FONT};color:${NAVY}">
 <li style="margin:0 0 8px">A free Buffer account (buffer.com) with your Instagram and TikTok added. This is how the posts you approve go out.</li>

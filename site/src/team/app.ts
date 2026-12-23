@@ -1,6 +1,8 @@
 // The team area of my302studio.com: /team (login), /team/plan, /team/costs, /team/admin.
 // Every route here is server-checked: no page body leaves without a live session (read fresh from D1),
 // and the admin routes need an owner. Responses to a person who is not on the team never say so.
+import { testerCode } from "./testerCode";
+import { codesReady, type Deps, type TrialEnv } from "../trial/stripe";
 import { checkCode, consumeCode, devCodeField, mintCode, signSession, underIpLimit, verifySessionCookie, VERIFY_PER_IP, isLocalHost } from "../../../shared/emailCode";
 import { activeMember, addMember, cleanEmail, createSession, endSession, ensureSeed, listMembers, purge, recentAudit, removeMember, sessionMember, setRole, SESSION_DAYS, type Role } from "./db";
 import { addedMail, canSend, codeMail, sendTeamMail } from "./mail";
@@ -151,6 +153,7 @@ async function route(c: Ctx, path: string, docs: TeamDocs): Promise<Response> {
   if (path.startsWith("/team/admin/")) return admin(c, path);
   if (path === "/team/studios/act") return studiosAct(c);
   if (path === "/team/signups/done") return signupDone(c);
+  if (path === "/team/testers/code") return makeCode(c);
   if (path === "/team/studios/brand") return studiosBrand(c);
   if (path === "/team/new") return newPost(c);
   if (path === "/team/new/retry") return newRetry(c);
@@ -260,7 +263,7 @@ async function studiosGet(c: Ctx, path: string): Promise<Response> {
     // The sign-up lists never take the studios page down: an unreadable table just shows none.
     const signups = await listSignups(c.env.DB).catch(() => []);
     const referrals = await referralCounts(c.env.DB).catch(() => []);
-    return respond(studiosPage(o.s, rows, await recentStudioAudit(c.env.DB), err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined, hs, Date.now(), signups, referrals), 200);
+    return respond(studiosPage(o.s, rows, await recentStudioAudit(c.env.DB), err ? { key: "", err: err.slice(0, 200) } : STUDIO_FLASH.includes(m) ? { key: m } : undefined, hs, Date.now(), signups, referrals, codesReady(c.env as Ctx["env"] & TrialEnv)), 200);
   }
   const studio = findStudio(c.url.searchParams.get("slug") ?? undefined, all);
   if (!studio || !key) return respond(messagePage("Not found", "There is nothing at this address."), 404);
@@ -308,6 +311,18 @@ async function signupDone(c: Ctx): Promise<Response> {
   return redirect(id ? "/team/studios?m=signup_done#signups" : "/team/studios?m=unknown");
 }
 
+/** This tester's Stripe code, made now if it can be (a no-op for anyone who is not a tester). */
+const codeFor = (c: Ctx, slug: string) => testerCode(c.env as Ctx["env"] & TrialEnv, { fetch: c.f as Deps["fetch"], now: () => Date.now() }, slug).catch(() => ({ ok: false as const, why: "stripe" as const }));
+
+async function makeCode(c: Ctx): Promise<Response> {
+  const o = await owner(c);
+  if (o instanceof Response) return o;
+  const body = (await readBody(c.request)) ?? {};
+  const r = await codeFor(c, typeof body.slug === "string" ? body.slug : "");
+  if (r.ok) return redirect("/team/studios?m=code_made");
+  return redirect(`/team/studios?m=${r.why === "not_connected" ? "code_off" : r.why === "stripe" ? "code_fail" : "unknown"}`);
+}
+
 /** Edit brand: name and colour of ONE handed-over studio. Saved here, then that studio alone is redeployed. */
 async function studiosBrand(c: Ctx): Promise<Response> {
   const o = await owner(c);
@@ -321,6 +336,7 @@ async function studiosBrand(c: Ctx): Promise<Response> {
     if (saved.code === "not_found") return redirect("/team/studios?m=unknown");
     return redirect(`/team/studios?err=${encodeURIComponent(saved.message)}`);
   }
+  if (tester) await codeFor(c, slug);
   const d = await dispatchRedeploy(c.env, slug, c.f);
   await studioAudit(c.env.DB, o.s.email, "brand", slug, d.ok);
   return redirect(d.ok ? "/team/studios?m=brand" : "/team/studios?m=brand_nostart");
@@ -353,6 +369,8 @@ async function newPost(c: Ctx): Promise<Response> {
   if (!made.ok) return refuse(made.message, made.status, keep);
   // A repeat of the same form (a double tap) is the same studio: no second job.
   if (made.reused) return redirect("/team/studios?m=already");
+  // Before the setup job, so a tester's invite already carries their code.
+  if (checked.testerUntil) await codeFor(c, made.slug);
   await startSetup(c.env, made.slug, c.f);
   return redirect("/team/studios?m=started");
 }

@@ -17,7 +17,7 @@ const WHSEC = ["whsec", "FAKEFAKEFAKE0002"].join("_");
 const SECRET = "team-session-secret-for-tests-0123456789";
 const OWNER = "owner-one@example.test";
 const MEMBER = "member-one@example.test";
-const OPEN: Partial<TrialEnv> = { STRIPE_SECRET_KEY: KEY, STRIPE_WEBHOOK_SECRET: WHSEC, STRIPE_PRICE_MONTHLY: "price_monthlyTest1", STRIPE_PRICE_SETUP: "price_setupTest1", STRIPE_TESTER_COUPON: "TESTERHALF", TRIAL_SIGNUP_ENABLED: "1", TEAM_SESSION_SECRET: SECRET, FAKE_SERVICES: "1" };
+const OPEN: Partial<TrialEnv> = { STRIPE_SECRET_KEY: KEY, STRIPE_WEBHOOK_SECRET: WHSEC, STRIPE_PRICE_MONTHLY: "price_monthlyTest1", STRIPE_PRICE_SETUP: "price_setupTest1", STRIPE_TESTER_COUPON: "TESTERHALF", TRIAL_SIGNUP_ENABLED: "1", TEAM_SESSION_SECRET: SECRET, FAKE_SERVICES: "1", ...({ PROVISION_DISPATCH_TOKEN: "test-start-key" } as Partial<TrialEnv>) };
 
 interface Call { method: string; path: string; params: URLSearchParams; idem: string | null }
 interface Fake {
@@ -44,6 +44,8 @@ function stripe(f: Fake = {}) {
       calls.push({ method, path: u.pathname, params, idem });
       const ok = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s });
       if (f.down) throw new Error("network down");
+      // The studio setup job is started on GitHub as soon as someone signs up.
+      if (u.hostname === "api.github.com") return new Response(null, { status: 204 });
       const p = u.pathname;
       if (p === "/v1/promotion_codes") return ok({ data: f.promo === null ? [] : [f.promo ?? { code: "NOVA50", active: true, promotion: { coupon: "TESTERHALF" }, metadata: { tester_email: "nova@example.test" } }] });
       if (p.startsWith("/v1/coupons/")) return ok({ id: "TESTERHALF", valid: true, percent_off: f.couponPercent ?? 50 });

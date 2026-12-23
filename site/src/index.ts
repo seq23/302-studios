@@ -3,7 +3,9 @@
 // webhook; those and /team are the only paths that touch D1. A daily cron sends the day-7 and day-12 trial reminders.
 import { handleTeam } from "./team/app";
 import { handleTrial, runReminders } from "./trial/app";
-import type { TrialEnv } from "./trial/stripe";
+import { realDeps, type TrialEnv } from "./trial/stripe";
+import { retryStudios } from "./trial/studio";
+import { testerCodes } from "./team/testerCode";
 import { RELAY_PATH, relayGoogle } from "./oauthRelay";
 const GSC_FILE = "/google692fc648b3ad5b17.html";
 import { handleRegistry, REGISTRY_BASE, type HandoverEnv } from "./team/handover";
@@ -31,9 +33,14 @@ export default {
     if (url.pathname === "/api/stripe/webhook" || url.pathname === "/start" || url.pathname.startsWith("/start/")) return handleTrial(request, env);
     return env.ASSETS.fetch(request);
   },
-  // Daily (wrangler.jsonc triggers.crons): the trial reminders. Nothing to do while no sign-up exists.
+  // Daily (wrangler.jsonc triggers.crons): the trial reminders, studios not yet built, tester codes not yet made.
   async scheduled(_event: unknown, env: Env): Promise<void> {
     const r = await runReminders(env);
     console.log("trial.reminders", r.sent, r.failed);
+    // Codes first, so a tester whose studio is invited by this run already has one.
+    const c = await testerCodes(env, realDeps);
+    console.log("tester.codes", c.made, c.failed);
+    const s = await retryStudios(env, realDeps);
+    console.log("trial.studios", s.tried, s.failed);
   },
 };

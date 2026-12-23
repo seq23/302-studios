@@ -130,6 +130,9 @@ const STUDIO_MSG: Record<string, string> = {
   reset: "Reset. The studio is back to an unclaimed slot: mint its new invite with npm run studio:invite <slug>.",
   confirm: "To delete or reset, type the studio's short name exactly as shown.",
   unknown: "That studio is not on the list.",
+  code_made: "Code made. It is shown under the tester.",
+  code_off: "Stripe is not connected yet. The code is made by itself once it is.",
+  code_fail: "Stripe did not make the code just now. Try again in a minute; it is also tried every day.",
 };
 
 
@@ -157,7 +160,18 @@ export function testerLine(until: string | null | undefined, at: number): string
   return `<p class="sub tester"><b>Founding tester</b> · ${over ? `free period ended ${esc(text)}` : `free until ${esc(text)}`}</p>`;
 }
 
-function handoverRows(hs: Handover[], at: number): string {
+/** A tester's own code and how it is doing, next to their name. */
+function codeLine(h: Handover, refs: ReferralRow[], connected: boolean): string {
+  if (h.tester_code) {
+    const r = refs.find((x) => x.code === h.tester_code);
+    return `<p class="sub">Code <b>${esc(h.tester_code)}</b> · ${r?.signups ?? 0} signed up · <b>${r?.qualified ?? 0} of 10</b> still paying after 2 paid months</p>`;
+  }
+  if (!h.tester_free_until) return "";
+  if (!connected) return `<p class="sub">Their code is made when Stripe is connected.</p>`;
+  return `<p class="sub">No code yet.</p><div class="acts"><form method="post" action="/team/testers/code"><input type="hidden" name="slug" value="${esc(h.slug)}"><button class="btn2" type="submit">Make code</button></form></div>`;
+}
+
+function handoverRows(hs: Handover[], at: number, refs: ReferralRow[], connected: boolean): string {
   if (!hs.length) return "";
   const items = hs
     .map((h) => {
@@ -179,7 +193,7 @@ function handoverRows(hs: Handover[], at: number): string {
           ? `<details class="rm"><summary class="btn2">Edit brand</summary><form class="add" method="post" action="/team/studios/brand"><input type="hidden" name="slug" value="${esc(h.slug)}"><label for="bn-${esc(h.slug)}">Business name</label><input id="bn-${esc(h.slug)}" name="name" required minlength="2" maxlength="80" autocomplete="off" value="${esc(h.name)}"><label for="ba-${esc(h.slug)}">Brand colour</label><span class="colour"><input id="ba-${esc(h.slug)}" name="accent" type="color" value="${esc(h.brand_accent ?? "#1a73e8")}"><label class="check" for="bu-${esc(h.slug)}"><input id="bu-${esc(h.slug)}" name="use_accent" type="checkbox" value="yes"${h.brand_accent ? " checked" : ""}> Use this colour</label></span><label for="bt-${esc(h.slug)}">Or type the colour code</label><input id="bt-${esc(h.slug)}" name="accent_text" type="text" autocapitalize="none" autocomplete="off" maxlength="7" size="9" placeholder="#1a73e8" value=""><input type="hidden" name="tester_form" value="1"><label class="check" for="bf-${esc(h.slug)}"><input id="bf-${esc(h.slug)}" name="founding_tester" type="checkbox" value="yes"${h.tester_free_until ? " checked" : ""}> Founding tester</label><label for="bd-${esc(h.slug)}">Free until</label><input id="bd-${esc(h.slug)}" name="free_until" type="date" value="${esc(h.tester_free_until ?? "")}"><p class="hint">Only the name, colour and founding-tester day change. The logo, the email and her data stay as they are. The name and colour take about 3 minutes to show; the free-until day shows here at once. Untick Founding tester to remove it.</p><button class="btn" type="submit">Save and update the studio</button></form></details>`
           : "";
       const logo = h.logo_type ? `<img class="logo" src="/team/new/logo?slug=${encodeURIComponent(h.slug)}" alt="" width="40" height="40">` : "";
-      return `<li class="row"><div class="who2"><span class="em">${logo}${esc(h.name)}</span><span class="chip st-${esc(h.status)}">${chip}</span></div><p class="sub">${esc(h.slug)} · started ${esc(day(h.created_at))}</p>${testerLine(h.tester_free_until, at)}${line}${retry}${edit}</li>`;
+      return `<li class="row"><div class="who2"><span class="em">${logo}${esc(h.name)}</span><span class="chip st-${esc(h.status)}">${chip}</span></div><p class="sub">${esc(h.slug)} · started ${esc(day(h.created_at))}</p>${testerLine(h.tester_free_until, at)}${codeLine(h, refs, connected)}${line}${retry}${edit}</li>`;
     })
     .join("");
   return `<h2>Handing over</h2><ul class="rows">${items}</ul>`;
@@ -224,7 +238,19 @@ const SETUP_WORDS: Record<string, string> = {
   queued: "setup fee queued for day 15",
   pending: "setup fee not queued yet",
   failed: "setup fee NOT queued: add it by hand in Stripe before day 15",
+  manual: "setup fee NOT added: read the note, and add it by hand in Stripe before day 15",
+  not_ours: "not the $50 a month plan: nothing was added",
 };
+
+/** Where this sign-up's studio is, in one line. */
+function studioLine(r: SignupRow): string {
+  if (r.setup_state === "not_ours") return "";
+  if (!r.studio_slug || !r.studio_status) return `<p class="sub err">${esc(r.studio_note ?? "studio not started yet")}</p>`;
+  const stop = STOPS[r.studio_stop ?? ""] ?? STOPS.UNEXPECTED;
+  const bad = r.studio_status === "failed" || (r.studio_status === "live" && !!r.studio_stop);
+  const words = r.studio_status === "invited" ? "invite sent" : bad ? `${r.studio_status === "live" ? "live, invite not sent" : "not started"}: ${stop}` : r.studio_status === "live" ? "live, sending the invite" : "being made";
+  return `<p class="sub${bad ? " err" : ""}">Studio ${esc(r.studio_slug)}: ${esc(words)}</p>`;
+}
 /** Self-serve sign-ups waiting for a person to build the studio, and how many paying referrals each tester code has. */
 function signupRows(list: SignupRow[], refs: ReferralRow[]): string {
   if (!list.length && !refs.length) return "";
@@ -232,9 +258,11 @@ function signupRows(list: SignupRow[], refs: ReferralRow[]): string {
     .map((r) => {
       const done = r.handed_over_at ? `<p class="sub">Handed over ${esc(day(r.handed_over_at))}.</p>` : `<div class="acts"><form method="post" action="/team/signups/done"><input type="hidden" name="id" value="${r.id}"><button class="btn2" type="submit">Mark handed over</button></form></div>`;
       const bad = r.setup_state !== "queued" ? " err" : "";
+      const flag = r.flag ? `<p class="sub err">Check: ${esc(r.flag)}</p>` : "";
+      const fee = r.setup_cents ? ` ($${(r.setup_cents / 100).toFixed(0)})` : "";
       return `<li class="row"><div class="who2"><span class="em">${esc(r.business)}</span><span class="chip">${esc(r.handed_over_at ? "Handed over" : "Pending hand-over")}</span></div>
-<p class="sub">${esc(r.email)} · signed up ${esc(day(r.created_at))} · ${esc(r.status)}${r.promo_code ? ` · code ${esc(r.promo_code)}` : ""} · ${r.paid_months} paid month${r.paid_months === 1 ? "" : "s"}</p>
-<p class="sub${bad}">${esc(SETUP_WORDS[r.setup_state] ?? r.setup_state)} ($${(r.setup_cents / 100).toFixed(0)})</p>${done}</li>`;
+<p class="sub">${esc(r.email)} · signed up ${esc(day(r.created_at))} · ${esc(r.status)}${r.promo_code ? ` · code ${esc(r.promo_code)}` : ""}${r.source === "payment_link" ? " · Payment Link" : ""} · ${r.paid_months} paid month${r.paid_months === 1 ? "" : "s"}</p>
+<p class="sub${bad}">${esc(SETUP_WORDS[r.setup_state] ?? r.setup_state)}${fee}</p>${studioLine(r)}${flag}${done}</li>`;
     })
     .join("");
   const codes = refs
@@ -243,7 +271,7 @@ function signupRows(list: SignupRow[], refs: ReferralRow[]): string {
   return `<h2 id="signups">Sign-ups (pending hand-over)</h2><ul class="rows">${items || "<li>None yet.</li>"}</ul>${codes ? `<h2>Tester codes</h2><ul class="rows">${codes}</ul>` : ""}`;
 }
 
-export function studiosPage(user: { email: string; role: Role }, rows: { s: StudioEntry; read: Read }[], audit: StudioAuditRow[], flash?: { key: string; err?: string }, handovers: Handover[] = [], at = Date.now(), signups: SignupRow[] = [], referrals: ReferralRow[] = []): string {
+export function studiosPage(user: { email: string; role: Role }, rows: { s: StudioEntry; read: Read }[], audit: StudioAuditRow[], flash?: { key: string; err?: string }, handovers: Handover[] = [], at = Date.now(), signups: SignupRow[] = [], referrals: ReferralRow[] = [], stripeConnected = false): string {
   const msg = flash?.err ? `<p class="msg err" role="alert">${esc(flash.err)}</p>` : flash && (STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key]) ? `<p class="msg${["confirm", "unknown", "noretry", "brand_nostart"].includes(flash.key) ? " err" : ""}" role="status">${esc(STUDIO_MSG[flash.key] ?? HANDOVER_MSG[flash.key])}</p>` : "";
   const items = rows
     .map(({ s, read }) => {
@@ -273,7 +301,7 @@ export function studiosPage(user: { email: string; role: Role }, rows: { s: Stud
     "Studios",
     `<h1>Studios</h1>${msg}
 <p class="lede">Every 302 studio, read live. Team login does not open client studios.</p>
-<p><a class="btn" href="/team/new">New studio</a></p>${handoverRows(handovers, at)}${signupRows(signups, referrals)}
+<p><a class="btn" href="/team/new">New studio</a></p>${handoverRows(handovers, at, referrals, stripeConnected)}${signupRows(signups, referrals)}
 <ul class="rows">${items || "<li>No studios yet.</li>"}</ul>
 <h2>Recent activity</h2>
 <ul class="log">${log}</ul>`,

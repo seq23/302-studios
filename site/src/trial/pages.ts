@@ -37,7 +37,7 @@ export function startPage(f: OpenForm): string {
 ${err}
 <section class="terms" aria-labelledby="t-h"><h2 id="t-h">What you pay, and when</h2>
 <p class="big"><b>${esc(chargeLine(f.now, false))}</b></p>
-<p>The ${dollars(SETUP_CENTS)} is a one-time setup fee: we build your studio with your logo and set it up with you. It is charged on ${esc(end)} with your first month. <b>Nothing is charged today.</b></p>
+<p>The ${dollars(SETUP_CENTS)} is a one-time setup fee: we build your studio under your business name and set it up with you; you can add your logo in Settings. It is charged on ${esc(end)} with your first month. <b>Nothing is charged today.</b></p>
 <p>With a tester code, setup is half off (${dollars(TESTER_SETUP_CENTS)}), so you would be charged ${dollars(firstCharge(true))} on ${esc(end)}.</p>
 <p>We email you a confirmation with a cancel link right away, a reminder on day 7 and day 12, and a receipt on ${esc(end)}. Cancel online any time, with the link in those emails. Cancelling before ${esc(end)} costs nothing. Cancelling pauses your studio, you have 30 days to download your files, then everything in it is deleted.</p></section>
 <form method="post" action="/start/go" class="signup">
@@ -55,7 +55,7 @@ ${code ? `<p class="small">We check this code with our payment provider when you
 export function waitlistPage(opts: { done?: boolean; error?: string } = {}): string {
   const body = opts.done
     ? `<h1>You are on the list</h1><p class="lede">Thank you. We will write once, the day sign-up opens, and not before.</p><p><a href="/">Back to 302 Studios</a></p>`
-    : `<h1>Not open yet</h1><p class="lede">Self-serve sign-up is not open yet. When it opens: ${TRIAL_DAYS} days free with a card on file, then ${dollars(MONTHLY_CENTS)} a month. Leave your email and we will write once, the day it opens.</p>
+    : `<h1>Not open yet</h1><p class="lede">Self-serve sign-up is not open yet. When it opens: ${TRIAL_DAYS} days free with a card on file. Then a one-time ${dollars(SETUP_CENTS)} setup fee (${dollars(TESTER_SETUP_CENTS)} with a tester code), charged with your first month, and ${dollars(MONTHLY_CENTS)} a month. Leave your email and we will write once, the day it opens.</p>
 ${opts.error ? `<p class="msg err" role="alert">${esc(opts.error)}</p>` : ""}
 <form method="post" action="/start/waitlist" class="signup"><label for="w">Your email</label><input id="w" name="email" type="email" required maxlength="200" autocomplete="email" inputmode="email">
 <p class="small">Only this one email, about this. We do not charge anything.</p><button class="btn" type="submit">Join the waitlist</button></form>`;
