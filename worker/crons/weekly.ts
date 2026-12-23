@@ -74,7 +74,7 @@ export async function weeklyRecap(env: Env, opts: { sendNow?: boolean } = {}): P
     return { sent: false, reason: "nothing_happened" };
   }
   const { html, text } = emailFrame("Your week at a glance", lines, { label: "Open the dashboard", url: env.PUBLIC_BASE_URL });
-  const r = await sendEmail(env, { kind: "weekly_recap", to: s.notify_emails, subject: "Weekly recap", html, text, sendNow: opts.sendNow });
+  const r = await sendEmail(env, { kind: "weekly_recap", to: s.notify_emails, subject: `${(env.APP_NAME || "Your studio").trim()}: your week at a glance`, html, text, sendNow: opts.sendNow, unsubscribeUrl: env.PUBLIC_BASE_URL ? `${env.PUBLIC_BASE_URL.replace(/\/$/, "")}/settings` : undefined });
   log.info("weekly.recap", { posted: postedN, planned: plannedN, followups_due: due.length });
   // "sent" only when a message left: a refused send, an empty recipient list (nobody has claimed the
   // studio, or only the host's blocked address is on it) and a practice record are not a send.

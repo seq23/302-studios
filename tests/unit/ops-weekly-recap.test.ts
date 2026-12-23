@@ -49,6 +49,8 @@ describe("signed weekly recap", () => {
     expect(await r.json()).toMatchObject({ ok: true, sent: true });
     expect(sent().n).toBe(1);
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'weekly.ops_recap'").get()).toEqual({ n: 1 });
+    // Named, not a bare "Weekly recap": a generic subject from a new domain reads as bulk mail.
+    expect(db.raw.prepare("SELECT subject FROM emails_sent WHERE kind = 'weekly_recap'").get()).toEqual({ subject: "S: your week at a glance" });
   });
   it("a claimed studio with no OWNER_EMAIL secret sends to the claimed owner (was [undefined]: a 500)", async () => {
     env = { ...env, OWNER_EMAIL: undefined, UPGRADES: JSON.stringify({ emailDigest: true }) } as unknown as Env;

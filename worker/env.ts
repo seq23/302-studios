@@ -86,7 +86,7 @@ export interface Env {
    */
   PLATFORM_RESEND_API_KEY?: string;
   /** 302 studios: Cloudflare Email Service (scripts/studio.mjs envBlock), from STUDIO_EMAIL_ADDRESS. Used when no Resend key is set. */
-  EMAIL?: { send(m: { to: string; from: { email: string; name: string }; subject: string; text: string; html: string; replyTo?: string }): Promise<unknown> };
+  EMAIL?: { send(m: { to: string; from: { email: string; name: string }; subject: string; text: string; html: string; replyTo?: string; headers?: Record<string, string> }): Promise<unknown> };
   STUDIO_EMAIL_ADDRESS?: string;
   /** 302's own OpenRouter key for every non-demo CLIENT studio's AI (worker/lib/hostKeys.ts platformKeyFor). Never on the demo. */
   PLATFORM_OPENROUTER_API_KEY?: string;
