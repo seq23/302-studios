@@ -4,6 +4,8 @@
 // Nothing here deletes anything.
 import { teamVerify } from "../../../shared/teamSign";
 import { cleanEmail } from "./db";
+import { testerCode } from "./testerCode";
+import { signupsOpen, type Deps, type TrialEnv } from "../trial/stripe";
 import { inviteMail } from "./inviteMail";
 import { sendTeamMail, type TeamEnv } from "./mail";
 import { STUDIOS, type Fetcher, type StudioEntry } from "./studios";
@@ -29,6 +31,8 @@ export interface Handover {
   brand_accent: string | null;
   /** Founding tester: the last free day (YYYY-MM-DD, a plain calendar day). null = an ordinary studio. */
   tester_free_until: string | null;
+  /** Their own Stripe promotion code; null until Stripe is connected. */
+  tester_code: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -232,7 +236,7 @@ export async function readForm(request: Request): Promise<{ ok: true; input: For
 
 // ------------------------------------------------------------------ storage
 
-const COLS = "slug, name, status, step, stop, d1_id, logo_type, brand_accent, tester_free_until, created_by, created_at, updated_at";
+const COLS = "slug, name, status, step, stop, d1_id, logo_type, brand_accent, tester_free_until, tester_code, created_by, created_at, updated_at";
 
 function b64(bytes: Uint8Array): string {
   let s = "";
@@ -412,18 +416,22 @@ async function jobStatus(db: D1Database, h: Handover, b: Record<string, unknown>
   return jsonOut({ ok: true });
 }
 
-async function sendInvite(env: HandoverEnv & { DB: D1Database }, hostname: string, h: Handover, b: Record<string, unknown>, _f: Fetcher): Promise<Response> {
+async function sendInvite(env: HandoverEnv & { DB: D1Database }, hostname: string, h: Handover, b: Record<string, unknown>, f: Fetcher): Promise<Response> {
   // Only a live studio is invited, and only with the link its own address makes.
   if (h.status !== "live") return jsonOut({ error: "not_live" }, 409);
   if (!inviteLinkOk(h.slug, b.link)) return jsonOut({ error: "link" }, 400);
   const row = await env.DB.prepare("SELECT owner_email FROM team_handovers WHERE slug = ?").bind(h.slug).first<{ owner_email: string }>();
   if (!row) return jsonOut({ error: "not_found" }, 404);
-  const sent = await sendTeamMail(env, hostname, inviteMail(row.owner_email, h.name, b.link));
+  // A tester's invite carries their code. No code (Stripe not connected or down) never holds the invite back.
+  const code = h.tester_free_until ? await testerCode(env as HandoverEnv & TrialEnv, { fetch: f as Deps["fetch"], now: () => Date.now() }, h.slug).catch(() => null) : null;
+  const sent = await sendTeamMail(env, hostname, inviteMail(row.owner_email, h.name, b.link, code?.ok ? { code: code.code, open: signupsOpen(env as HandoverEnv & TrialEnv) } : null));
   if (!sent.ok) {
     await env.DB.prepare("UPDATE team_handovers SET status = 'live', step = 'ready', stop = 'INVITE_NOT_SENT', updated_at = ? WHERE slug = ?").bind(now(), h.slug).run();
     return jsonOut({ error: "mail" }, 502);
   }
   await env.DB.prepare("UPDATE team_handovers SET status = 'invited', step = 'ready', stop = NULL, updated_at = ? WHERE slug = ?").bind(now(), h.slug).run();
+  // A self-serve sign-up for this studio is handed over the moment its invite goes. The daily run catches a miss.
+  await env.DB.prepare("UPDATE trial_signups SET handed_over_at = ? WHERE studio_slug = ? AND handed_over_at IS NULL").bind(now(), h.slug).run().catch(() => null);
   return jsonOut({ ok: true });
 }
 

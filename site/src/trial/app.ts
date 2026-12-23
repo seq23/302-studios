@@ -10,7 +10,9 @@ import { hmacHex, timingSafeEqual, underIpLimit } from "../../../shared/emailCod
 import { cleanEmail } from "../team/db";
 import { esc, sendTeamMail, type Mail } from "../team/mail";
 import { messagePage, startPage, thanksPage, waitlistPage } from "./pages";
-import { addSetupFee, checkPromo, createCheckout, dayKey, dayLabel, dollars, MONTHLY_CENTS, portalUrl, pricesMatch, realDeps, signupsOpen, stripeReady, trialEndMs, verifySignature, SETUP_CENTS, TESTER_SETUP_CENTS, type Deps, type TrialEnv } from "./stripe";
+import { readLinkSignup } from "./link";
+import { addFlag, alertTeam, buildStudio, mailHost, type StudioEnv } from "./studio";
+import { addSetupFee, pendingItems, checkPromo, createCheckout, dayKey, dayLabel, dollars, MONTHLY_CENTS, portalUrl, pricesMatch, realDeps, signupsOpen, stripeReady, trialEndMs, verifySignature, SETUP_CENTS, TESTER_SETUP_CENTS, type Deps, type TrialEnv } from "./stripe";
 
 const GO_PER_IP = 10;
 const WAITLIST_PER_IP = 5;
@@ -69,7 +71,7 @@ async function manageId(env: TrialEnv, token: string): Promise<number | null> {
 }
 
 // ---------- the routes ----------
-export async function handleTrial(request: Request, env: TrialEnv, deps: Deps = realDeps): Promise<Response> {
+export async function handleTrial(request: Request, env: StudioEnv, deps: Deps = realDeps): Promise<Response> {
   const url = new URL(request.url);
   const p = url.pathname.replace(/\/+$/, "") || "/";
   const post = request.method === "POST";
@@ -164,7 +166,7 @@ interface StripeEvent {
   data?: { object?: Record<string, any> };
 }
 
-async function webhook(request: Request, env: TrialEnv, deps: Deps): Promise<Response> {
+async function webhook(request: Request, env: StudioEnv, deps: Deps): Promise<Response> {
   // Without both the key and the signing secret nothing can be verified, so nothing is recorded.
   if (!env.DB || !stripeReady(env)) return jsonOut({ error: "off" }, 503);
   if (Number(request.headers.get("content-length") ?? 0) > WEBHOOK_MAX_BYTES) return jsonOut({ error: "too_big" }, 413);
@@ -198,7 +200,7 @@ const subOfInvoice = (inv: Record<string, any>): string | null => {
   return typeof s === "string" ? s : typeof s?.id === "string" ? s.id : null;
 };
 
-async function handleEvent(env: TrialEnv, deps: Deps, type: string, obj: Record<string, any>): Promise<void> {
+async function handleEvent(env: StudioEnv, deps: Deps, type: string, obj: Record<string, any>): Promise<void> {
   const db = env.DB!;
   if (type === "checkout.session.completed") return onCheckout(env, deps, obj);
   if (type === "customer.subscription.updated" || type === "customer.subscription.deleted") {
@@ -219,38 +221,73 @@ async function handleEvent(env: TrialEnv, deps: Deps, type: string, obj: Record<
   }
 }
 
-async function onCheckout(env: TrialEnv, deps: Deps, s: Record<string, any>): Promise<void> {
+/** A checkout this page made (business metadata), or one made on the Payment Link. Anything else is not ours. */
+async function onCheckout(env: StudioEnv, deps: Deps, s: Record<string, any>): Promise<void> {
   const db = env.DB!;
   const business = clean(s.metadata?.business, 80);
-  // Only sessions this page created (they carry our business metadata); anything else in the account is not ours.
-  if (s.mode !== "subscription" || !business || typeof s.id !== "string" || typeof s.customer !== "string" || typeof s.subscription !== "string") return;
+  const fromLink = !business && typeof s.payment_link === "string" && !!s.payment_link;
+  if (s.mode !== "subscription" || (!business && !fromLink) || typeof s.id !== "string" || typeof s.customer !== "string" || typeof s.subscription !== "string") return;
+  const find = () => db.prepare("SELECT id, setup_state, setup_cents, plan_discount, source FROM trial_signups WHERE checkout_session = ?").bind(s.id).first<{ id: number; setup_state: string; setup_cents: number; plan_discount: number; source: string }>();
+  if (!(await find())) await (fromLink ? recordLink(env, deps, s) : recordStart(db, deps, s, business));
+  const row = await find();
+  if (!row) throw new Error("not_recorded");
+  if (row.setup_state === "pending") await queueSetupFee(env, deps, row, s.customer, s.subscription);
+  // The studio is built with nobody pressing anything; a setup that cannot start is retried daily and the team told.
+  await buildStudio(env, deps, row.id);
+  await alertTeam(env, deps, row.id);
+  await sendConfirmation(env, deps, row.id);
+}
+
+const INSERT =
+  "INSERT OR IGNORE INTO trial_signups (created_at, business, email, promo_code, referrer_email, checkout_session, customer, subscription, setup_cents, source, setup_state, status, plan_discount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+async function recordStart(db: D1Database, deps: Deps, s: Record<string, any>, business: string): Promise<void> {
   const email = cleanEmail(s.customer_details?.email ?? s.customer_email);
   if (!email) throw new Error("no_email");
   const tester = s.metadata?.tester === "1" && !!clean(s.metadata?.promo_code, 40);
   const promo = tester ? clean(s.metadata.promo_code, 40).toUpperCase() : null;
   const referrer = tester ? cleanEmail(s.metadata?.referrer) : null;
-  const setupCents = tester ? TESTER_SETUP_CENTS : SETUP_CENTS;
   await db
-    .prepare("INSERT OR IGNORE INTO trial_signups (created_at, business, email, promo_code, referrer_email, checkout_session, customer, subscription, setup_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(new Date(deps.now()).toISOString(), business, email, promo, referrer, s.id, s.customer, s.subscription, setupCents)
+    .prepare(INSERT)
+    .bind(new Date(deps.now()).toISOString(), business, email, promo, referrer, s.id, s.customer, s.subscription, tester ? TESTER_SETUP_CENTS : SETUP_CENTS, "start", "pending", "trialing", 0)
     .run();
-  const row = await db.prepare("SELECT id, setup_state FROM trial_signups WHERE checkout_session = ?").bind(s.id).first<{ id: number; setup_state: string }>();
-  if (!row) throw new Error("not_recorded");
-  if (row.setup_state === "pending") {
-    // A Stripe outage here throws, the webhook answers 500 and Stripe retries; the idempotency key stops a second item.
-    const r = await addSetupFee(env, deps, { customer: s.customer, subscription: s.subscription, tester });
-    await db
+}
+
+async function recordLink(env: StudioEnv, deps: Deps, s: Record<string, any>): Promise<void> {
+  const db = env.DB!;
+  const l = await readLinkSignup(env, deps, s);
+  await db
+    .prepare(INSERT)
+    .bind(new Date(deps.now()).toISOString(), l.business, l.email, l.promo, l.referrer, s.id, s.customer, s.subscription, l.setupCents, "payment_link", l.setupState, l.status || "trialing", l.planDiscount ? 1 : 0)
+    .run();
+  const row = await db.prepare("SELECT id FROM trial_signups WHERE checkout_session = ?").bind(s.id).first<{ id: number }>();
+  if (row) for (const why of l.flags) await addFlag(db, row.id, why);
+}
+
+/** A Stripe outage here throws, the webhook answers 500 and Stripe retries; the idempotency key stops a second item. */
+async function queueSetupFee(env: StudioEnv, deps: Deps, row: { id: number; setup_cents: number; plan_discount: number; source: string }, customer: string, subscription: string): Promise<void> {
+  const db = env.DB!;
+  const put = (state: string, item: string, status: string, trialEnd: number | null) =>
+    db
       .prepare("UPDATE trial_signups SET setup_state = ?, setup_item = ?, status = ?, trial_end = COALESCE(?, trial_end) WHERE id = ?")
-      .bind(r.state, r.state === "queued" ? r.item : r.why, r.status || "trialing", r.trialEnd ? new Date(r.trialEnd * 1000).toISOString() : null, row.id)
+      .bind(state, item, status || "trialing", trialEnd ? new Date(trialEnd * 1000).toISOString() : null, row.id)
       .run();
+  // On the Payment Link a person may already have added the fee by hand: never add it on top.
+  if (row.source === "payment_link") {
+    const waiting = await pendingItems(env, deps, customer, subscription);
+    if (waiting.ours) return void (await put("queued", waiting.ours, "trialing", null));
+    if (waiting.other) {
+      await addFlag(db, row.id, "something is already waiting on their next invoice: no setup fee added, check it in Stripe");
+      return void (await put("manual", "already_pending", "trialing", null));
+    }
   }
-  await sendConfirmation(env, deps, row.id);
+  const tester = row.setup_cents === TESTER_SETUP_CENTS;
+  const r = await addSetupFee(env, deps, { customer, subscription, tester, exactCents: row.plan_discount ? row.setup_cents : undefined });
+  await put(r.state, r.state === "queued" ? r.item : r.why, r.status, r.trialEnd);
 }
 
 // ---------- emails ----------
 const MAILHOST = "my302studio.com";
-/** Local fakes (FAKE_SERVICES=1, never set in production) send through the in-memory outbox; everything else is real mail. */
-const mailHost = (env: TrialEnv) => (env.FAKE_SERVICES === "1" ? "localhost" : MAILHOST);
 const REPLY = "info@my302studio.com";
 
 interface Signup {
@@ -262,6 +299,7 @@ interface Signup {
   status: string;
   trial_end: string | null;
   setup_cents: number;
+  plan_discount?: number;
 }
 
 function endLabel(s: Signup): string {
@@ -273,7 +311,12 @@ export async function trialMail(env: TrialEnv, s: Signup, kind: "welcome" | "d7"
   const tok = await manageToken(env, s.id);
   const cancel = tok ? `https://${MAILHOST}/start/manage?t=${encodeURIComponent(tok)}` : "";
   const total = dollars(s.setup_cents + MONTHLY_CENTS);
-  const money = `On ${end} we charge ${total} (${dollars(s.setup_cents)} one-time setup + ${dollars(MONTHLY_CENTS)} first month), then ${dollars(MONTHLY_CENTS)} every month until you cancel.`;
+  // Say a number only when it is the one that will be charged: a discounted or hand-set sign-up gets no guess.
+  const money = !s.setup_cents
+    ? `Your card is charged on ${end} at the price shown at checkout, then monthly until you cancel.`
+    : s.plan_discount
+      ? `On ${end} we charge the ${dollars(s.setup_cents)} one-time setup fee plus your first month at the price shown at checkout, then monthly until you cancel.`
+      : `On ${end} we charge ${total} (${dollars(s.setup_cents)} one-time setup + ${dollars(MONTHLY_CENTS)} first month), then ${dollars(MONTHLY_CENTS)} every month until you cancel.`;
   const cancelLine = cancel ? `Cancel online any time before ${end} and you pay nothing: ${cancel}` : `To cancel before ${end} and pay nothing, reply to this email.`;
   const opening = {
     welcome: `Your free 14 days have started, and nothing has been charged. Your card is saved with Stripe.`,
@@ -281,14 +324,15 @@ export async function trialMail(env: TrialEnv, s: Signup, kind: "welcome" | "d7"
     d12: `Your free trial ends in 2 days, on ${end}. Nothing has been charged so far.`,
   }[kind];
   const subject = { welcome: "You are in: your free 14 days have started", d7: `7 days left of your free trial (ends ${end})`, d12: `Your free trial ends in 2 days (${end})` }[kind];
-  const text = `Hi ${s.business},\n\n${opening}\n\n${money}\n\n${cancelLine}\n\nCancelling pauses your studio. You have 30 days to download your files, then everything in it is deleted. You get a receipt by email when we charge.\n\nQuestions? Reply to this email.\n\n302 Studios`;
+  const invite = kind === "welcome" ? "Your studio invite comes in a separate email as soon as your studio is built. Once you are in, you can add your logo in Settings.\n\n" : "";
+  const text = `Hi ${s.business},\n\n${opening}\n\n${invite}${money}\n\n${cancelLine}\n\nCancelling pauses your studio. You have 30 days to download your files, then everything in it is deleted. You get a receipt by email when we charge.\n\nQuestions? Reply to this email.\n\n302 Studios`;
   const body = esc(text).replace(/(https:\/\/[^\s<]+)/, '<a href="$1">$1</a>').replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>");
   return { to: s.email, subject, text, html: `<p>${body}</p>`, replyTo: REPLY };
 }
 
 async function sendConfirmation(env: TrialEnv, deps: Deps, id: number): Promise<void> {
   const db = env.DB!;
-  const s = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents FROM trial_signups WHERE id = ?").bind(id).first<Signup>();
+  const s = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents, plan_discount FROM trial_signups WHERE id = ? AND setup_state <> 'not_ours'").bind(id).first<Signup>();
   if (!s) return;
   // Claim first, so a replayed event never sends it twice; give the claim back if the send fails.
   const claim = await db.prepare("INSERT OR IGNORE INTO trial_reminders (signup_id, kind, sent_at) VALUES (?, 'welcome', ?)").bind(id, new Date(deps.now()).toISOString()).run();
@@ -308,7 +352,7 @@ export async function runReminders(env: TrialEnv, deps: Deps = realDeps): Promis
   const db = env.DB;
   if (!db) return { sent: 0, failed: 0 };
   const now = deps.now();
-  const { results } = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents FROM trial_signups WHERE status = 'trialing'").all<Signup>();
+  const { results } = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents, plan_discount FROM trial_signups WHERE status = 'trialing' AND setup_state <> 'not_ours'").all<Signup>();
   let sent = 0;
   let failed = 0;
   for (const s of results ?? []) {
@@ -334,6 +378,12 @@ export interface SignupRow extends Signup {
   setup_state: string;
   handed_over_at: string | null;
   paid_months: number;
+  studio_slug: string | null;
+  studio_note: string | null;
+  studio_status: string | null;
+  studio_stop: string | null;
+  flag: string | null;
+  source: string;
 }
 export interface ReferralRow {
   code: string;
@@ -346,8 +396,9 @@ export async function listSignups(db: D1Database): Promise<SignupRow[]> {
   const { results } = await db
     .prepare(
       `SELECT s.id, s.created_at, s.business, s.email, s.promo_code, s.status, s.trial_end, s.setup_cents, s.setup_state, s.handed_over_at,
+        s.studio_slug, s.studio_note, s.flag, s.source, h.status AS studio_status, h.stop AS studio_stop,
         (SELECT COUNT(*) FROM trial_invoices i WHERE i.signup_id = s.id) AS paid_months
-       FROM trial_signups s ORDER BY s.handed_over_at IS NOT NULL, s.id DESC LIMIT 200`,
+       FROM trial_signups s LEFT JOIN team_handovers h ON h.slug = s.studio_slug ORDER BY s.handed_over_at IS NOT NULL, s.id DESC LIMIT 200`,
     )
     .all<SignupRow>();
   return results ?? [];
@@ -361,7 +412,7 @@ export async function referralCounts(db: D1Database): Promise<ReferralRow[]> {
         SUM(CASE WHEN s.status = 'active'
               AND (SELECT COUNT(*) FROM trial_invoices i WHERE i.signup_id = s.id) >= 2
               AND lower(s.email) <> lower(COALESCE(s.referrer_email, '')) THEN 1 ELSE 0 END) AS qualified
-       FROM trial_signups s WHERE s.promo_code IS NOT NULL GROUP BY s.promo_code ORDER BY s.promo_code`,
+       FROM trial_signups s WHERE s.promo_code IS NOT NULL AND s.setup_state <> 'not_ours' GROUP BY s.promo_code ORDER BY s.promo_code`,
     )
     .all<ReferralRow>();
   return results ?? [];
