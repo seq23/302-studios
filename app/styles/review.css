@@ -205,7 +205,7 @@
 }
 .danger-text,
 .danger-text:hover {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 /* The selection bar: an espresso surface pinned above the tab bar */
 .select-bar {

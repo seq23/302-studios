@@ -166,7 +166,7 @@
 }
 .ks-fig-l {
   font-size: var(--text-xs);
-  color: var(--muted);
+  color: var(--text-muted);
   margin-top: calc(-1 * var(--space-3xs));
 }
 .ks-fig-row {
@@ -176,7 +176,7 @@
 .ks-note,
 .ks-foot {
   font-size: var(--text-2xs);
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .ks-manual {
   display: grid;
@@ -257,7 +257,7 @@
 }
 .ks-clip figcaption {
   font-size: var(--text-xs);
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .ks-collabs {
   display: grid;
@@ -313,7 +313,7 @@
 .ks-pkg-what,
 .ks-pkg-note {
   font-size: var(--text-sm);
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .ks-quote {
   margin: 0;
@@ -327,7 +327,7 @@
 }
 .ks-quote footer {
   font-size: var(--text-sm);
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .ks-contact {
   flex-direction: row;

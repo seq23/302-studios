@@ -678,7 +678,7 @@ p {
 .btn.danger {
   background: transparent;
   border-color: var(--danger);
-  color: var(--danger);
+  color: var(--danger-ink);
   box-shadow: none;
 }
 .btn.danger:hover {
@@ -931,7 +931,7 @@ p {
 }
 .pill.ok {
   background: var(--success-soft);
-  color: var(--success);
+  color: var(--success-ink);
   border-color: transparent;
 }
 .pill.warn {
@@ -941,7 +941,7 @@ p {
 }
 .pill.bad {
   background: var(--danger-soft);
-  color: var(--danger);
+  color: var(--danger-ink);
   border-color: transparent;
 }
 .dot {
@@ -1450,7 +1450,7 @@ a.list-row:hover .title {
 .more-sheet .legal-links,
 .login-card .legal-links {
   justify-content: center;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .more-sheet .legal-links a {
   min-height: var(--touch);
@@ -1530,7 +1530,7 @@ a.list-row:hover .title {
   text-align: center;
 }
 .get-set-up li[data-done] .mark {
-  color: var(--success);
+  color: var(--success-ink);
 }
 .get-set-up .row.wrap {
   margin-top: var(--space-3xs);
@@ -1594,7 +1594,7 @@ a.list-row:hover .title {
 }
 .demo-disclaimer {
   margin: var(--space-lg) 0 0;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: var(--text-xs);
   text-align: center;
 }
@@ -1615,5 +1615,5 @@ a.list-row:hover .title {
 .more-sheet .by-302 {
   justify-content: center;
   width: 100%;
-  color: var(--muted);
+  color: var(--text-muted);
 }

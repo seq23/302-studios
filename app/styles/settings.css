@@ -30,6 +30,10 @@
   min-height: var(--touch);
   max-width: 34rem;
 }
+/* the weekly-email pickers are as wide as their words: at 320 px "Mondays" was cut to "Monday:" */
+.set-row[data-digest] .input {
+  width: auto;
+}
 .set-text {
   flex: 1 1 12rem;
   min-width: 0;
@@ -55,13 +59,13 @@
   font-weight: 600;
 }
 .light-word.red {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 .light-word.yellow {
   color: var(--warning-ink);
 }
 .light-word.green {
-  color: var(--success);
+  color: var(--success-ink);
 }
 
 /* ---------- Connect */

@@ -335,7 +335,7 @@
   font-size: var(--text-sm);
 }
 .before-send li.ok {
-  color: var(--success);
+  color: var(--success-ink);
 }
 .before-send li.miss {
   color: var(--warning-ink);
@@ -400,7 +400,7 @@
   gap: var(--space-2xs);
 }
 .flags strong {
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 .quote {
   display: block;
