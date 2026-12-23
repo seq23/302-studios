@@ -209,6 +209,51 @@ describe("Move my files", () => {
     expect((await moveView(env)).state).toBe("done");
   });
 
+  it("a second caller during a multi-part copy gets nothing, and the file is free again once the step ends", async () => {
+    const own = memoryR2();
+    let second: (() => Promise<void>) | null = null;
+    const parts: number[] = [];
+    const reads: number[] = [];
+    const resume = own.FILES.resumeMultipartUpload.bind(own.FILES);
+    own.FILES.resumeMultipartUpload = ((key: string, id: string) => {
+      const mp = resume(key, id);
+      const up = mp.uploadPart.bind(mp);
+      mp.uploadPart = (async (n: number, body: ArrayBuffer) => {
+        parts.push(n);
+        if (n === 2) await second?.(); // part 1 is already saved
+        return up(n, body);
+      }) as typeof mp.uploadPart;
+      return mp;
+    }) as typeof own.FILES.resumeMultipartUpload;
+    const get = own.FILES.get.bind(own.FILES);
+    own.FILES.get = (async (key: string, o?: R2GetOptions) => {
+      const offset = (o?.range as { offset: number } | undefined)?.offset;
+      if (offset !== undefined) {
+        reads.push(offset);
+        if (offset === UPLOAD_PART_SIZE) await second?.(); // the first read-back is already saved
+      }
+      return get(key, o as never);
+    }) as typeof own.FILES.get;
+    const { h, env, target } = await setup(own.FILES);
+    await h.r2.FILES.put("clips/c1/final.mp4", bytesOf(UPLOAD_PART_SIZE * 2 + MB, 3));
+    await startMove(env, target);
+    let arrivals = 0;
+    let inside = false;
+    second = async () => {
+      if (inside) return;
+      inside = true;
+      arrivals++;
+      await stepMove(env, target); // the daily run arriving mid-copy
+      inside = false;
+    };
+    const v = await stepMove(env, target, 100 * MB);
+    expect(parts).toEqual([1, 2, 3]); // the second caller uploaded nothing
+    expect(reads).toEqual([0, UPLOAD_PART_SIZE, UPLOAD_PART_SIZE * 2]); // and read nothing back
+    expect(arrivals).toBe(2); // once while copying, once while reading back
+    expect(v.state).toBe("done");
+    expect(h.one<{ lease_until: string | null }>("SELECT lease_until FROM file_moves WHERE key = ?", "clips/c1/final.mp4").lease_until).toBeNull();
+  });
+
   it("a different storage than the move began with: the old checks are dropped and nothing is stepped", async () => {
     const { h, env, target } = await setup();
     await h.r2.FILES.put("raw/dmp_1/ast_1", bytesOf(MB));
