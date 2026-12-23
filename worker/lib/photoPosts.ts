@@ -705,10 +705,13 @@ export async function sendHeadsUp(env: Env, now = Date.now()): Promise<number> {
   const to = await ownerEmail(env);
   if (!to) return 0;
   const mail = await headsUpEmail(env, going);
-  const r = await sendEmail(env, { kind: "heads_up", to: [to], subject: mail.subject, html: mail.html, text: mail.text, refId: going[0].id });
-  for (const p of going) await env.DB.prepare("UPDATE social_posts SET heads_up_at = ? WHERE id = ?").bind(nowIso(), p.id).run();
+  // Sent on its own (sendNow), never in the digest: a weekly studio would read it after the post was out, or
+  // not at all (digest.ts expires the line once the post has gone).
+  const r = await sendEmail(env, { kind: "heads_up", to: [to], subject: mail.subject, html: mail.html, text: mail.text, refId: going[0].id, sendNow: true });
+  // Marked told only when the send went out: a refused one is tried again on the next tick.
+  if (r.ok) for (const p of going) await env.DB.prepare("UPDATE social_posts SET heads_up_at = ? WHERE id = ?").bind(nowIso(), p.id).run();
   log.info("photos.heads_up", { posts: going.length, ok: r.ok });
-  return going.length;
+  return r.ok ? going.length : 0;
 }
 
 /**

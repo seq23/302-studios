@@ -74,7 +74,8 @@ list and setup are in `README.md`.
   never cleared while their last warning is still unsent; a nudge ("Time to dump") never makes news alone and goes
   once per idle spell; an all-zero weekly recap is not sent; stale notices are marked `expired_at` (never sent,
   never deleted). A failed digest is tried twice that day (`email_digests.attempts`), the next day carries it.
-  Exempt: login codes and sends she asked for with a button. `worker/lib/digest.ts`, `digestQueue.ts`.
+  Exempt: login codes, sends she asked for with a button, and a photo post's "Going out soon" (sent on its own
+  before the post goes; a refused send is tried again on the next tick). `worker/lib/digest.ts`, `digestQueue.ts`.
 - A refused send says why: the Email (Resend) light and `email_digests.error` carry Resend's error name and a
   scrubbed message. "key belongs to a domain that is not verified" (HTTP 400) = replace that studio's
   `RESEND_API_KEY` with a key on a verified domain (found 21 Dec 2026 on two studios).

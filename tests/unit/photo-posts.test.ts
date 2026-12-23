@@ -10,7 +10,7 @@ import { sqliteD1 } from "./helpers/sqlite-d1";
 import { memoryR2 } from "./helpers/r2-memory";
 import { ownerCookie } from "./helpers/owner-session";
 import { planPack, readSkipToken, skipToken } from "@worker/domain/photoPosts";
-import { finishPack, packFromDump, photoPostsTick, photosHome } from "@worker/lib/photoPosts";
+import { finishPack, packFromDump, photoPostsTick, photosHome, sendHeadsUp } from "@worker/lib/photoPosts";
 import { photoPackJob } from "@worker/jobs/photopack";
 import { FakeFacebook } from "@worker/services/facebook";
 import { FakePinterest } from "@worker/services/pinterest";
@@ -320,6 +320,43 @@ describe("photo uploads", () => {
     expect(bad.status).toBe(422);
     const heic = raw.prepare("SELECT mime_type FROM pack_photos WHERE file_name = 'd.heic'").get() as { mime_type: string };
     expect(heic.mime_type).toBe("image/heic");
+  });
+});
+
+describe("the heads-up on a weekly-digest studio", () => {
+  it("is sent on its own before the post time, never queued for Monday", async () => {
+    env = makeEnv({ UPGRADES: JSON.stringify({ emailDigest: true }) } as Partial<Env>);
+    await saveConnection(env, "buffer", "good-key-e2e-000", "ok", {});
+    await readyPack();
+    expect((await tick(NOW + 3_600_000)).headsUp).toBeGreaterThan(0);
+    const sent = raw.prepare("SELECT provider_id, ref_id FROM emails_sent WHERE kind = 'heads_up'").all() as { provider_id: string; ref_id: string }[];
+    expect(sent).toHaveLength(1);
+    expect(sent[0].provider_id).not.toMatch(/^digest_/);
+    expect(raw.prepare("SELECT id FROM digest_items WHERE kind = 'heads_up'").all()).toHaveLength(0);
+    expect(posts().find((p) => p.id === sent[0].ref_id)!.scheduled_at > new Date(NOW + 3_600_000).toISOString()).toBe(true);
+  });
+
+  it("a refused send marks nothing as told, and the next tick sends it", async () => {
+    env = makeEnv({ UPGRADES: JSON.stringify({ emailDigest: true }) } as Partial<Env>);
+    await saveConnection(env, "buffer", "good-key-e2e-000", "ok", {});
+    await readyPack();
+    const told = () => (raw.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE heads_up_at IS NOT NULL").get() as { n: number }).n;
+    const called: string[] = [];
+    vi.stubGlobal("fetch", async (url: unknown) => {
+      called.push(String(url));
+      return new Response(JSON.stringify({ name: "validation_error", message: "no" }), { status: 400 });
+    });
+    try {
+      // A real Facebook connection (so its posts are announced) and a mail service that refuses.
+      const refused = { ...env, FAKE_SERVICES: "0", RESEND_API_KEY: "re_test", FACEBOOK_PAGE_ID: "1", FACEBOOK_PAGE_TOKEN: "t" } as Env;
+      expect(await sendHeadsUp(refused, NOW + 3_600_000)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(called).toContain("https://api.resend.com/emails");
+    expect(told()).toBe(0);
+    expect(await sendHeadsUp(env, NOW + 3_600_000)).toBeGreaterThan(0);
+    expect(told()).toBeGreaterThan(0);
   });
 });
 

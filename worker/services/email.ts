@@ -29,7 +29,7 @@ export interface OutgoingEmail {
   refId?: string | null;
   /** A send the host developer asked for by pressing a button (the [Test] heads-up). Not a notice. */
   requested?: boolean;
-  /** Skip the digest queue only (recipient routing unchanged): the host's signed "weekly recap now" proves the email on any day. */
+  /** Skip the digest queue only (recipient routing unchanged): a photo post's "Going out soon" (stale in a digest), and the host's signed "weekly recap now". */
   sendNow?: boolean;
   /** Needs her before the next weekly digest (worker/lib/digestQueue.ts); unset = decided by the kind. */
   urgent?: boolean;

@@ -170,7 +170,7 @@ export function Settings() {
                 <div className="set-row" data-digest>
                   <div className="set-text">
                     <div className="set-label">One email a week, only when there is news</div>
-                    <div className="hint">What went out, what is coming and anything that needs you, in one email. Between Mondays you only hear from us when something really needs you, like a post that did not go out. Sign-in codes come at once.</div>
+                    <div className="hint">What went out, what is coming and anything that needs you, in one email. Between Mondays you only hear from us when something really needs you, like a post that did not go out. Sign-in codes and the “Going out soon” note before a photo post come at once.</div>
                   </div>
                   <div className="row">
                     <select className="input" aria-label="How often" value={draft.digest_days ?? "monday"} disabled={!owner} onChange={(e) => save({ digest_days: e.target.value as "daily" | "monday" })}>

@@ -6,7 +6,8 @@
 //    went out, what goes out next, what the check held or fixed, and every queued notice;
 //  - between Mondays, only what really needs her (needsTick): a post that did not go out, an account
 //    posting depends on that disconnected, the last warning before her files clear. One email a day at
-//    most, and failed posts alone at most every NEEDS_REPEAT_DAYS. Login codes and sends she asked for never wait.
+//    most, and failed posts alone at most every NEEDS_REPEAT_DAYS. Login codes, sends she asked for and a photo post's
+//    "Going out soon" (worker/lib/photoPosts.ts, sent before the post) never wait.
 // Claimed per slot before sending (email_digests), so an hourly re-run never sends twice; a failed
 // digest is tried at most MAX_ATTEMPTS times that day, and the next day's digest carries its notices.
 // A nudge ("Time to dump") never makes a day's news on its own; stale notices are expired, never sent.
