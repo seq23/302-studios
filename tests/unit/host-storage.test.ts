@@ -499,3 +499,21 @@ describe("migration 0045 keeps every connection", () => {
     expect(() => ins.run("nonsense", "ok", "x", "{}", null, null, "2026-11-21T00:00:00.000Z")).toThrow(/CHECK/);
   });
 });
+
+describe("migration 0066 keeps every connection", () => {
+  it("every row from before survives byte for byte, and a client's own AI keys save after", () => {
+    const db = new DatabaseSync(":memory:");
+    const dir = path.join(root, "migrations");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+    for (const f of files.filter((f) => f < "0066")) db.exec(readSql(path.join(dir, f), "utf8"));
+    const old = ["buffer", "openrouter", "firecrawl", "resend", "hunter", "meta", "google", "tiktok", "github", "elevenlabs", "opusclip", "vizard", "klap", "submagic", "descript", "youtube", "youtube_api", "google_app", "meta_app", "facebook", "pinterest", "huggingface", "higgsfield", "storage"];
+    const ins = db.prepare("INSERT INTO connections (service, status, secret_enc, meta, last_ok_at, last_error, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    old.forEach((s, i) => ins.run(s, i % 2 ? "ok" : "error", `enc-${s}`, `{"n":${i}}`, i % 3 ? null : "2026-12-01T00:00:00.000Z", i % 2 ? null : "refused", `2026-12-0${(i % 9) + 1}T00:00:00.000Z`));
+    const before = db.prepare("SELECT * FROM connections ORDER BY service").all();
+    expect(before).toHaveLength(old.length);
+    for (const f of files.filter((f) => f >= "0066")) db.exec(readSql(path.join(dir, f), "utf8"));
+    expect(db.prepare("SELECT * FROM connections ORDER BY service").all()).toEqual(before);
+    for (const s of ["anthropic", "openai", "gemini"]) ins.run(s, "ok", "x", "{}", null, null, "2026-12-22T00:00:00.000Z");
+    expect(() => ins.run("nonsense", "ok", "x", "{}", null, null, "2026-12-22T00:00:00.000Z")).toThrow(/CHECK/);
+  });
+});

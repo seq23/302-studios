@@ -4,7 +4,7 @@
 import { Hono } from "hono";
 import type { Env, Vars } from "../env";
 import { teamVerify } from "../../shared/teamSign";
-import { DELETE_DAYS, NOT_EXPORTED, resetUnclaimed, SECRET_COLUMN, setStudioState, studioState, userTables } from "../lib/studioState";
+import { DELETE_AFTER_MS, NOT_EXPORTED, resetUnclaimed, SECRET_COLUMN, setStudioState, studioState, userTables } from "../lib/studioState";
 import { studioSlug } from "../env";
 import { createTestOwnerSession } from "../lib/testSession";
 import { log } from "../lib/log";
@@ -79,7 +79,7 @@ team.post("/delete", async (c) => {
     return c.json({ ok: true, state: await setStudioState(c.env.DB, { deleteAt: null }) });
   }
   if (s.deleteAt) return c.json({ ok: true, state: s });
-  const at = new Date(Date.now() + DELETE_DAYS * 86_400_000).toISOString();
+  const at = new Date(Date.now() + DELETE_AFTER_MS).toISOString();
   log.info("team.delete.set", {});
   return c.json({ ok: true, state: await setStudioState(c.env.DB, { paused: true, deleteAt: at }) });
 });

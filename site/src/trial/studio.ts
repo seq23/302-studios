@@ -33,6 +33,8 @@ export const addFlag = (db: D1Database, id: number, why: string) =>
 const studioName = (business: string) =>
   business.normalize("NFC").replace(/[^\p{L}\p{N} .,&'’\-!()+/]/gu, " ").replace(/^[^\p{L}\p{N}]+/u, "").replace(/\s+/g, " ").trim().slice(0, 76);
 
+const ALREADY_HAD = "this email already had";
+
 /** The studio row for this sign-up: found (same sign-up, or the same owner email) or made. Null = a person must. */
 async function linkStudio(db: D1Database, s: Row): Promise<string | null> {
   const requestId = `signup-${String(s.id).padStart(12, "0")}`;
@@ -40,7 +42,7 @@ async function linkStudio(db: D1Database, s: Row): Promise<string | null> {
   if (same) return same.slug;
   const owned = await db.prepare("SELECT slug FROM team_handovers WHERE lower(owner_email) = lower(?) ORDER BY created_at LIMIT 1").bind(s.email).first<{ slug: string }>();
   if (owned) {
-    await addFlag(db, s.id, `this email already had ${owned.slug}: no second studio made; check they were not charged twice`);
+    await addFlag(db, s.id, `${ALREADY_HAD} ${owned.slug}: no second studio made; check they were not charged twice`);
     return owned.slug;
   }
   const base = studioName(s.business);
@@ -94,6 +96,8 @@ async function needs(db: D1Database, id: number): Promise<{ business: string; em
   if (s.studio_note) why.push(s.studio_note);
   if (s.setup_state === "failed") why.push("the setup fee was NOT queued: add it by hand in Stripe before day 15");
   if (s.setup_state === "manual" || s.setup_state === "not_ours") why.push(s.flag ?? "no setup fee was added");
+  // A second sign-up for the same email: the fee queued fine, and a person still has to check the double charge.
+  else if (s.flag?.includes(ALREADY_HAD)) why.push(s.flag);
   return { business: s.business, email: s.email, why };
 }
 

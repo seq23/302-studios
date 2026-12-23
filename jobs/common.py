@@ -816,7 +816,13 @@ def run(main) -> None:
     log("job.start")
     spec: Any = None
     try:
-        spec = job.spec()
+        try:
+            spec = job.spec()
+        except urllib.error.HTTPError as e:
+            if e.code != 409:
+                raise
+            log("job.held_by_another_runner")  # that runner reports on it; this one says nothing
+            return
         set_openrouter_fallback(spec.get("llm_key_fallback") if isinstance(spec, dict) else None)
         set_ai_models(spec)
         result = main(job, spec)

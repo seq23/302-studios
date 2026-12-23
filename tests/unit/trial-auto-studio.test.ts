@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { handleTrial } from "../../site/src/trial/app";
-import { portalUrl, signForTest, type Deps, type TrialEnv } from "../../site/src/trial/stripe";
+import { handleTrial, runReminders } from "../../site/src/trial/app";
+import { dayLabel, portalUrl, signForTest, type Deps, type TrialEnv } from "../../site/src/trial/stripe";
 import { buildStudio, retryStudios } from "../../site/src/trial/studio";
 import { testerCode, testerCodes } from "../../site/src/team/testerCode";
 import { handleTeam } from "../../site/src/team/app";
@@ -44,6 +44,7 @@ const OPEN = {
 
 interface Promo { id: string; code: string; active: boolean; metadata: Record<string, string>; promotion: { coupon: string } }
 interface World {
+  noTrial?: boolean;
   github: number;
   down: boolean;
   promos: Promo[];
@@ -80,7 +81,7 @@ function fake(over: Partial<World> = {}) {
       if (p.startsWith("/v1/promotion_codes/")) return ok(w.promos.find((x) => x.id === p.split("/").pop()) ?? { error: { code: "resource_missing" } });
       if (p.startsWith("/v1/coupons/")) return ok({ id: p.split("/").pop(), valid: true, ...w.coupon });
       if (p.startsWith("/v1/subscriptions/")) {
-        return ok({ id: p.split("/").pop(), status: "trialing", trial_end: trialEnd, items: { data: [{ quantity: 1, price: { unit_amount: w.monthly, currency: "usd", recurring: { interval: "month", interval_count: 1 } } }] }, discounts: w.discounts, latest_invoice: { discounts: [] } });
+        return ok({ id: p.split("/").pop(), status: w.noTrial ? "active" : "trialing", trial_end: w.noTrial ? null : trialEnd, items: { data: [{ quantity: 1, price: { unit_amount: w.monthly, currency: "usd", recurring: { interval: "month", interval_count: 1 } } }] }, discounts: w.discounts, latest_invoice: { discounts: [] } });
       }
       if (p === "/v1/invoiceitems" && method === "GET") return ok({ data: w.pending });
       if (p === "/v1/invoiceitems" && method === "POST") {
@@ -346,6 +347,47 @@ describe("a checkout on the Payment Link", () => {
     expect(signups()[0].flag).toBeTruthy();
     expect(alerts()).toHaveLength(1);
     expect(studios()).toHaveLength(1);
+  });
+  const toDana = () => outbox.filter((m) => m.to === "dana@example.test");
+  const day = (n: number) => dayLabel(NOW + n * 86_400_000);
+  const later = (deps: Deps, days: number): Deps => ({ ...deps, now: () => NOW + days * 86_400_000 });
+
+  it("money is never called free: a checkout that took money says so in the welcome and both reminders", async () => {
+    const s = fake();
+    await hook(fromLink({ amount_total: 55000 }), env(), s.deps);
+    await runReminders(env(), later(s.deps, 7.5));
+    await runReminders(env(), later(s.deps, 12.5));
+    const mails = toDana();
+    expect(mails).toHaveLength(3);
+    for (const m of mails) {
+      const said = `${m.subject}\n${m.text}`;
+      expect(said).not.toMatch(/nothing has been charged|free|you pay nothing/i);
+      expect(said).toContain("Your card was charged at checkout");
+      expect(said).toContain(day(14));
+    }
+  });
+  it("saves the subscription's own trial end and says that date, with nothing charged", async () => {
+    const s = fake();
+    await hook(fromLink(), env(), s.deps);
+    expect(signups()[0].trial_end).toBeTruthy();
+    expect(toDana()[0].text).toContain("nothing has been charged");
+    expect(toDana()[0].text).toContain(`before ${day(14)}`);
+  });
+  it("with no trial on the subscription says no date, no free days, and sends no countdown", async () => {
+    const s = fake({ noTrial: true });
+    await hook(fromLink(), env(), s.deps);
+    site.raw.prepare("UPDATE trial_signups SET status = 'trialing'").run();
+    await runReminders(env(), later(s.deps, 7.5));
+    expect(toDana()).toHaveLength(1);
+    expect(`${toDana()[0].subject}\n${toDana()[0].text}`).not.toMatch(/14 days|nothing has been charged|\d (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/);
+  });
+  it("an email that already had a studio gets the team asked to check for a double charge, fee queued or not", async () => {
+    tester("Dana Braids", "studio9", "dana@example.test");
+    const s = fake();
+    await hook(fromLink(), env(), s.deps);
+    expect(signups()[0]).toMatchObject({ setup_state: "queued" });
+    expect(alerts()).toHaveLength(1);
+    expect(alerts()[0].text).toContain("charged twice");
   });
   it("for some other price is recorded and flagged: no fee, no studio", async () => {
     const s = fake({ monthly: 9900 });

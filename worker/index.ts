@@ -159,9 +159,9 @@ export default {
     }
     ctx.waitUntil(
       hydrate(env).then(async (e) => {
-        // Paused or leaving: no scheduled work at all, except the daily run that deletes a leaving studio's data on its date.
+        // Paused or leaving: no scheduled work at all, except that every run deletes a leaving studio's data once its date is reached.
         const state = await studioState(e.DB).catch(() => null);
-        if (state?.deleteAt && controller.cron === "30 13 * * *") await wipeIfDue(e);
+        if (state?.deleteAt) await wipeIfDue(e);
         if (state?.paused) return;
         await runCron(e, controller.cron);
         await drainPracticeJobs(e);

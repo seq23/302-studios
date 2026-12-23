@@ -8,6 +8,7 @@ import { Hono } from "hono";
 import type { Env, Vars } from "@worker/env";
 import { team } from "@worker/routes/team";
 import { pausedGate, setStudioState, studioState, wipeIfDue } from "@worker/lib/studioState";
+import worker from "@worker/index";
 import { handleTeam } from "../../site/src/team/app";
 import { outbox, type TeamEnv } from "../../site/src/team/mail";
 import { STUDIOS, type StudioEntry } from "../../site/src/team/studios";
@@ -133,8 +134,9 @@ describe("/team/studios", () => {
     const s = await state();
     expect(s.paused).toBe(true);
     const days = (Date.parse(s.deleteAt!) - Date.now()) / 86_400_000;
+    // An hour or more inside the promised 30 days, so the hourly run lands within it.
     expect(days).toBeGreaterThan(29.9);
-    expect(days).toBeLessThanOrEqual(30);
+    expect(days).toBeLessThan(30 - 1 / 24);
     const resume = await call("POST", "/team/studios/act", { slug: "acme", action: "resume" }, o);
     expect(decodeURIComponent(resume.headers.get("location")!)).toMatch(/Cancel the delete first/);
     await call("POST", "/team/studios/act", { slug: "acme", action: "cancel_delete" }, o);
@@ -200,6 +202,26 @@ describe("the delete date", () => {
     const s = await studioState(studioDb.DB, later.getTime() + 60_000);
     expect(s.deletedAt).toBe(later.toISOString());
     expect((await studioApp.request("https://acme/api/home", {}, studioEnv)).status).toBe(423);
+  });
+  const tick = async () => {
+    const waits: Promise<unknown>[] = [];
+    await worker.scheduled({ cron: "0 * * * *" } as ScheduledController, studioEnv, { waitUntil: (p: Promise<unknown>) => void waits.push(p) } as unknown as ExecutionContext);
+    await Promise.all(waits);
+  };
+  it("the hourly run deletes on the date: it never waits for the once-a-day run, and never runs early", async () => {
+    await setStudioState(studioDb.DB, { paused: true, deleteAt: new Date(Date.now() + 60_000).toISOString() });
+    await tick();
+    expect(r2.objects.size).toBe(2);
+    await setStudioState(studioDb.DB, { deleteAt: new Date(Date.now() - 1000).toISOString() });
+    await tick();
+    expect(r2.objects.size).toBe(0);
+    expect((await state()).deletedAt).not.toBeNull();
+  });
+  it("a delete date that cannot be read deletes nothing", async () => {
+    await setStudioState(studioDb.DB, { paused: true, deleteAt: "soon" });
+    expect((await wipeIfDue(studioEnv)).wiped).toBe(false);
+    expect(r2.objects.size).toBe(2);
+    expect(studioDb.raw.prepare("SELECT COUNT(*) AS n FROM users").get()).toEqual({ n: 1 });
   });
   it("a studio whose files live in the client's own storage keeps those files", async () => {
     await setStudioState(studioDb.DB, { paused: true, deleteAt: new Date(Date.now() - 1000).toISOString() });

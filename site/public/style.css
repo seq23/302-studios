@@ -36,7 +36,6 @@ footer{padding-top:2rem;padding-bottom:2.5rem}footer p{margin:0}footer nav{displ
 .small{font-size:.9rem;color:var(--soft)}
 .doc{max-width:44rem;padding-top:1.5rem;padding-bottom:3rem;overflow-wrap:anywhere}.doc h1{font-size:clamp(2rem,7vw,3rem)}.doc h2{font-size:1.35rem;margin:2.2rem 0 .6rem}
 .date{color:var(--soft);margin-top:.6rem}
-.mark{font-size:1.05rem}}
 
 .eyebrow{margin:0 0 .75rem;font-size:.95rem;font-weight:700;color:var(--soft);letter-spacing:.01em}
 .demo-link{margin:.25rem 0 0}.demo-link a{display:inline-block;padding:.7rem 0;min-height:2.75rem;font-weight:700}

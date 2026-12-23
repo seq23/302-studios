@@ -8,7 +8,7 @@ import type { Env, Vars } from "../env";
 import { studioSlug } from "../env";
 import { signSession } from "../../shared/emailCode";
 import { isTestStudio, TEST_TTL_MS } from "../../shared/testIdentity";
-import { developerEmail, ensureUser, ownerEmail, SESSION_COOKIE } from "./auth";
+import { developerEmail, ensureUser, ownerEmail, SESSION_COOKIE, userFromRequest } from "./auth";
 import { studioState } from "./studioState";
 
 export const TEST_SESSION_PREFIX = "test-";
@@ -39,8 +39,12 @@ export function testMay(method: string, path: string): boolean {
 
 export async function testSessionGate(c: Context<{ Bindings: Env; Variables: Vars }>, next: Next) {
   // Read from the cookie before anything verifies it: a forged "test-" value only loses access.
-  if (getCookie(c, SESSION_COOKIE)?.startsWith(TEST_SESSION_PREFIX) && !testMay(c.req.method, c.req.path)) {
-    return c.json({ error: "A TEST session may only use the setup forms." }, 403);
+  if (getCookie(c, SESSION_COOKIE)?.startsWith(TEST_SESSION_PREFIX)) {
+    if (!testMay(c.req.method, c.req.path)) return c.json({ error: "A TEST session may only use the setup forms." }, 403);
+    // A live test session dies the moment DEVELOPER_EMAIL is unset or changed, or the studio stops being TEST.
+    const dev = developerEmail(c.env);
+    const user = dev ? await userFromRequest(c) : null;
+    if (!user || !isTestStudio(c.env.APP_NAME ?? "", user.email, dev)) return c.json({ error: "This TEST session is closed." }, 403);
   }
   await next();
 }

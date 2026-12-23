@@ -45,6 +45,7 @@ interface JobDb {
   status: JobRow["status"];
   ref_id: string | null;
   nonce: string;
+  run_id?: string | null;
 }
 
 type C = Context<{ Bindings: Env; Variables: Vars }, any>;
@@ -53,11 +54,17 @@ async function loadSignedJob(c: C, bodyText: string): Promise<JobDb | Response> 
   const ok = await verifyJobMessage(c.env.JOB_SHARED_SECRET, bodyText, c.req.header("x-job-timestamp") ?? null, c.req.header("x-job-signature") ?? null);
   if (!ok) return fail(c, 401, "Bad job signature.");
   const id = c.req.param("id");
-  const job = await c.env.DB.prepare("SELECT id, type, status, ref_id, nonce FROM jobs WHERE id = ?").bind(id).first<JobDb>();
+  const job = await c.env.DB.prepare("SELECT id, type, status, ref_id, nonce, run_id FROM jobs WHERE id = ?").bind(id).first<JobDb>();
   if (!job) return fail(c, 404, "No such job.");
   const nonce = c.req.header("x-job-nonce");
   if (nonce !== job.nonce) return fail(c, 401, "Bad job nonce.");
   return job;
+}
+
+/** One runner per job: a running job held by a different runner than the one calling. */
+function heldByAnother(c: C, job: JobDb): boolean {
+  const runId = c.req.header("x-job-run-id");
+  return job.status === "running" && !!job.run_id && !!runId && job.run_id !== runId;
 }
 
 // This export is scoped to Porch & Party's isolated Worker and D1 binding.
@@ -95,10 +102,8 @@ jobs.get("/:id/spec", async (c) => {
   const handler = JOB_HANDLERS[job.type];
   if (!handler) return fail(c, 422, "This job type has no handler yet.");
   // One runner per job: when GitHub and the backup cutter both reach a job, the first to read its spec has it.
-  const runId = c.req.header("x-job-run-id") ?? null;
-  const held = await c.env.DB.prepare("SELECT status, run_id FROM jobs WHERE id = ?").bind(job.id).first<{ status: string; run_id: string | null }>();
-  if (held?.status === "running" && held.run_id && runId && held.run_id !== runId) return fail(c, 409, "Another runner already has this job.");
-  await markJob(c.env, job.id, "running", null, runId);
+  if (heldByAnother(c, job)) return fail(c, 409, "Another runner already has this job.");
+  await markJob(c.env, job.id, "running", null, c.req.header("x-job-run-id") ?? null);
   const spec = await handler.buildSpec(c.env, job.id, job.ref_id);
   log.info("job.spec", { type: job.type });
   // Host-first studios: her own OpenRouter key rides along as the backup; jobs/common.py run() reads it
@@ -318,6 +323,8 @@ jobs.post("/:id/callback", async (c) => {
   if (job.status === "done") return c.json({ ok: true, already: true });
   // Already failed (the hourly reaper, or a second failure report): its failure was handled once.
   if (job.status === "failed") return c.json({ ok: true, already: true });
+  // Only the runner that holds the job reports on it: a refused second runner must not fail the first one's work.
+  if (heldByAnother(c, job)) return fail(c, 409, "Another runner already has this job.");
   const body = parseJson<{ ok?: boolean; safe_error?: string; result?: unknown }>(text, {});
   const handler = JOB_HANDLERS[job.type];
   if (!handler) return fail(c, 422, "This job type has no handler yet.");
