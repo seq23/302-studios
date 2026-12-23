@@ -32,13 +32,15 @@
       ]
     },
     {
-      "id": "join-the-signup-waitlist",
+      "id": "open-the-signup-page",
       "site": "home",
-      "who": "A salon owner who heard she can try 302 Studios free for 14 days and wants to be told when sign-up opens. When sign-up opens, change these steps to the open page (docs/302/STRIPE-SETUP.md). It never presses a pay button.",
+      "who": "A salon owner who heard she can try 302 Studios free for 14 days, finds the button on the home page and reads what she pays and when. It never presses the start or pay button.",
       "must": true,
       "steps": [
-        { "go": "/start" },
-        { "see": "Join the waitlist" }
+        { "go": "/" },
+        { "tap": "Start my free 14 days" },
+        { "see": "What you pay, and when" },
+        { "see": "Nothing is charged today." }
       ]
     }
   ]
