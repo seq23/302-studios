@@ -11,6 +11,7 @@ import { hmacHex, timingSafeEqual, underIpLimit } from "../../../shared/emailCod
 import { cleanEmail } from "../team/db";
 import { esc, sendTeamMail, type Mail } from "../team/mail";
 import { testAllowed, testSession } from "../team/testHarness";
+import { closeCancelled } from "./cancel";
 import { messagePage, startPage, thanksPage, waitlistPage } from "./pages";
 import { readLinkSignup } from "./link";
 import { addFlag, alertTeam, buildStudio, mailHost, type StudioEnv } from "./studio";
@@ -224,7 +225,9 @@ async function handleEvent(env: StudioEnv, deps: Deps, type: string, obj: Record
     const status = type.endsWith("deleted") ? "canceled" : String(obj.status ?? "");
     if (!status) return;
     const end = typeof obj.trial_end === "number" ? new Date(obj.trial_end * 1000).toISOString() : null;
-    await db.prepare("UPDATE trial_signups SET status = ?, trial_end = COALESCE(?, trial_end) WHERE subscription = ?").bind(status, end, obj.id).run();
+    await db.prepare("UPDATE trial_signups SET status = CASE WHEN status = 'canceled' THEN status ELSE ? END, trial_end = COALESCE(?, trial_end) WHERE subscription = ?").bind(status, end, obj.id).run();
+    const ended = await db.prepare("SELECT id FROM trial_signups WHERE subscription = ? AND status = 'canceled'").bind(obj.id).first<{ id: number }>();
+    if (ended) await closeCancelled(env, deps, ended.id);
     return;
   }
   if (type === "invoice.paid") {
@@ -252,6 +255,7 @@ async function onCheckout(env: StudioEnv, deps: Deps, s: Record<string, any>): P
   await buildStudio(env, deps, row.id);
   await alertTeam(env, deps, row.id);
   await sendConfirmation(env, deps, row.id);
+  await closeCancelled(env, deps, row.id);
 }
 
 const INSERT =
@@ -285,7 +289,7 @@ async function queueSetupFee(env: StudioEnv, deps: Deps, row: { id: number; setu
   const db = env.DB!;
   const put = (state: string, item: string, status: string, trialEnd: number | null) =>
     db
-      .prepare("UPDATE trial_signups SET setup_state = ?, setup_item = ?, status = ?, trial_end = COALESCE(?, trial_end) WHERE id = ?")
+      .prepare("UPDATE trial_signups SET setup_state = ?, setup_item = ?, status = CASE WHEN status = 'canceled' THEN status ELSE ? END, trial_end = COALESCE(?, trial_end) WHERE id = ?")
       .bind(state, item, status || "trialing", trialEnd ? new Date(trialEnd * 1000).toISOString() : null, row.id)
       .run();
   // On the Payment Link a person may already have added the fee by hand: never add it on top.
@@ -323,7 +327,7 @@ interface Signup {
 /** When the trial ends. Our own /start checkout asks for 14 days; a Payment Link's trial is never guessed. */
 function trialEndOf(s: Signup): number | null {
   if (s.trial_end) return Date.parse(s.trial_end);
-  return s.source === "payment_link" ? null : Date.parse(s.created_at) + 14 * 86_400_000;
+  return s.source === "payment_link" ? null : trialEndMs(Date.parse(s.created_at));
 }
 
 export async function trialMail(env: TrialEnv, s: Signup, kind: "welcome" | "d7" | "d12"): Promise<Mail> {
@@ -376,7 +380,7 @@ export async function trialMail(env: TrialEnv, s: Signup, kind: "welcome" | "d7"
 
 async function sendConfirmation(env: TrialEnv, deps: Deps, id: number): Promise<void> {
   const db = env.DB!;
-  const s = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents, plan_discount, source, paid_at_checkout FROM trial_signups WHERE id = ? AND setup_state <> 'not_ours'").bind(id).first<Signup>();
+  const s = await db.prepare("SELECT id, created_at, business, email, promo_code, status, trial_end, setup_cents, plan_discount, source, paid_at_checkout FROM trial_signups WHERE id = ? AND setup_state <> 'not_ours' AND status <> 'canceled'").bind(id).first<Signup>();
   if (!s) return;
   // Claim first, so a replayed event never sends it twice; give the claim back if the send fails.
   const claim = await db.prepare("INSERT OR IGNORE INTO trial_reminders (signup_id, kind, sent_at) VALUES (?, 'welcome', ?)").bind(id, new Date(deps.now()).toISOString()).run();

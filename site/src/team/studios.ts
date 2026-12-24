@@ -4,6 +4,7 @@
 // not answer is shown as "could not read", never as empty or fine. The sample studio is listed, never acted on.
 import list from "./studios.json";
 import { teamSign } from "../../../shared/teamSign";
+import type { Handover } from "./handover";
 
 export interface StudioEntry {
   slug: string;
@@ -30,6 +31,12 @@ const TIMEOUT_MS = 8000;
 
 export function findStudio(slug: string | undefined, studios = STUDIOS): StudioEntry | null {
   return studios.find((s) => s.slug === slug && !s.demo) ?? null;
+}
+
+/** The public registry plus every handed-over studio that is live: its pause, export and usage work like any other. */
+export function withHandovers(hs: Handover[]): StudioEntry[] {
+  const extra = hs.filter((h) => h.d1_id && (h.status === "live" || h.status === "invited") && !STUDIOS.some((s) => s.slug === h.slug)).map((h) => ({ slug: h.slug, name: h.name, url: `https://${h.slug}.my302studio.com`, demo: false }));
+  return [...STUDIOS, ...extra];
 }
 
 /** One signed call to a studio's team door. */

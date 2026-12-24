@@ -94,7 +94,7 @@ async function needs(db: D1Database, id: number): Promise<{ business: string; em
   if (!s) return null;
   const why: string[] = [];
   if (s.studio_note) why.push(s.studio_note);
-  if (s.setup_state === "failed") why.push("the setup fee was NOT queued: add it by hand in Stripe before day 15");
+  if (s.setup_state === "failed" && s.status !== "canceled") why.push("the setup fee was NOT queued: add it by hand in Stripe before day 15");
   if (s.setup_state === "manual" || s.setup_state === "not_ours") why.push(s.flag ?? "no setup fee was added");
   // A second sign-up for the same email: the fee queued fine, and a person still has to check the double charge.
   else if (s.flag?.includes(ALREADY_HAD)) why.push(s.flag);

@@ -106,6 +106,15 @@ Then run the command again with the **live** key and publish the new ids.
 - The row shows the setup-fee state: if it says it was NOT added, add the $500 (or $250) invoice item to that customer in
   Stripe by hand before day 15.
 - Un-marking a tester does not switch their code off in Stripe; do that in the Dashboard.
-- Cancel before day 14: the trial ends with no charge. Cancel after: pause the studio, 30 days to download, then delete.
+- **The trial** ends 14 days and 1 to 3 hours after sign-up, so Stripe's page says "14 days free" and the first charge
+  lands on the date our pages and emails name.
+- **Cancel pauses automatically.** When Stripe ends a subscription (cancelled before or after the first charge, or
+  dropped for non-payment) the studio is paused as if you pressed Pause, and info@my302studio.com gets one "cancelled"
+  email. The email says what to do next: a paused studio cannot download its own files, so send them with "Download
+  data" within 30 days, and press "Delete" (nothing is deleted by itself; Delete removes everything 30 days later).
+- **It does not pause by itself** when no studio was built, when another sign-up that is not cancelled uses the same
+  studio, or when the team made the studio and that sign-up never paid. The email says which and why. A pause that did
+  not go through is tried again by Stripe and every day.
+- **Signing up again** after a cancel does not switch the studio back on: press Resume.
 - Stripe down at sign-up: the page shows the waitlist message and nothing is charged. Stripe down for a webhook: Stripe retries.
-- Daily cron (16:00 UTC): day-7 and day-12 reminders, missing tester codes, studios that did not start.
+- Daily cron (16:00 UTC): day-7 and day-12 reminders, missing tester codes, studios that did not start, cancels not finished.

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { handleTrial, listSignups, referralCounts, runReminders, manageToken } from "../../site/src/trial/app";
-import { addSetupFee, checkPromo, sessionParams, signForTest, signupsOpen, verifySignature, type Deps, type TrialEnv } from "../../site/src/trial/stripe";
+import { addSetupFee, checkPromo, sessionParams, signForTest, signupsOpen, trialEndMs, verifySignature, type Deps, type TrialEnv } from "../../site/src/trial/stripe";
 import { firstCharge, startPage } from "../../site/src/trial/pages";
 import { handleTeam } from "../../site/src/team/app";
 import { outbox } from "../../site/src/team/mail";
@@ -92,7 +92,7 @@ const rows = (sql: string) => site.raw.prepare(sql).all() as Record<string, any>
 describe("no path charges on day 1", () => {
   it("the Checkout Session has the trial, the card, one recurring line and no one-time or setup line", () => {
     const p = sessionParams(env() as TrialEnv, NOW, { business: "Marisol Hair", email: "m@example.test", promo: null, origin: "https://my302studio.com" });
-    expect(p["subscription_data[trial_end]"]).toBe(String(Math.floor(NOW / 1000) + 14 * 86400));
+    expect(p["subscription_data[trial_end]"]).toBe(String(Math.floor(trialEndMs(NOW) / 1000)));
     expect(p.payment_method_collection).toBe("always");
     expect(p.mode).toBe("subscription");
     expect(p["line_items[0][price]"]).toBe("price_monthlyTest1");
@@ -313,7 +313,7 @@ describe("the sign-up button", () => {
     expect(r.status).toBe(303);
     expect(r.headers.get("location")).toBe("https://checkout.stripe.com/c/pay/cs_test_1");
     const c = s.calls.find((x) => x.path === "/v1/checkout/sessions")!;
-    expect(c.params.get("subscription_data[trial_end]")).toBe(String(Math.floor(NOW / 1000) + 14 * 86400));
+    expect(c.params.get("subscription_data[trial_end]")).toBe(String(Math.floor(trialEndMs(NOW) / 1000)));
     expect([...c.params.values()]).not.toContain("price_setupTest1");
     expect(c.params.get("customer_email")).toBe("marisol@example.test");
   });
