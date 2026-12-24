@@ -74,3 +74,34 @@ jobs:
           npm run deploy:site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Can a salon owner still start a trial? The site Worker opens two real Checkout Sessions with the live
+      # prices and the tester coupon, expires both at once, and answers ok or not. Nobody is charged, no customer
+      # or subscription is made, and sign-up stays as it is (docs/302/STRIPE-SETUP.md "Checkout health").
+      - name: Checkout health (team site)
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::warning::NAMED SKIP [NO_DEPLOY_TOKEN]: the team site was not deployed here, so its Checkout was not checked"
+            exit 0
+          fi
+          if [ -z "${TEAM_ADMIN_KEY:-}" ]; then
+            echo "::error::CHECKOUT_HEALTH_NO_KEY: no TEAM_ADMIN_KEY in the reviewed-main environment, so Checkout cannot be checked"
+            exit 1
+          fi
+          out="$RUNNER_TEMP/health.json"
+          for attempt in 1 2 3; do
+            rm -f "$out"
+            code=$(printf 'Authorization: Bearer %s' "$TEAM_ADMIN_KEY" \
+              | curl -sS -H @- --max-time 90 -o "$out" -w '%{http_code}' https://my302studio.com/api/checkout/health || true)
+            echo "attempt $attempt: HTTP $code"
+            [ -f "$out" ] && head -c 2000 "$out" && echo
+            if [ "$code" = "200" ] && jq -e '.ok == true and .sessions.opened == 2 and .sessions.expired == 2' "$out" >/dev/null; then
+              echo "Checkout health: ok"
+              exit 0
+            fi
+            [ "$attempt" = "3" ] || sleep 20
+          done
+          echo "::error::CHECKOUT_HEALTH_FAILED: my302studio.com cannot open a live Checkout (401 means the Worker's TEAM_ADMIN_KEY differs from the repo secret). See docs/302/STRIPE-SETUP.md \"Checkout health\""
+          exit 1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}

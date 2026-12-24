@@ -118,3 +118,16 @@ Then run the command again with the **live** key and publish the new ids.
 - **Signing up again** after a cancel does not switch the studio back on: press Resume.
 - Stripe down at sign-up: the page shows the waitlist message and nothing is charged. Stripe down for a webhook: Stripe retries.
 - Daily cron (16:00 UTC): day-7 and day-12 reminders, missing tester codes, studios that did not start, cancels not finished.
+
+## 6. Checkout health
+
+After every deploy from main, the deploy run asks `https://my302studio.com/api/checkout/health` (bearer
+`TEAM_ADMIN_KEY`) whether a sign-up could start a trial. The site Worker checks that the key, price ids and webhook
+secret are set, both prices are active at $50 and $500, the coupon `302_TESTER_HALF` is valid at 50% off and promotion
+codes can be read, then opens two live Checkout Sessions (one with the coupon), expires each at once and reads it back.
+No card is entered and nothing is charged; a session nobody completes makes no customer and no subscription. It works
+with sign-up closed and does not open it. A red run lists what failed under `problems` in its log (`not_configured`,
+`price_amounts`, `monthlyActive: inactive`, `coupon: ...`, `promo_codes: ...`, `session: ...`, `tester_session: ...`, `not_livemode`): fix that in Stripe or
+in the site's secrets, then run the deploy workflow again. `401` means the Worker's `TEAM_ADMIN_KEY` differs from the
+repo secret. By hand:
+`printf 'Authorization: Bearer %s' "$(cat ~/.config/302-studios/secrets/TEAM_ADMIN_KEY)" | curl -sS -H @- https://my302studio.com/api/checkout/health`
