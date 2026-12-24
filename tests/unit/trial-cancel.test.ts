@@ -1,3 +1,4 @@
+/// <reference path="../../site/src/md.d.ts" />
 // The trial's length and what a cancel does. The site's webhook runs over the real site migrations; the studio it
 // pauses is the real team door and paused gate (worker/routes/team.ts) over every studio migration. Stripe and GitHub
 // are fakes; nothing reaches a network. Key-shaped strings are built, never typed.
@@ -16,6 +17,10 @@ import { STUDIOS, type StudioEntry } from "../../site/src/team/studios";
 // @ts-expect-error plain .mjs, no types
 import { signHeaders } from "../../scripts/lib/private-registry.mjs";
 import { sqliteD1 } from "./helpers/sqlite-d1";
+
+// The site worker bundles these as text (wrangler rules); Node cannot load them and no test here reads them.
+vi.mock("../../docs/302/PLAN.md", () => ({ default: "" }));
+vi.mock("../../docs/302/COSTS-AND-SIGNUPS.md", () => ({ default: "" }));
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
