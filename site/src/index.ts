@@ -5,6 +5,7 @@ import { handleTeam } from "./team/app";
 import { handleTrial, runReminders } from "./trial/app";
 import { realDeps, type TrialEnv } from "./trial/stripe";
 import { retryStudios } from "./trial/studio";
+import { retryCancelled } from "./trial/cancel";
 import { testerCodes } from "./team/testerCode";
 import { RELAY_PATH, relayGoogle } from "./oauthRelay";
 const GSC_FILE = "/google692fc648b3ad5b17.html";
@@ -42,5 +43,7 @@ export default {
     console.log("tester.codes", c.made, c.failed);
     const s = await retryStudios(env, realDeps);
     console.log("trial.studios", s.tried, s.failed);
+    const x = await retryCancelled(env, realDeps);
+    console.log("trial.cancelled", x.tried, x.failed);
   },
 };

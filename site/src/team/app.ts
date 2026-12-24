@@ -11,9 +11,9 @@ import { activeMember, addMember, cleanEmail, createSession, endSession, ensureS
 import { addedMail, canSend, codeMail, sendTeamMail } from "./mail";
 import { renderMarkdown } from "./markdown";
 import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage, newStudioPage, STUDIO_FLASH, studiosPage } from "./views";
-import { checkForm, createHandover, dispatchRedeploy, editBrand, getHandover, listHandovers, LOGO_MIME, markRetry, pickAccent, readForm, readLogo, startSetup, type Handover, type HandoverEnv } from "./handover";
+import { checkForm, createHandover, dispatchRedeploy, editBrand, getHandover, listHandovers, LOGO_MIME, markRetry, pickAccent, readForm, readLogo, startSetup, type HandoverEnv } from "./handover";
 import { listSignups, markHandedOver, referralCounts } from "../trial/app";
-import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, STUDIOS, type Action, type Fetcher, type StudioEntry } from "./studios";
+import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, withHandovers, type Action, type Fetcher } from "./studios";
 
 export interface TeamDocs {
   plan: string;
@@ -358,12 +358,6 @@ async function studiosBrand(c: Ctx): Promise<Response> {
   const d = await dispatchRedeploy(c.env, slug, c.f);
   await studioAudit(c.env.DB, o.s.email, "brand", slug, d.ok);
   return redirect(d.ok ? "/team/studios?m=brand" : "/team/studios?m=brand_nostart");
-}
-
-/** The public registry plus every handed-over studio that is live: its pause, export and usage work like any other. */
-function withHandovers(hs: Handover[]): StudioEntry[] {
-  const extra = hs.filter((h) => h.d1_id && (h.status === "live" || h.status === "invited") && !STUDIOS.some((s) => s.slug === h.slug)).map((h) => ({ slug: h.slug, name: h.name, url: `https://${h.slug}.my302studio.com`, demo: false }));
-  return [...STUDIOS, ...extra];
 }
 
 const newId = () => crypto.randomUUID();

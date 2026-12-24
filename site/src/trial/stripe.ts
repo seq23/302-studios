@@ -109,7 +109,18 @@ const fmt = (ms: number, locale: string, o: Intl.DateTimeFormatOptions) => new I
 export const dayLabel = (ms: number) => fmt(ms, "en-GB", { day: "numeric", month: "short" });
 /** "2027-01-06", for comparing two dates. */
 export const dayKey = (ms: number) => fmt(ms, "en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
-export const trialEndMs = (nowMs: number) => nowMs + TRIAL_DAYS * 86_400_000;
+const HOUR = 3_600_000;
+/**
+ * When the trial ends: the instant Stripe is sent, and the day every page and email names.
+ * Stripe's Checkout page counts the whole days left when it is opened, so exactly 14 x 24 hours read "13 days free":
+ * one hour of slack outlasts the Checkout Session (31 minutes). Stripe takes the first payment about an hour after
+ * trial_end (its subscription webhooks guide), so an end late in the evening moves past midnight: the charge then
+ * lands on the day we name, never the day after.
+ */
+export function trialEndMs(nowMs: number): number {
+  const end = nowMs + TRIAL_DAYS * 24 * HOUR + HOUR;
+  return Number(fmt(end, "en-US", { hour: "2-digit", hourCycle: "h23" })) >= 22 ? end + 2 * HOUR : end;
+}
 
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
