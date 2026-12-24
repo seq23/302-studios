@@ -19,11 +19,11 @@
   // STRIPE_WEBHOOK_SECRET are never here: `wrangler secret put`, from stdin.
   "vars": {
     "TRIAL_SIGNUP_ENABLED": "0",
-    "STRIPE_PRICE_MONTHLY": "price_1UptqhLhTHtt1RTVa03HJRm7",
-    "STRIPE_PRICE_SETUP": "price_1UptqhLhTHtt1RTVY4oCYC2m",
+    "STRIPE_PRICE_MONTHLY": "price_1Uq0oiLVCVh9iqvzCgHBwW9o",
+    "STRIPE_PRICE_SETUP": "price_1Uq0oiLVCVh9iqvzUfWz0Xqm",
     "STRIPE_TESTER_COUPON": "302_TESTER_HALF",
-    "STRIPE_PORTAL_CONFIG": "bpc_1UptqnLhTHtt1RTVIxTBGXEd",
-    "STRIPE_WEBHOOK_ID": "we_1UptqiLhTHtt1RTVFHCedPNx"
+    "STRIPE_PORTAL_CONFIG": "bpc_1Uq0olLVCVh9iqvzcrV1n92c",
+    "STRIPE_WEBHOOK_ID": "we_1Uq0ojLVCVh9iqvzOhdODtXL"
   },
   // Daily 16:00 UTC (10:00 or 11:00 Central): the day-7 and day-12 trial reminder emails.
   "triggers": { "crons": ["0 16 * * *"] },
