@@ -11,9 +11,9 @@ import { activeMember, addMember, cleanEmail, createSession, endSession, ensureS
 import { addedMail, canSend, codeMail, sendTeamMail } from "./mail";
 import { renderMarkdown } from "./markdown";
 import { adminPage, docPage, FLASH_KEYS, loginPage, messagePage, newStudioPage, STUDIO_FLASH, studiosPage } from "./views";
-import { checkForm, createHandover, dispatchRedeploy, editBrand, getHandover, listHandovers, LOGO_MIME, markRetry, pickAccent, readForm, readLogo, startSetup, type Handover, type HandoverEnv } from "./handover";
+import { checkForm, createHandover, dispatchRedeploy, editBrand, getHandover, listHandovers, LOGO_MIME, markRetry, pickAccent, readForm, readLogo, startSetup, type HandoverEnv } from "./handover";
 import { listSignups, markHandedOver, referralCounts } from "../trial/app";
-import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, STUDIOS, withHandovers, type Action, type Fetcher } from "./studios";
+import { act, audit as studioAudit, callStudio, findStudio, readUsage, recentStudioAudit, withHandovers, type Action, type Fetcher } from "./studios";
 
 export interface TeamDocs {
   plan: string;
