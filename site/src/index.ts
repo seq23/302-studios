@@ -4,6 +4,7 @@
 import { handleTeam } from "./team/app";
 import { handleTrial, runReminders } from "./trial/app";
 import { realDeps, type TrialEnv } from "./trial/stripe";
+import { handleCheckoutHealth, HEALTH_PATH } from "./trial/health";
 import { retryStudios } from "./trial/studio";
 import { retryCancelled } from "./trial/cancel";
 import { testerCodes } from "./team/testerCode";
@@ -32,6 +33,8 @@ export default {
     if (url.pathname === REGISTRY_BASE || url.pathname.startsWith(`${REGISTRY_BASE}/`)) return handleRegistry(request, env);
     if (url.pathname === "/team" || url.pathname.startsWith("/team/")) return handleTeam(request, env, { plan, costs });
     if (url.pathname === "/api/stripe/webhook" || url.pathname === "/start" || url.pathname.startsWith("/start/")) return handleTrial(request, env);
+    // Behind a bearer key; opens and at once expires a Checkout Session for the post-deploy check (trial/health.ts).
+    if (url.pathname === HEALTH_PATH) return handleCheckoutHealth(request, env);
     return env.ASSETS.fetch(request);
   },
   // Daily (wrangler.jsonc triggers.crons): the trial reminders, studios not yet built, tester codes not yet made.
