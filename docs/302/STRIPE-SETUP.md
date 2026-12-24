@@ -1,5 +1,10 @@
 # Self-serve trial: connect Stripe, then open sign-up
 
+**Status 23 Dec 2026: connected in LIVE mode** to 302's own Stripe account (Will's, 302 Digital Advisory LLC). The ids in
+`site/wrangler.jsonc` are live. Sign-up stays closed (`TRIAL_SIGNUP_ENABLED` "0") until Sequoia's go. The one-time TEST
+walk of `/start` refuses while the Worker holds a live key (`site/src/trial/stripe.ts`), so the end-to-end proof is one
+real sign-up with our own card, cancelled in the portal and refunded (step 4.6).
+
 Until Stripe is connected the page `/start` shows a waitlist and **nothing can charge anyone**. Connecting is one command
 with one key. Opening sign-up is one switch.
 
