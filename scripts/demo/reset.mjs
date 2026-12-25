@@ -74,6 +74,13 @@ export function loadManifest(root = ROOT) {
   return JSON.parse(readFileSync(path.join(root, "scripts", "demo", "media-manifest.json"), "utf8"));
 }
 
+/** Why there is nothing to reset yet, as [code, words]; null when the reset can run. Not a failure: a person's step is open. */
+export function remoteDemoNotReady({ entry, accountId }) {
+  if (entry && !entry.d1?.id) return ["DEMO_NOT_CREATED", "the sample studio has no D1 yet, so nothing is reset; run npm run studio:create demo with 302's login"];
+  if (!accountId) return ["DEMO_ACCOUNT_NOT_SET", "CLOUDFLARE_ACCOUNT_ID is not set, so nothing is reset"];
+  return null;
+}
+
 function refuse(msg) {
   process.stderr.write(`demo:reset: ${msg}\n`);
   process.exit(2);
@@ -89,12 +96,23 @@ async function main() {
   const outIdx = args.indexOf("--out");
   if (outIdx >= 0) writeFileSync(args[outIdx + 1], sql);
   let target = null;
+  let config = [];
   if (args.includes("--remote-demo")) {
     const studio = await import(pathToFileURL(path.join(ROOT, "scripts", "studio.mjs")).href);
     const reg = studio.loadRegistry(ROOT);
     const entry = reg.studios.find((s) => s.demo === true);
-    const why = checkRemoteDemoTarget({ entry, cfg: parseJsonc(studio.demoWranglerText(ROOT) ?? "{}"), accountId: process.env.CLOUDFLARE_ACCOUNT_ID });
+    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+    const notReady = remoteDemoNotReady({ entry, accountId });
+    if (notReady) {
+      process.stdout.write(`::warning::NAMED STOP [${notReady[0]}]: ${notReady[1]}\n`);
+      return;
+    }
+    const why = checkRemoteDemoTarget({ entry, cfg: parseJsonc(studio.demoWranglerText(ROOT) ?? "{}"), accountId });
     if (why) refuse(`refusing --remote-demo: ${why}.`);
+    // The committed wrangler.jsonc holds a public placeholder account that wins over the env (Cloudflare 7003):
+    // wrangler reads the gitignored deploy config with 302's real account instead, as studio.mjs does.
+    studio.writeDeployConfig(studio.loadAllRegistry(ROOT), ROOT, accountId);
+    config = ["--config", studio.DEPLOY_CONFIG];
     target = ["--remote", "--env", entry.slug];
   } else if (args.includes("--local")) target = ["--local"];
   if (target) {
@@ -102,7 +120,7 @@ async function main() {
     const file = path.join(dir, "demo.sql");
     writeFileSync(file, sql);
     const db = target[0] === "--local" ? "creator-studios-dev-db" : DEMO_D1;
-    execFileSync("npx", ["wrangler", "d1", "execute", db, ...target, "--file", file], { stdio: "pipe", env: { ...process.env, CI: "1" } });
+    execFileSync("npx", ["wrangler", "d1", "execute", db, ...target, "--file", file, ...config], { cwd: ROOT, stdio: "pipe", env: { ...process.env, CI: "1" } });
   }
   process.stdout.write(`${JSON.stringify({ ...stats, media: media.length, wrote: target ? target[0].slice(2) : "nothing" })}\n`);
 }

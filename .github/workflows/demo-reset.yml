@@ -3,7 +3,7 @@
 # (Every hour the Worker itself puts the settings back; this is the data.) Only ever writes the demo database:
 # `demo:reset -- --remote-demo` refuses any other studio, hostname, database or Cloudflare account.
 # Inert until the studio exists: studios/demo.json gets its D1 id from `npm run studio:create demo`, run by
-# hand with 302's own login; before that this run ends on a NAMED STOP, never a red main. Keys: the
+# hand with 302's own login; before that (or with no account id set) this run ends on a NAMED STOP. Keys: the
 # CLOUDFLARE_* pair of the main-only `reviewed-main` environment, never a pull request.
 name: demo-reset
 
@@ -32,24 +32,9 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - name: Is the sample studio made yet?
-        id: made
-        run: |
-          if node -e 'process.exit(JSON.parse(require("fs").readFileSync("studios/demo.json","utf8")).d1?.id ? 0 : 1)' 2>/dev/null; then
-            echo "made=yes" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::NAMED STOP [DEMO_NOT_CREATED]: the sample studio has no D1 yet, so nothing is reset; run npm run studio:create demo with 302's login"
-            echo "made=no" >> "$GITHUB_OUTPUT"
-          fi
-      # The committed wrangler.jsonc holds the public placeholder account (SET_302_ACCOUNT_ID), which wins over
-      # the env, so wrangler would call Cloudflare with it (code 7003, run of 22 Dec): write the real config first.
-      - name: Deploy config with 302's account (npm run studio:gen)
-        if: steps.made.outputs.made == 'yes'
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run studio:gen
+      # The named stops (no demo D1 yet, no account id) live in the script: it warns and ends green, touching
+      # nothing. Once the D1 exists, a reset that errors fails this run.
       - name: Nova's year, ending today
-        if: steps.made.outputs.made == 'yes'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
