@@ -74,10 +74,23 @@ class TuneTest(Base):
 
 
 class WhyTest(Base):
+    def test_upstream_provider_metadata_does_not_interrupt_fallback(self):
+        failure = http(400, json.dumps({"error": {"metadata": {"provider_name": "Venice"}}}))
+        with mock.patch.object(A, "log") as log:
+            result = A._ask_openrouter_only(
+                "k", payload, ["first", "second"], "pastvideos",
+                ask=mock.Mock(side_effect=[failure, ('{"ok":true}', {})]),
+            )
+        self.assertEqual(result, ('{"ok":true}', "second"))
+        log.assert_any_call(
+            "ai.call", provider="openrouter", kind="pastvideos", ok=False,
+            code=400, model="first", why="bad_request", upstream_provider="Venice",
+        )
+
     def test_a_400_says_what_the_provider_said_and_never_a_key(self):
         why = A.provider_why(400, json.dumps({"error": {"message": "Bad param sk-or-v1-abcdef123456 here", "metadata": {"provider_name": "Venice"}}}))
         self.assertEqual(why["why"], "bad_request")
-        self.assertEqual(why["provider"], "Venice")
+        self.assertEqual(why["upstream_provider"], "Venice")
         self.assertNotIn("sk-or", why["detail"])
 
     def test_a_body_that_is_not_json_still_gives_a_class(self):
