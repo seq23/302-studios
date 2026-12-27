@@ -272,7 +272,7 @@ describe("lane limits right before Buffer, and Fill by lane", () => {
 
   it("the hourly fill skips a lane set to wait and clips too long for a lane; her own Fill still fills the waiting lane", async ({ onTestFinished }) => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => { vi.useRealTimers(); });
     // Start before this week's launch slots so all three lanes can exercise their rules.
     vi.setSystemTime(new Date("2026-12-21T15:00:00Z"));
     env = makeEnv(only("lanes"));
