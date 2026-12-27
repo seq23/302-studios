@@ -3,7 +3,7 @@
 // studio without the switch behaves exactly as before. Pure rules first, then the real Worker on an
 // in-memory D1 and R2 (worker.fetch), the real hourly Buffer lane, the real Fill, and the real cut
 // job's fake engine for trims and recuts.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import worker from "@worker/index";
 import type { Env } from "@worker/env";
 import { sqliteD1 } from "./helpers/sqlite-d1";
@@ -270,7 +270,11 @@ describe("lane limits right before Buffer, and Fill by lane", () => {
     expect(posts()[0].status).toBe("in_buffer");
   });
 
-  it("the hourly fill skips a lane set to wait and clips too long for a lane; her own Fill still fills the waiting lane", async () => {
+  it("the hourly fill skips a lane set to wait and clips too long for a lane; her own Fill still fills the waiting lane", async ({ onTestFinished }) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => vi.useRealTimers());
+    // Start before this week's launch slots so all three lanes can exercise their rules.
+    vi.setSystemTime(new Date("2026-12-21T15:00:00Z"));
     env = makeEnv(only("lanes"));
     await setSetting(env.DB, "lane_rules", { tiktok: { auto: false }, youtube_shorts: { max_seconds: 30 } });
     await seedClips(2, (i) => ({ seconds: i === 0 ? 20 : 45 }));
