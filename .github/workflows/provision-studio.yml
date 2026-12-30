@@ -2,7 +2,7 @@
 # sent with a token that can do nothing else); the client's name, email and logo are read back from the site through
 # a signed call and never written to this public repo or its logs. Runs scripts/provision.mjs: the same create path
 # as `npm run studio:create` (storage, deploy, secrets, check), reports each step to the site's /team/studios page,
-# then has the site email the owner the invite. Keys: the main-only `reviewed-main` environment (a dispatch is never
+# then has the site email the owner the invite (unless a repair run is started with invite=false, which emails nobody). Keys: the main-only `reviewed-main` environment (a dispatch is never
 # started by a pull request, so keys-stay-on-main holds).
 name: provision-studio
 
@@ -13,6 +13,10 @@ on:
         description: "The studio slug, studio<N>"
         required: true
         type: string
+      invite:
+        description: "Email the owner the invite (untick for a quiet repair run)"
+        type: boolean
+        default: true
 
 concurrency:
   group: provision-${{ inputs.slug }}
@@ -41,6 +45,7 @@ jobs:
         run: node scripts/provision.mjs "$SLUG"
         env:
           SLUG: ${{ inputs.slug }}
+          SEND_INVITE: ${{ inputs.invite }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TEAM_ADMIN_KEY: ${{ secrets.TEAM_ADMIN_KEY }}
