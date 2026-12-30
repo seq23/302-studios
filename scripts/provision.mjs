@@ -21,7 +21,7 @@ export const STOP_FOR_STEP = { storage: "STORAGE_FAILED", deploy: "DEPLOY_FAILED
 /**
  * Returns {ok, stop}. Never throws, never prints the name or the link. `createFn` is studio.mjs create (injected in tests).
  */
-export async function provision(slug, { env = process.env, root = ROOT, fetcher = fetch, createFn, logoTools, say = console.log } = {}) {
+export async function provision(slug, { env = process.env, root = ROOT, fetcher = fetch, createFn, logoTools, say = console.log, sendInvite = env.SEND_INVITE !== "false" } = {}) {
   if (!SLUG_RE.test(slug ?? "")) return { ok: false, stop: "UNEXPECTED" };
   const missing = missingKeys(env);
   if (missing.length) {
@@ -60,7 +60,7 @@ export async function provision(slug, { env = process.env, root = ROOT, fetcher 
     await report(env, slug, { state: "failed", step: step in STOP_FOR_STEP ? step : undefined, stop, cause, run_url: runUrlOf(env) }, fetcher, say);
     return { ok: false, stop };
   }
-  if (!result?.link) {
+  if (sendInvite && !result?.link) {
     say("NAMED STOP INVITE_NOT_SENT: the studio is live but made no invite link");
     return { ok: false, stop: "INVITE_NOT_SENT" };
   }
@@ -71,6 +71,11 @@ export async function provision(slug, { env = process.env, root = ROOT, fetcher 
     else say(`${slug}: logo not copied (no storage tools given); the studio shows its name`);
   } catch (e) {
     say(`${slug}: logo not copied (${String(e?.message ?? e).replace(/\s+/g, " ").slice(0, 80)}); the studio shows its name`);
+  }
+  // A quiet repair of a studio that stopped half made (the workflow's `invite` box unticked): no email from this run.
+  if (!sendInvite) {
+    say(`${slug}: live, invite held (not sent by this run)`);
+    return { ok: true, stop: null };
   }
   try {
     const r = await signedCall({ key, method: "POST", pathname: `/api/team/registry/${slug}/invite`, body: { link: result.link }, fetcher });

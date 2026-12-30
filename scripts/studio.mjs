@@ -20,6 +20,7 @@
 // straight into `wrangler secret put` / `gh secret set` on stdin, never printed.
 import { spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { promises as dnsPromises } from "node:dns";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
@@ -845,25 +846,89 @@ export async function pageSoon(url, { tries = 12, waitMs = 5000, fetcher = fetch
   return res;
 }
 
-async function smoke(s) {
-  const want = `"studio":"${s.slug}"`;
-  let body = "";
-  // A brand-new Worker's workers.dev name can take a minute to answer (7 Oct 2026: sample2's first
-  // smoke read nothing at 40 s and 200 a minute later), and a brand-new custom hostname longer (22 Dec 2026:
-  // studio2's first hand-over deployed fine, then "fetch failed" at 2 minutes and 200 a minute later):
-  // read for up to ~5 minutes before judging.
-  for (let i = 0; i < 60; i++) {
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The addresses of the name servers that hold `host`'s zone. Only parent names are looked up, never `host` itself. */
+async function zoneServers(host, dns) {
+  const labels = host.split(".");
+  for (let i = labels.length > 2 ? 1 : 0; i <= labels.length - 2; i++) {
+    let names;
     try {
-      body = await (await fetch(`${s.url}/healthz`)).text();
-    } catch {
+      names = await dns.resolveNs(labels.slice(i).join("."));
+    } catch (e) {
+      if (e?.code === "ENOTFOUND" || e?.code === "ENODATA") continue;
+      throw e;
+    }
+    const ips = (await Promise.all(names.map((n) => dns.resolve4(n).catch(() => [])))).flat();
+    if (ips.length) return ips;
+  }
+  throw new Error(`no name server for ${host}`);
+}
+
+/**
+ * Waits until `host` exists, asking the zone's OWN name servers. The runner's resolver must not be asked first: a "no
+ * such name" it is given right after deploy is remembered for up to the zone's negative-cache time (my302studio.com:
+ * 30 minutes), so every later try fails (30 Dec 2026: studio6 deployed, then five minutes with no answer). False when
+ * it never appeared or could not be asked.
+ */
+export async function dnsReady(host, { tries = 60, waitMs = 5000, settleMs = 10000, dns = dnsPromises, sleep = pause } = {}) {
+  let own;
+  try {
+    own = new dns.Resolver({ timeout: 3000, tries: 2 });
+    own.setServers(await zoneServers(host, dns));
+  } catch (e) {
+    console.log(`dns ${host}: could not ask the zone's name servers (${e?.code ?? e?.message})`);
+    return false;
+  }
+  let broken = 0;
+  for (let i = 0; i < tries; i++) {
+    try {
+      if ((await own.resolve4(host)).length) {
+        console.log(`dns ${host}: the zone answers for it (try ${i + 1})`);
+        await sleep(settleMs);
+        return true;
+      }
+    } catch (e) {
+      // "No such name" is what we are waiting out; anything else three times running means these servers cannot be asked.
+      broken = e?.code === "ENOTFOUND" || e?.code === "ENODATA" ? 0 : broken + 1;
+      if (broken >= 3) break;
+    }
+    if (i < tries - 1) await sleep(waitMs);
+  }
+  console.log(`dns ${host}: no answer from the zone's name servers`);
+  return false;
+}
+
+/**
+ * /healthz, read again until it names the studio. A brand-new Worker's workers.dev name can take a minute to answer
+ * (7 Oct 2026), a brand-new custom hostname longer (22 Dec 2026: studio2; 30 Dec 2026: studio6): wait for its DNS
+ * record (up to ~5 minutes), then read for up to ~10 minutes, inside provision-studio's 25. `why` is the last
+ * network error, for the stop.
+ */
+export async function healthzSoon(url, want, { tries = 120, waitMs = 5000, ready = dnsReady, fetcher = fetch, sleep = pause } = {}) {
+  if (!(await ready(new URL(url).hostname))) await sleep(60000);
+  let body = "";
+  let why = "";
+  for (let i = 0; i < tries; i++) {
+    try {
+      body = await (await fetcher(`${url}/healthz`)).text();
+      why = "";
+    } catch (e) {
       body = "";
+      why = String(e?.cause?.code ?? e?.cause?.message ?? e?.message ?? e);
     }
     if (body.includes(want)) break;
-    await new Promise((r) => setTimeout(r, 5000));
+    if (i < tries - 1) await sleep(waitMs);
   }
+  return { body, why };
+}
+
+export async function smoke(s, opts) {
+  const want = `"studio":"${s.slug}"`;
+  const { body, why } = await healthzSoon(s.url, want, opts);
   const problems = [];
   if (s.demo === true) return smokeDemo(s, body, want);
-  if (!body.includes('"fake":false') || !body.includes(want) || !body.includes('"login":"code"')) problems.push(`/healthz: ${body.slice(0, 120)}`);
+  if (!body.includes('"fake":false') || !body.includes(want) || !body.includes('"login":"code"')) problems.push(`/healthz: ${body.slice(0, 120) || `no answer (${why || "empty body"})`}`);
   const me = await fetchSoon(`${s.url}/api/me`);
   if (me.status !== 401) problems.push(`/api/me answered ${me.status} with no login (want 401: the login is on)`);
   const page = await pageSoon(`${s.url}/`);

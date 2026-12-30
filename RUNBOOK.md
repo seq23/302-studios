@@ -99,7 +99,7 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    is empty; nothing was made), `REGISTRY_UNREADABLE`, `NO_START_KEY` / `COULD_NOT_START` (GitHub would not start the job: Retry),
    `STORAGE_FAILED`, `DEPLOY_FAILED`, `SECRETS_FAILED`, `CHECK_FAILED` (Retry starts the setup again; nothing is deleted), `INVITE_NOT_SENT` (live but the email did not go: "Send the invite again"). Deploy warns
    `HANDOVER_SECRET_MISSING` and `NO_TEAM_ADMIN_KEY` when the key is not set (it skips handed-over studios); with the
-   key set and the site down, the deploy is red.
+   key set and the site down, the deploy is red. A new web address can take some minutes to appear, so the check waits for the zone's own name servers before it asks, then retries for up to 10 more minutes. To finish a studio without emailing its owner: `gh workflow run provision-studio.yml -f slug=studio<N> -f invite=false`. That holds the email for that run only: for a trial sign-up not yet marked handed over, the site's daily retry (16:00 UTC) starts setup again with the email on, so mark it handed over on the team Studios page first if the owner must not be emailed.
 
 ## The studios
 
