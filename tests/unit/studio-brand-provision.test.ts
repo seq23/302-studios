@@ -146,7 +146,7 @@ describe("provision() with a logo", () => {
   it("a repair run with the invite held never calls the invite route; a normal run calls it once", async () => {
     const posts: string[] = [];
     const site = fakeSite(() => new Response(PNG)) as unknown as (u: string, i?: RequestInit) => Promise<Response>;
-    const spy = (async (u: string, i?: RequestInit) => (String(u).endsWith("/invite") && posts.push(String(u)), site(u, i))) as never;
+    const spy = (async (u: string, i?: RequestInit) => (new URL(String(u)).pathname.endsWith("/invite") && posts.push(String(u)), site(u, i))) as never;
     const run = (extra: object) => provision("studio9", { env: { ...env, ...extra }, fetcher: spy, root: mkdtempSync(path.join(tmpdir(), "p-")), say: (m: string) => void said.push(m), createFn: async () => ({ link }) });
     expect(await run({ SEND_INVITE: "false" })).toEqual({ ok: true, stop: null });
     expect(posts).toHaveLength(0);
