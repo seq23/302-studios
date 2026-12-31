@@ -31,6 +31,7 @@ interface DumpFile {
   clears_on: string | null;
   cleared: boolean;
   kept?: boolean;
+  full_video?: boolean;
 }
 interface View {
   dump: { id: string; created_at: string; status: string; ready_at: string | null; clip_counts: { distinct?: number; styles?: number } | null };
@@ -99,9 +100,12 @@ export function DumpFiles() {
                     {f.kind === "photo" ? "Photo" : "Video"} · {fmtBytes(f.size_bytes)}
                     {f.kind === "photo" && f.camera === false ? " · No camera details: treated as an AI picture (its clips say Made with AI)" : ""}
                   </div>
-                  <div className="file-role" data-role>
-                    {f.role_label ? <>The studio saw: <strong>{f.role_label}</strong></> : "Not sorted yet"}
-                  </div>
+                  {/* only clip cutting names a role, so a full video has no line rather than "Not sorted yet" for ever */}
+                  {(f.role_label || !f.full_video) && (
+                    <div className="file-role" data-role>
+                      {f.role_label ? <>The studio saw: <strong>{f.role_label}</strong></> : "Not sorted yet"}
+                    </div>
+                  )}
                   <div className="file-used" data-used-by>
                     {f.used_by.length ? (
                       <>
@@ -119,7 +123,7 @@ export function DumpFiles() {
                       "Not in any clip yet"
                     )}
                   </div>
-                  <div className="hint">{f.cleared ? `Original cleared on ${fmtDate(f.clears_on)}.` : f.clears_on ? `Original kept until ${fmtDate(f.clears_on)}.` : f.kept ? "Original kept. It is not cleared." : "Original kept while the clips are made."}</div>
+                  <div className="hint">{f.cleared ? `Original cleared on ${fmtDate(f.clears_on)}.` : f.full_video ? "Original deleted once the studio has made its finished copy." : f.clears_on ? `Original kept until ${fmtDate(f.clears_on)}.` : f.kept ? "Original kept. It is not cleared." : "Original kept while the clips are made."}</div>
                 </div>
               </li>
             ))}

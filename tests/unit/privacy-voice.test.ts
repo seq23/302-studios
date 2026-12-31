@@ -2,6 +2,9 @@
 // tied to the thing it describes, so the page cannot drift from the product (week-fixes items 4, 7 and 9).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DELETE_AFTER_POSTED_DAYS, DELETE_UNAPPROVED_DAYS, storageAction, WARN_DAYS_BEFORE } from "../../worker/domain/fullVideo";
+import { rawRuleWords } from "../../worker/lib/storage";
+import { KEEP_ORIGINALS_DEFAULT } from "../../shared/creatorSettings";
 
 const page = readFileSync("site/public/privacy.html", "utf8").replace(/<[^>]+>/g, "");
 
@@ -53,5 +56,45 @@ describe("302's own home page", () => {
       expect(depth).toBeGreaterThanOrEqual(0);
     }
     expect(depth).toBe(0);
+  });
+});
+
+describe("the privacy page tells the truth about her own storage", () => {
+  it("says originals there are cleared only with Keep my originals off, which is on unless she turns it off", () => {
+    expect(KEEP_ORIGINALS_DEFAULT).toBe(true);
+    expect(page).toMatch(/still clears some of them there/);
+    // The Keep my originals promise covers clip uploads only: a full video's upload goes regardless.
+    expect(page).toMatch(/Originals you upload to make clips are cleared there only if you turn off Keep my originals/);
+    expect(page).not.toMatch(/original uploads there only if/);
+    expect(readFileSync("app/components/CreatorSettings.tsx", "utf8")).toContain('label="Keep my originals"');
+  });
+});
+
+describe("full videos for YouTube are kept for the time the code says, on every storage", () => {
+  const made = "2026-03-01T00:00:00.000Z";
+  const after = (days: number) => new Date(Date.parse(made) + days * 86400_000);
+  const act = (status: string, posted: boolean, days: number) => storageAction({ status, created_at: made, posted_at: posted ? made : null, file_deleted_at: null }, after(days));
+  const full = page.slice(page.indexOf("Full videos for YouTube"), page.indexOf("Your words, covers"));
+
+  it("the privacy page's days are the code's days", () => {
+    expect(full).toContain(`deleted ${DELETE_AFTER_POSTED_DAYS} days after it posts`);
+    expect(full).toContain(`deleted ${DELETE_UNAPPROVED_DAYS} days after it is made, with a warning on Home ${WARN_DAYS_BEFORE} days before`);
+    expect(full).toContain("whatever Keep my originals says");
+    expect(full).toContain("The file you upload is deleted as soon as the studio has made its finished copy");
+    expect(full).toContain("Once you approve it, it is kept until it posts");
+  });
+  it("and the rule that clears them does what those sentences say", () => {
+    expect(act("approved", true, DELETE_AFTER_POSTED_DAYS - 1).do).toBe("keep");
+    expect(act("approved", true, DELETE_AFTER_POSTED_DAYS).do).toBe("delete");
+    expect(act("draft", false, DELETE_UNAPPROVED_DAYS - WARN_DAYS_BEFORE).do).toBe("warn");
+    expect(act("draft", false, DELETE_UNAPPROVED_DAYS).do).toBe("delete");
+    expect(act("approved", false, 400).do).toBe("keep");
+  });
+  it("the storage meter and the Keep my originals hint make no promise for a full video's upload", () => {
+    for (const place of ["own", "host"] as const) {
+      expect(rawRuleWords(place)).toContain("originals for clips are");
+      expect(rawRuleWords(place)).toContain("A full video’s upload is deleted once its finished copy is made.");
+    }
+    expect(readFileSync("app/components/CreatorSettings.tsx", "utf8")).toContain("A full video for YouTube is different either way: the upload is deleted once its finished copy is made.");
   });
 });

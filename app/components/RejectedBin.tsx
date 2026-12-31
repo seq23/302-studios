@@ -34,7 +34,7 @@ export function RejectedBin() {
     }
   }
   const bringBack = (it: BinItem) => run(() => post(`/api/bin/${it.source}/${it.id}/restore`), () => (it.source === "clip" ? "Brought back. It is waiting for your OK in New posts to look at." : "Brought back. It is on your Posts list again."));
-  const remove = (it: BinItem) => run(() => del(`/api/bin/${it.source}/${it.id}`), () => "Deleted for good. Your original photos and videos are kept.");
+  const remove = (it: BinItem) => run(() => del(`/api/bin/${it.source}/${it.id}`), () => "Deleted for good. This does not delete your original photos or videos.");
   const empty = () =>
     run(
       () => post<{ deleted: number; kept: number }>("/api/bin/empty"),
@@ -68,7 +68,7 @@ export function RejectedBin() {
               {asking === key ? (
                 <div className="bin-ask" role="group" aria-label="Delete this post for good?">
                   <strong>Delete this post for good?</strong>
-                  <p className="hint">It cannot be brought back. Your original photos and videos are kept.</p>
+                  <p className="hint">It cannot be brought back. This does not delete your original photos or videos.</p>
                   <button type="button" className="btn quiet" disabled={busy} onClick={() => setAsking(null)}>
                     Keep it
                   </button>
@@ -96,7 +96,7 @@ export function RejectedBin() {
           {emptying ? (
             <div className="bin-ask" role="group" aria-label="Empty the whole bin?">
               <strong>Delete all {plural(items.length, "post")} in the bin for good?</strong>
-              <p className="hint">They cannot be brought back. Your original photos and videos are kept.</p>
+              <p className="hint">They cannot be brought back. This does not delete your original photos or videos.</p>
               <button type="button" className="btn quiet" disabled={busy} onClick={() => setEmptying(false)}>
                 Keep them
               </button>

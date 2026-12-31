@@ -2,11 +2,14 @@
 // stage the engine gave it, which clips used it (by number), and the day its original is cleared.
 import { describe, expect, it } from "vitest";
 import { clearsOn, roleLabel } from "@worker/lib/dumpFiles";
+import { HOST_STORAGE } from "@worker/domain/tidy";
 import { harness } from "./helpers/studio-fix-env";
 
 describe("What I dumped", () => {
   it("lists photos and videos with role, the clips that used them, camera, and the clear date", async () => {
-    const h = await harness();
+    // Her own storage (Keep and the month-long date are its rules) with Keep my originals off.
+    const h = await harness({ FILES_PLACE: "own" });
+    h.db.raw.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('keep_originals', 'false')");
     await h.dumpWith("dmp_f", [
       { id: "ast_fv", name: "IMG_1.MOV", mime: "video/quicktime", exif: 1 },
       { id: "ast_fv2", name: "IMG_2.MOV", mime: "video/quicktime", exif: 1 },
@@ -59,6 +62,9 @@ describe("What I dumped", () => {
       const h = await harness({ FILES_PLACE: place });
       await h.dumpWith("dmp_k", [{ id: "ast_k", name: "a.mp4", mime: "video/mp4" }]);
       await h.cut("dmp_k", undefined, 1);
+      // 302's storage gives no date while the cut is still open; the job callback then marks it done.
+      if (place === "host") expect((await files(h))[0].clears_on).toBeNull();
+      h.db.raw.exec("UPDATE jobs SET status = 'done'");
       return h;
     };
     const own = await setUp("own");
@@ -74,6 +80,15 @@ describe("What I dumped", () => {
     const host = await setUp("host");
     const shared = await files(host);
     expect(shared[0].kept).toBe(false);
-    expect(shared[0].clears_on).not.toBeNull();
+    // 302's storage has its own, shorter rule: days after the clips, not the own-storage month.
+    const ready = host.one<{ ready_at: string }>("SELECT ready_at FROM dumps WHERE id = 'dmp_k'").ready_at;
+    expect(shared[0].clears_on).toBe(new Date(Date.parse(ready) + HOST_STORAGE.rawAfterClipsDays * 86400_000).toISOString().slice(0, 10));
+    expect(shared[0].clears_on).not.toBe(clearsOn(ready));
+    // A full video's upload goes with its job, whatever Keep my originals says: never "kept", never a date.
+    for (const h of [own, host]) {
+      h.db.raw.exec("DELETE FROM settings WHERE key = 'keep_originals'");
+      h.db.raw.exec("UPDATE dumps SET kind = 'full_video' WHERE id = 'dmp_k'");
+      expect((await h.call("GET", "/api/dumps/dmp_k/files")).json.files.map((f: { full_video: boolean; kept: boolean; clears_on: string | null }) => [f.full_video, f.kept, f.clears_on])).toEqual([[true, false, null]]);
+    }
   });
 });

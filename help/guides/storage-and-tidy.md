@@ -22,7 +22,7 @@ keywords: storage, space, 10 gb, full, how long, deleted, kept, keep, clips disa
 <!-- route: /settings -->
 <!-- target: .storage-kinds -->
 
-Each kind of file says how long it is kept. Posted clips: 30 days after posting. Originals on 302's storage: 7 days after their clips are made (14 after upload at most). In your own storage: your originals are kept and never cleared while **Keep my originals** is on in Settings (it is on unless you turn it off). Turn it off and they go 30 days after they are cut, with emails before (Download all, or Keep them). Media-kit clips and approved clips waiting to post: always kept.
+Each kind of file says how long it is kept. Posted clips: 30 days after posting. Originals for clips on 302's storage: 7 days after their clips are made (14 after upload at most). In your own storage: originals for clips are kept and never cleared while **Keep my originals** is on in Settings (it is on unless you turn it off). Turn it off and they go 30 days after they are cut, with emails before (Download all, or Keep them). A full video for YouTube is different: its upload is deleted once the finished copy is made. Media-kit clips and approved clips waiting to post: always kept.
 
 ## Clips you never reviewed
 

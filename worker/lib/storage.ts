@@ -74,8 +74,8 @@ export async function ownStorageView(env: Env): Promise<{ bucket: string; host: 
 
 /** Each kind of original's rule, in her words, for where it lives. Pure. */
 export function rawRuleWords(place: FilesPlace): string {
-  if (place === "own") return `In your own storage: cleared ${RAW_RETENTION_DAYS} days after they are cut into clips, with an email ${RAW_WARN_DAYS.join(" and ")} days before (Download all, or Keep them). A dump you keep is never cleared.`;
-  return `On 302's storage: cleared ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made, or ${HOST_STORAGE.rawAfterUploadDays} days after upload, whichever comes first, with an email ${HOST_STORAGE.warnDays} days before when studio email is set up. To keep originals longer, use your own storage.`;
+  if (place === "own") return `In your own storage: originals for clips are kept while Keep my originals is on (Settings). With it off, they are cleared ${RAW_RETENTION_DAYS} days after they are cut into clips, with an email ${RAW_WARN_DAYS.join(" and ")} days before (Download all, or Keep them), and a dump you keep is never cleared. A full video’s upload is deleted once its finished copy is made.`;
+  return `On 302's storage: originals for clips are cleared ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made, or ${HOST_STORAGE.rawAfterUploadDays} days after upload, whichever comes first, with an email ${HOST_STORAGE.warnDays} days before when studio email is set up. To keep them longer, use your own storage. A full video’s upload is deleted once its finished copy is made.`;
 }
 
 const LEDGER_SQL = `SELECT

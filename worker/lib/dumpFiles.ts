@@ -3,6 +3,10 @@
 // the day its original is cleared to save space. Linked from the dump and from Review.
 // Guard: tests/unit/dump-files.test.ts.
 import { keepsOwnOriginals } from "./storage";
+import { clearDate } from "../domain/retention";
+import { filesPlace } from "../domain/tidy";
+import { fakeServices } from "../env";
+import { practice } from "./practice";
 import type { Env } from "../env";
 import { parseJson } from "./db";
 import { RAW_RETENTION_DAYS } from "@shared/constants";
@@ -51,6 +55,8 @@ export interface DumpFile {
   cleared: boolean;
   /** Kept for good: a dump she kept, or Keep my originals on her own storage (nothing clears it). */
   kept: boolean;
+  /** A full video for YouTube: its upload goes once the finished copy is made, under no date and no Keep. */
+  full_video: boolean;
 }
 
 export interface DumpFilesView {
@@ -58,6 +64,30 @@ export interface DumpFilesView {
   files: DumpFile[];
   /** Files no clip used (she can see what was left out). */
   unused: number;
+}
+
+/**
+ * What happens to this dump's originals, by the rule that really clears them: a full video's upload goes
+ * once its finished copy is made (worker/jobs/fullvideo.ts), 302's storage has its own dates
+ * (worker/domain/retention.ts, where Keep counts only while no warning email can be sent), and her own
+ * storage keeps them under Keep / Keep my originals.
+ */
+async function originalsRule(env: Env, dump: { id: string; kind: string; status: string; ready_at: string | null; originals_kept: number }): Promise<{ kept: boolean; clear: string | null; fullVideo: boolean }> {
+  if (dump.kind === "full_video") return { kept: false, clear: null, fullVideo: true };
+  if (filesPlace(env) !== "host") {
+    const kept = !!dump.originals_kept || (await keepsOwnOriginals(env));
+    return { kept, clear: kept ? null : clearsOn(dump.ready_at), fullVideo: false };
+  }
+  const f = await env.DB.prepare(
+    `SELECT EXISTS (SELECT 1 FROM jobs j WHERE j.ref_id = ? AND j.status IN ('queued','dispatched','running')) AS open_job,
+     (SELECT sent_at FROM file_notices n WHERE n.dump_id = ? AND n.stage = '3') AS sent3,
+     (SELECT MAX(created_at) FROM assets WHERE dump_id = ? AND upload_status = 'uploaded' AND raw_deleted_at IS NULL) AS uploaded_at`,
+  )
+    .bind(dump.id, dump.id, dump.id)
+    .first<{ open_job: number; sent3: string | null; uploaded_at: string | null }>();
+  const canTell = fakeServices(env) || !practice(env, "resend");
+  const date = clearDate({ id: dump.id, status: dump.status, ready_at: dump.ready_at, kept: dump.originals_kept, open_job: f?.open_job ?? 0, sent14: null, sent3: f?.sent3 ?? null, uploaded_at: f?.uploaded_at ?? null }, "shared", canTell);
+  return { kept: !canTell && !!dump.originals_kept, clear: date ? date.toISOString().slice(0, 10) : null, fullVideo: false };
 }
 
 /** The clear date for a dump's originals: ready + RAW_RETENTION_DAYS (worker/crons/daily.ts retention). Pure. */
@@ -68,7 +98,7 @@ export function clearsOn(readyAt: string | null): string | null {
 }
 
 export async function dumpFiles(env: Env, dumpId: string): Promise<DumpFilesView | null> {
-  const dump = await env.DB.prepare("SELECT id, created_at, status, ready_at, clip_counts, originals_kept FROM dumps WHERE id = ?").bind(dumpId).first<{ id: string; created_at: string; status: string; ready_at: string | null; clip_counts: string | null; originals_kept: number }>();
+  const dump = await env.DB.prepare("SELECT id, kind, created_at, status, ready_at, clip_counts, originals_kept FROM dumps WHERE id = ?").bind(dumpId).first<{ id: string; kind: string; created_at: string; status: string; ready_at: string | null; clip_counts: string | null; originals_kept: number }>();
   if (!dump) return null;
   const { results: assets } = await env.DB.prepare(
     "SELECT id, file_name, mime_type, size_bytes, role, exif_camera, taken_at, raw_deleted_at FROM assets WHERE dump_id = ? AND upload_status = 'uploaded' ORDER BY created_at",
@@ -92,8 +122,7 @@ export async function dumpFiles(env: Env, dumpId: string): Promise<DumpFilesView
       uses.set(id, list);
     }
   }
-  const kept = !!dump.originals_kept || (await keepsOwnOriginals(env));
-  const clear = kept ? null : clearsOn(dump.ready_at);
+  const { kept, clear, fullVideo } = await originalsRule(env, dump);
   const files: DumpFile[] = assets.map((a) => ({
     id: a.id,
     file_name: a.file_name,
@@ -109,6 +138,7 @@ export async function dumpFiles(env: Env, dumpId: string): Promise<DumpFilesView
     clears_on: a.raw_deleted_at ? a.raw_deleted_at.slice(0, 10) : clear,
     cleared: !!a.raw_deleted_at,
     kept,
+    full_video: fullVideo,
   }));
   return {
     dump: { id: dump.id, created_at: dump.created_at, status: dump.status, ready_at: dump.ready_at, clip_counts: parseJson(dump.clip_counts, null) },

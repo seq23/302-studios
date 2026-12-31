@@ -2,9 +2,9 @@
 // Pure, one list for the Dump screen and its test (tests/unit/long-video.test.ts).
 //
 // Facts, and where each comes from:
-//  - "A full video for YouTube" posts the video whole, uncut (validator `full-video-uncut`); the whole
-//    original is kept either way (worker/lib/fullVideo.ts retention) and a trim is a plan, never a cut
-//    of the file (jobs/longedit.py), so it can be undone.
+//  - "A full video for YouTube" posts the video whole, uncut (validator `full-video-uncut`); the upload
+//    is deleted once the finished copy is made (worker/jobs/fullvideo.ts) and a trim is a plan applied
+//    to that copy (worker/jobs/longedit.ts), so it can be undone.
 //  - Posting limits: Buffer posts a vertical video of 3 minutes or less to YouTube as a Short; a longer or
 //    landscape one is an upload you do yourself (guides/post-a-full-video.md), unless the studio has its own YouTube connection
 //    (guides/connect-youtube-full-videos.md); Buffer posts only Shorts to YouTube (developers.buffer.com).
@@ -38,14 +38,14 @@ export function longChoice(longestSeconds: number | null, door: DumpDoor): LongC
   if (door === "youtube") {
     const verify = minutes > YOUTUBE_UNVERIFIED_MAX_MINUTES ? ` YouTube only accepts a video over ${YOUTUBE_UNVERIFIED_MAX_MINUTES} minutes from a channel whose phone number is verified (youtube.com/verify).` : "";
     return {
-      line: `This video runs ${len}. It stays long: posted whole, never cut up. Your whole original is kept untouched, and you can undo any trim.`,
+      line: `This video runs ${len}. It stays long: posted whole, never cut up, and you can undo any trim. Your upload is deleted once the studio has made its finished copy.`,
       switchTo: { door: "new", label: "Cut it into short clips instead" },
       limits: `At ${BUFFER_SHORT_MAX_MINUTES} minutes or less and vertical it posts through Buffer. Longer or landscape, it goes up through your own YouTube connection if you have set one up; if not, you upload it yourself after you approve it, because Buffer only posts Shorts to YouTube.${verify}`,
     };
   }
   if (door === "recycle") return null;
   return {
-    line: `This video runs ${len}. We cut it into short clips and keep your whole original untouched.`,
+    line: `This video runs ${len}. We cut it into short clips. Your whole original is not changed.`,
     limits: null,
     switchTo: { door: "youtube", label: "Post it whole on YouTube instead" },
   };
