@@ -72,8 +72,11 @@ export interface DumpFilesView {
  * (worker/domain/retention.ts, where Keep counts only while no warning email can be sent), and her own
  * storage keeps them under Keep / Keep my originals.
  */
-async function originalsRule(env: Env, dump: { id: string; kind: string; status: string; ready_at: string | null; originals_kept: number }): Promise<{ kept: boolean; clear: string | null; fullVideo: boolean }> {
-  if (dump.kind === "full_video") return { kept: false, clear: null, fullVideo: true };
+export async function originalsRule(env: Env, dump: { id: string; kind: string; status: string; ready_at: string | null; originals_kept: number }): Promise<{ kept: boolean; clear: string | null; fullVideo: boolean }> {
+  const fullVideo = dump.kind === "full_video";
+  // A full video's upload goes once its copy is made; if the job failed no copy is made, and on 302's
+  // storage the daily sweep still clears the upload by the shared dates below, so she is shown that date.
+  if (fullVideo && (dump.status !== "failed" || filesPlace(env) !== "host")) return { kept: false, clear: null, fullVideo: true };
   if (filesPlace(env) !== "host") {
     const kept = !!dump.originals_kept || (await keepsOwnOriginals(env));
     return { kept, clear: kept ? null : clearsOn(dump.ready_at), fullVideo: false };
@@ -87,7 +90,7 @@ async function originalsRule(env: Env, dump: { id: string; kind: string; status:
     .first<{ open_job: number; sent3: string | null; uploaded_at: string | null }>();
   const canTell = fakeServices(env) || !practice(env, "resend");
   const date = clearDate({ id: dump.id, status: dump.status, ready_at: dump.ready_at, kept: dump.originals_kept, open_job: f?.open_job ?? 0, sent14: null, sent3: f?.sent3 ?? null, uploaded_at: f?.uploaded_at ?? null }, "shared", canTell);
-  return { kept: !canTell && !!dump.originals_kept, clear: date ? date.toISOString().slice(0, 10) : null, fullVideo: false };
+  return { kept: !fullVideo && !canTell && !!dump.originals_kept, clear: date ? date.toISOString().slice(0, 10) : null, fullVideo };
 }
 
 /** The clear date for a dump's originals: ready + RAW_RETENTION_DAYS (worker/crons/daily.ts retention). Pure. */

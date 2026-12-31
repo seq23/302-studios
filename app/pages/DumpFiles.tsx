@@ -123,7 +123,7 @@ export function DumpFiles() {
                       "Not in any clip yet"
                     )}
                   </div>
-                  <div className="hint">{f.cleared ? `Original cleared on ${fmtDate(f.clears_on)}.` : f.full_video ? "Original deleted once the studio has made its finished copy." : f.clears_on ? `Original kept until ${fmtDate(f.clears_on)}.` : f.kept ? "Original kept. It is not cleared." : "Original kept while the clips are made."}</div>
+                  <div className="hint">{f.cleared ? `Original cleared on ${fmtDate(f.clears_on)}.` : f.full_video ? (v.data?.dump.status === "failed" ? (f.clears_on ? `The finished copy was not made. Original kept until ${fmtDate(f.clears_on)}.` : "The finished copy was not made. Original kept for now.") : "Original deleted once the studio has made its finished copy.") : f.clears_on ? `Original kept until ${fmtDate(f.clears_on)}.` : f.kept ? "Original kept. It is not cleared." : "Original kept while the clips are made."}</div>
                 </div>
               </li>
             ))}
