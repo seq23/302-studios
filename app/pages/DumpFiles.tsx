@@ -100,9 +100,12 @@ export function DumpFiles() {
                     {f.kind === "photo" ? "Photo" : "Video"} · {fmtBytes(f.size_bytes)}
                     {f.kind === "photo" && f.camera === false ? " · No camera details: treated as an AI picture (its clips say Made with AI)" : ""}
                   </div>
-                  <div className="file-role" data-role>
-                    {f.role_label ? <>The studio saw: <strong>{f.role_label}</strong></> : "Not sorted yet"}
-                  </div>
+                  {/* only clip cutting names a role, so a full video has no line rather than "Not sorted yet" for ever */}
+                  {(f.role_label || !f.full_video) && (
+                    <div className="file-role" data-role>
+                      {f.role_label ? <>The studio saw: <strong>{f.role_label}</strong></> : "Not sorted yet"}
+                    </div>
+                  )}
                   <div className="file-used" data-used-by>
                     {f.used_by.length ? (
                       <>
