@@ -252,7 +252,10 @@ describe("Dump → its own job → one Review item", () => {
   });
 
   it("the job's result: one item, YouTube only, title, description with chapters, tags, three thumbnails; the upload is removed", async () => {
+    // Keep my originals is on and she kept this dump: the upload still goes, which is what the privacy page says.
+    await setSetting(env.DB, "keep_originals", true);
     const id = await dumpWith(1);
+    db.raw.prepare("UPDATE dumps SET originals_kept = 1 WHERE id = ?").run(id);
     await call("POST", `/api/dumps/${id}/dump`);
     await runFull(id);
     const row = one<{ id: string; full_video: number; platforms: string; r2_key: string; status: string }>("SELECT id, full_video, platforms, r2_key, status FROM clips WHERE dump_id = ?", id);

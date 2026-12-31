@@ -290,7 +290,7 @@ test("the Rejected bin: reject, bring back, delete for good (asked on the page),
   await reelRow.getByRole("button", { name: "Delete for good" }).click();
   const ask = reelRow.getByRole("group", { name: "Delete this post for good?" });
   await expect(ask).toContainText("Delete this post for good?");
-  await expect(ask).toContainText("It cannot be brought back. Your original photos and videos are kept.");
+  await expect(ask).toContainText("It cannot be brought back. This does not delete your original photos or videos.");
   await shot(page, "13-delete-for-good-asks-on-the-page", isMobile);
   await ask.getByRole("button", { name: "Keep it" }).click();
   await expect(ask).toHaveCount(0);
@@ -298,7 +298,7 @@ test("the Rejected bin: reject, bring back, delete for good (asked on the page),
   expect(sql<{ status: string }>(`SELECT status FROM clips WHERE id = '${first}'`)[0].status).toBe("rejected");
   await reelRow.getByRole("button", { name: "Delete for good" }).click();
   await ask.getByRole("button", { name: "Yes, delete for good" }).click();
-  await expect(page.locator(".toast").filter({ hasText: "Deleted for good. Your original photos and videos are kept." }).first()).toBeVisible();
+  await expect(page.locator(".toast").filter({ hasText: "Deleted for good. This does not delete your original photos or videos." }).first()).toBeVisible();
   await expect(reelRow).toHaveCount(0);
   // The made file is gone; her original upload is still there.
   expect((await page.request.get(`/media/${media}`)).status()).toBe(404);
@@ -312,7 +312,7 @@ test("the Rejected bin: reject, bring back, delete for good (asked on the page),
   await page.getByRole("button", { name: "Empty the whole bin" }).click();
   const all = page.getByRole("group", { name: "Empty the whole bin?" });
   await expect(all).toContainText("Delete all 2 posts in the bin for good?");
-  await expect(all).toContainText("They cannot be brought back. Your original photos and videos are kept.");
+  await expect(all).toContainText("They cannot be brought back. This does not delete your original photos or videos.");
   await shot(page, "15-empty-the-bin-asks", isMobile);
   await all.getByRole("button", { name: "Yes, delete all 2 for good" }).click();
   await expect(page.locator(".toast").filter({ hasText: "Deleted 2 posts for good." }).first()).toBeVisible();

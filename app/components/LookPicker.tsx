@@ -73,7 +73,7 @@ export function LookModal({ clip, onClose, onQueued }: { clip: ReviewClip; onClo
     <Modal title="Change look" onClose={onClose}>
       <p className="hint">Pick a look and just this clip is made again in it, in about a minute. The current version stays until the new one is ready.</p>
       {!clip.source_available ? (
-        <Notice tone="warn">The original video for this clip was cleared after 7 days, so its look can’t change. Add that video again to get new looks.</Notice>
+        <Notice tone="warn">The original video for this clip was cleared to save space, so its look can’t change. Add that video again to get new looks.</Notice>
       ) : null}
       {data.loading && !data.data ? <Skeleton lines={4} /> : null}
       <ul className="look-list" aria-label="Looks">

@@ -31,6 +31,7 @@ interface DumpFile {
   clears_on: string | null;
   cleared: boolean;
   kept?: boolean;
+  full_video?: boolean;
 }
 interface View {
   dump: { id: string; created_at: string; status: string; ready_at: string | null; clip_counts: { distinct?: number; styles?: number } | null };
@@ -119,7 +120,7 @@ export function DumpFiles() {
                       "Not in any clip yet"
                     )}
                   </div>
-                  <div className="hint">{f.cleared ? `Original cleared on ${fmtDate(f.clears_on)}.` : f.clears_on ? `Original kept until ${fmtDate(f.clears_on)}.` : f.kept ? "Original kept. It is not cleared." : "Original kept while the clips are made."}</div>
+                  <div className="hint">{f.cleared ? `Original cleared on ${fmtDate(f.clears_on)}.` : f.full_video ? "Original deleted once the studio has made its finished copy." : f.clears_on ? `Original kept until ${fmtDate(f.clears_on)}.` : f.kept ? "Original kept. It is not cleared." : "Original kept while the clips are made."}</div>
                 </div>
               </li>
             ))}
