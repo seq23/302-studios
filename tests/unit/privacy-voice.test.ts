@@ -2,6 +2,7 @@
 // tied to the thing it describes, so the page cannot drift from the product (week-fixes items 4, 7 and 9).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { KEEP_ORIGINALS_DEFAULT } from "../../shared/creatorSettings";
 
 const page = readFileSync("site/public/privacy.html", "utf8").replace(/<[^>]+>/g, "");
 
@@ -53,5 +54,14 @@ describe("302's own home page", () => {
       expect(depth).toBeGreaterThanOrEqual(0);
     }
     expect(depth).toBe(0);
+  });
+});
+
+describe("the privacy page tells the truth about her own storage", () => {
+  it("says originals there are cleared only with Keep my originals off, which is on unless she turns it off", () => {
+    expect(KEEP_ORIGINALS_DEFAULT).toBe(true);
+    expect(page).toMatch(/still clears some of them there/);
+    expect(page).toMatch(/original uploads there only if you turn off Keep my originals/);
+    expect(readFileSync("app/components/CreatorSettings.tsx", "utf8")).toContain('label="Keep my originals"');
   });
 });
