@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { Hono } from "hono";
 import type { Env, Vars } from "@worker/env";
 import { fakeServices } from "@worker/env";
-import { home, connectStorageNotice } from "@worker/routes/home";
+import { home, connectStorageNotice, storage302Notice } from "@worker/routes/home";
 import { sqliteD1 } from "./helpers/sqlite-d1";
 import { memoryR2 } from "./helpers/r2-memory";
 import { ownerCookie } from "./helpers/owner-session";
@@ -27,7 +27,7 @@ function envWith(extra: Record<string, string>) {
 }
 async function getHome(env: Env, path = "/api/home", method = "GET", body?: unknown) {
   const res = await app.request(`${BASE}${path}`, { method, headers: { "content-type": "application/json", cookie: await ownerCookie(env) }, body: body === undefined ? undefined : JSON.stringify(body) }, env);
-  return { status: res.status, json: (await res.json().catch(() => ({}))) as { notices: { items: { key: string; kind: string }[] } } };
+  return { status: res.status, json: (await res.json().catch(() => ({}))) as { notices: { items: { key: string; kind: string }[]; total: number } } };
 }
 
 describe("Home: Connect your storage", () => {
@@ -56,5 +56,32 @@ describe("Home: Connect your storage", () => {
     const src = readFileSync("app/pages/Home.tsx", "utf8");
     expect(src).toMatch(/n\.kind === "connect_storage" \? null : <DismissButton/);
     expect(src).toMatch(/to="\/settings#own-storage"/);
+  });
+});
+
+// 302 stores the client's files (owner of 302 Studios, 30 Dec 2026): Home says so once, in place of the step.
+describe("Home: 302 stores your files", () => {
+  const GiB = 1024 ** 3;
+  it("pure rule: only on 302's storage with a share and readable settings", () => {
+    expect(storage302Notice({ HOST_STORAGE_GB: "40" })).toEqual({ key: "notice:storage-302", kind: "storage_302", share_bytes: 40 * GiB });
+    expect(storage302Notice({ HOST_STORAGE_GB: "0" })).toBeNull();
+    expect(storage302Notice({ FILES_PLACE: "own", HOST_STORAGE_GB: "40" })).toBeNull(); // her own storage wins
+    expect(storage302Notice({ FILES_PLACE: "none", HOST_STORAGE_GB: "40" })).toBeNull();
+    expect(storage302Notice({ HOST_STORAGE_GB: "40", FILES_UNSURE: "1" })).toBeNull(); // unreadable settings: say nothing untrue
+    expect(storage302Notice({})).toBeNull(); // a studio with no share var is not on 302's storage
+  });
+
+  // Home shows one notice at a time (HOME_CAPS.notices), so a brand-new studio sees the profile card first.
+  it("the real route never shows the storage step on 302's storage; the note follows the profile card and a dismissal hides it", async () => {
+    const { env } = envWith({ HOST_STORAGE_GB: "40" });
+    const home = async () => (await getHome(env)).json.notices;
+    const kinds = async () => (await home()).items.map((n) => n.kind);
+    const dismiss = async (key: string) => expect((await getHome(env, "/api/home/dismiss", "POST", { key })).status).toBe(200);
+    expect(await kinds()).toEqual(["profile"]);
+    expect((await home()).total).toBe(2); // the profile card and the 302 note, never a storage step
+    await dismiss("notice:profile");
+    expect(await kinds()).toEqual(["storage_302"]);
+    await dismiss("notice:storage-302");
+    expect(await kinds()).toEqual([]);
   });
 });

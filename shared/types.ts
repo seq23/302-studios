@@ -110,6 +110,7 @@ export interface HomeYoutubeCard {
 
 export type HomeNotice =
   | { key: string; kind: "profile" | "brief" | "connect_storage" }
+  | { key: string; kind: "storage_302"; share_bytes: number }
   | { key: string; kind: "storage"; light: "yellow" | "red"; line: string }
   | ({ kind: "clearing" } & ClearingSoon)
   | { key: string; kind: "youtube"; card: HomeYoutubeCard };
@@ -190,10 +191,12 @@ export interface MoveView {
 }
 
 export interface StorageView {
-  /** where new files go: her own storage, the studio host's shared storage, or nowhere yet (worker/lib/storage.ts) */
+  /** where new files go: her own storage, 302's storage, or nowhere yet (worker/lib/storage.ts) */
   place: "own" | "host" | "none";
   own: { bucket: string; host: string; since: string | null } | null;
   host_left_bytes: number;
+  /** 302's share for this studio (0 = none), whether or not its own storage is connected */
+  share_bytes: number;
   used_bytes: number;
   limit_bytes: number;
   budget_bytes: number;

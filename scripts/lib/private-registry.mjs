@@ -30,6 +30,9 @@ export const CLIENT_TEMPLATE = {
   // (studio2's first hand-over, 22 Dec 2026, came up with no Google keys).
   hostSecrets: { GITHUB_DISPATCH_TOKEN: "file:GITHUB_DISPATCH_TOKEN", GOOGLE_CLIENT_ID: "file:GOOGLE_CLIENT_ID", GOOGLE_CLIENT_SECRET: "file:GOOGLE_CLIENT_SECRET" },
   jobSecretOnHostRepo: true,
+  // 302 stores every client studio's files: its own <slug>-302-media bucket on 302's account, 40 GB
+  // (worker/domain/tidy.ts HOST_STORAGE). Without this a new studio deploys with no storage at all.
+  hostStorageGb: 40,
 };
 
 /** One registry entry from a site row. Pure. A row that is not shaped right is refused, never half-built. */

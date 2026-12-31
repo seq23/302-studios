@@ -1,6 +1,6 @@
 // Settings → Storage and Tidy up (day 358, docs/reviews/2026-09-26-day-358.md). The meter counts
 // every file (worker/lib/storage.ts storageReport): green, yellow at 70%, red at 90% of the studio's
-// ceiling (the host's shared share, or her own storage's free 10 GB), what takes the space and each
+// ceiling (302's share, or her own storage's free 10 GB), what takes the space and each
 // kind's rule, Measure now, and the fix guide. Your own storage (owner, 21 Nov and 21 Dec 2026: "all
 // studios should have to connect their own storage"): numbered steps for a free Backblaze B2 bucket (no card),
 // Test connection writes, reads and deletes a test file, Save stores it encrypted, and new files go there;
@@ -19,7 +19,7 @@ interface StorageAnswer extends StorageView {
     tidy: { dumpArchiveDays: number; dealArchiveDays: number; quietDealArchiveDays: number; briefArchiveDays: number; failedVoiceArchiveDays: number; unusedVoiceArchiveDays: number };
     files: { postedClipDays: number; draftDays: number; warnDays: number; keepDays: number };
     storage: { yellowAt: number; redAt: number };
-    host: { maxStudioGb: number; totalGb: number; rawAfterClipsDays: number; rawAfterUploadDays: number; warnDays: number };
+    host: { maxStudioGb: number; rawAfterClipsDays: number; rawAfterUploadDays: number; warnDays: number };
   };
 }
 
@@ -85,7 +85,7 @@ export function StorageSection({ owner }: { owner: boolean }) {
               ? "No storage is connected yet, so new uploads, clips and voice overs wait. Connect your own below (free, about 10 minutes). Files you already have keep opening."
               : d.place === "own"
                 ? `Your files go to your own storage (${d.own?.bucket || "your bucket"}); its free plan is 10 GB. `
-                : `Your studio shares the host's storage, so it has ${gbWords(d.limit_bytes)} and files rotate out often: original uploads clear ${d.rules.host.rawAfterClipsDays} days after their clips are made, or ${d.rules.host.rawAfterUploadDays} days after upload, whichever comes first. An upload that would go over ${gbWords(d.limit_bytes)} waits until you use your own storage. `}
+                : `302 stores your studio's files, kept separate for each studio. You have ${gbWords(d.limit_bytes)} and there is nothing to set up. Original uploads clear ${d.rules.host.rawAfterClipsDays} days after their clips are made, or ${d.rules.host.rawAfterUploadDays} days after upload, whichever comes first. An upload that would go over ${gbWords(d.limit_bytes)} needs room first, or your own storage. `}
             {d.place !== "none" ? `Yellow at ${Math.round(d.rules.storage.yellowAt * 100)}%, red at ${Math.round(d.rules.storage.redAt * 100)}%. Every day the studio clears files by the rules below, and if it is still over ${gbWords(d.budget_bytes)} it clears the oldest originals, rejected clips and posted clips first; never a clip waiting to post, a media kit clip, or a draft without a warning. ` : ""}
             {d.place === "own" && d.host_left_bytes > 0 ? `${gbWords(d.host_left_bytes)} from before is still on the old storage; it opens as usual. Use Move my files below to copy it to yours. ` : ""}
             {d.measured_at ? `Last measured ${ago(d.measured_at)}.` : ""}{" "}
@@ -180,7 +180,8 @@ function OwnStorage({ view, owner, onChange }: { view: StorageAnswer; owner: boo
     }
   }
   async function remove() {
-    if (!window.confirm("Disconnect your storage? New uploads, clips and voice overs wait until you connect storage again. Files already in your bucket stay there and keep opening.")) return;
+    const next = view.share_bytes > 0 ? "New uploads, clips and voice overs go to 302's storage instead." : "New uploads, clips and voice overs wait until you connect storage again.";
+    if (!window.confirm(`Disconnect your storage? ${next} Files already in your bucket stay there and keep opening.`)) return;
     setBusy("remove");
     try {
       await post("/api/archive/storage/own/remove");
@@ -206,7 +207,7 @@ function OwnStorage({ view, owner, onChange }: { view: StorageAnswer; owner: boo
         </p>
       ) : (
         <p className="hint">
-          {view.place === "none" ? "Your studio keeps its files in storage you own, and none is connected yet." : "Keep more files, and keep your originals as long as you like, in storage you own."} Backblaze B2 is free up to 10 GB and asks for no card. Setup takes about 10 minutes, and you can do it all on your phone.
+          {view.place === "none" ? "Your studio keeps its files in storage you own, and none is connected yet." : "Your own storage is an option if you would rather keep files in your own account and keep originals longer."} Backblaze B2 is free up to 10 GB and asks for no card. Setup takes about 10 minutes, and you can do it all on your phone.
         </p>
       )}
       <details className="setup-where" open={view.place === "none"}>

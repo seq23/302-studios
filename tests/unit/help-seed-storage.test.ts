@@ -33,7 +33,7 @@ describe("help seed storage fits the studio's share", () => {
     // the pictured light is exactly what the studio writes for this data: same light, same numbers
     const written = db.raw.prepare("SELECT light, note, fix_guide FROM health WHERE name = 'Storage'").get() as { light: string; note: string; fix_guide: string | null };
     expect(pictured).toEqual(written);
-    expect(pictured.note.startsWith(`${gbWords(r.used_bytes)} of 1.5 GB shared storage used`)).toBe(true);
+    expect(pictured.note.startsWith(`${gbWords(r.used_bytes)} of 1.5 GB storage used`)).toBe(true);
     // no help seed speaks of her own storage's 10 GB as this studio's ceiling
     for (const f of ["seed-demo.sql", "seed-help-extra.sql", "seed-help-lights.sql"]) expect(seed(f), f).not.toMatch(/of 10 GB/);
   });

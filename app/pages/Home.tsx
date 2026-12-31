@@ -145,6 +145,10 @@ function HomeNoticeCard({ n, more, onDismiss, onKeep }: { n: HomeNotice; more: n
             <>
               <strong>Connect your storage.</strong> Your photos, videos and finished posts are kept there, and it is free. Until it is connected nothing new can be added. <Link to="/settings#own-storage">Connect it</Link>
             </>
+          ) : n.kind === "storage_302" ? (
+            <>
+              <strong>302 stores your files</strong>, kept separate for each studio. You have {gbWords(n.share_bytes)} and nothing to set up. <Link to="/settings#storage">See storage</Link>
+            </>
           ) : n.kind === "brief" ? (
             <>
               <strong>Your Research Brief was updated and is already in use.</strong> <Link to="/research">Read or change it</Link>

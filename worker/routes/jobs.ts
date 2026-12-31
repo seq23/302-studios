@@ -185,7 +185,7 @@ jobs.post("/:id/output/start", async (c) => {
   const full = await jobOutputRefusal(c.env);
   if (full) {
     log.warn("job.output.refused_storage", { type: job.type, why: full.split(":")[0] });
-    return fail(c, 409, full.startsWith("SHARE_FULL") ? "The studio's shared storage is full. Add your own storage in Settings → Storage." : full.replace(/^[A-Z_]+: /, ""), "own-storage");
+    return fail(c, 409, full.startsWith("SHARE_FULL") ? "The studio's storage is full. Add your own storage in Settings → Storage." : full.replace(/^[A-Z_]+: /, ""), "own-storage");
   }
   const mp = await c.env.FILES.createMultipartUpload(key, { httpMetadata: { contentType } });
   return c.json({ key, uploadId: mp.uploadId, partSize: UPLOAD_PART_SIZE });

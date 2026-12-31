@@ -1,10 +1,10 @@
 # Costs, and who signs up for what
 
-Last checked: 21 Dec 2026. List prices were read that day on each company's own pricing page.
+Last checked: 31 Dec 2026. List prices were read that week on each company's own pricing page.
 Lines marked *estimate* are ours until studio1 runs real videos. This file is the one source: the team
 page on my302studio.com (see `PLAN.md`, step 6) shows this text, never a second copy.
 
-**302 pays $5 a month with the studios empty, and about $15 to $19 with all ten busy.** A customer can
+**302 pays $5 a month with the studios empty, and about $20 to $24 with all ten busy and full.** A customer can
 start at $0.
 
 ## What 302 pays, for all ten studios together
@@ -12,7 +12,7 @@ start at $0.
 | Item | Cost | Price it comes from |
 | --- | --- | --- |
 | Cloudflare base: hosting, databases, 3,000 emails | $5 a month | [Workers](https://developers.cloudflare.com/workers/platform/pricing/), [email](https://developers.cloudflare.com/email-service/platform/pricing/): more email is $0.35 per 1,000 |
-| File storage, at 10 GB per client | About $2 a month | [R2](https://developers.cloudflare.com/r2/pricing/): 10 GB free, then $0.0185 per GB a month |
+| File storage, up to 40 GB per client | Up to about $7 a month | [R2](https://developers.cloudflare.com/r2/pricing/): 10 GB free, then $0.0185 per GB a month from 2027 ($0.015 before), so a full 40 GB client is about 74 cents |
 | Video cutting, at 4 uploads per client | $4 to $8 a month (*estimate*) | [Containers](https://developers.cloudflare.com/containers/pricing/): about 10 to 20 cents a video |
 | AI that can't train on client footage | About $4 a month (*estimate*) | About 10 cents an upload |
 | OpenRouter credit | $10 once, plus a 5.5% fee | [OpenRouter](https://openrouter.ai/pricing): lifts free AI from 50 to 1,000 requests a day |

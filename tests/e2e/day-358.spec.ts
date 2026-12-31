@@ -150,7 +150,7 @@ test("Dump: 20 at a time of 50, search, archive with Undo, Show archived and Res
   const s = (await (await page.request.get("/api/archive/storage")).json()) as { used_bytes: number; free_bytes: number; limit_bytes: number };
   expect(s.limit_bytes).toBe(HOST_SHARE);
   expect(s.used_bytes).toBeGreaterThanOrEqual(0.7 * HOST_SHARE);
-  await expect(page.locator("[data-free-space]")).toHaveText(`Storage: ${gbWords(s.used_bytes)} of 1.5 GB shared storage used · ${gbWords(s.free_bytes)} free. Use your own storage`);
+  await expect(page.locator("[data-free-space]")).toHaveText(`Storage: ${gbWords(s.used_bytes)} of 1.5 GB storage used · ${gbWords(s.free_bytes)} free. Use your own storage`);
 });
 
 test("Review pages its clips with the true count; ?tab= opens the right tab", async ({ page }) => {

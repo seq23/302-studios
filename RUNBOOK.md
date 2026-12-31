@@ -77,14 +77,14 @@ paste-ready command, and nothing else waits on it (the feature runs in practice 
    email nothing there is cleared. The host's shared storage never pauses (its originals clear on the
    day, with the 3-day email when there is one). Fix: Setup → Email (or the host's `RESEND_API_KEY`
    file + `npm run studio:secrets <slug>`).
-7. **No storage yet** (every studio since 21 Dec 2026; light "Storage", yellow, guide `own-storage`). No
-   studio has a share of the host's storage, so uploads, clips, voice overs and photo posts wait for the
+7. **No storage yet** (light "Storage", yellow, guide `own-storage`; only a studio whose `hostStorageGb`
+   is 0, never a 302 client studio, which has 40 GB of 302's storage). With no share, uploads, clips, voice overs and photo posts wait for the
    owner's own bucket. Only she can make it (her own account): Settings → Storage walks her through free
    Backblaze B2 with no card, then **Move my files** copies the old files. Nothing for the host to run.
 8. **Shared storage full** (light "Storage", red, guide `own-storage`): the daily lane cleared every
    original already cut and is still over 90% of the studio's `hostStorageGb`. Uploads past the share
-   are refused with a pointer to Use your own storage; the creator adds hers, or the share in
-   `studios/<slug>.json` is moved between studios (the total stays under 4 GB, test-pinned).
+   are refused with a pointer to Use your own storage; the client adds their own. A 302 client's share is
+   40 GB, the most any studio may have (`HOST_STORAGE.maxClientGb`, test-pinned).
 
 9. **Handing over a client studio (/team/new)** (built 22 Dec 2026, PLAN step 10; nothing in it runs until these keys exist).
    The form stores the client's name, email and logo in the team database only; the public repo never has them

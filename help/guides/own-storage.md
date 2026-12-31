@@ -2,11 +2,11 @@
 title: "Connect your own storage (free Backblaze B2)"
 group: everyday
 screen: settings
-last_checked: 2026-12-21
+last_checked: 2026-12-31
 keywords: storage, own storage, my own storage, backblaze, b2, cloudflare, r2, bucket, connect storage, move my files, s3, full, no storage, can't upload, upload refused, keep originals, 10 gb
 ---
 
-Your studio keeps your files in storage you own, and every studio connects its own. Until yours is connected, new uploads, new clips and cuts, voice overs, photo posts and anything else that makes a file wait, and say so. Files you already have keep opening. Backblaze B2 is free up to 10 GB and asks for no card.
+302 stores your studio's files, kept separate for each studio, so there is no storage account for you to set up. This guide is only for keeping files in your own account instead. Backblaze B2 is free up to 10 GB and asks for no card.
 
 ## Open Settings → Storage
 
@@ -14,7 +14,7 @@ Your studio keeps your files in storage you own, and every studio connects its o
 <!-- route: /settings#storage -->
 <!-- target: #storage .storage-head -->
 
-The Storage meter says whether storage is connected and how full it is. **Connect your own storage** is just below it.
+The Storage meter says where your files go and how full it is. **Use your own storage** is just below it.
 
 ## Make a free Backblaze bucket
 
@@ -41,7 +41,7 @@ In Backblaze open **Application Keys**, **Add a New Application Key**, choose yo
 
 Tap **Add my own storage** if the boxes are not open yet. Paste the Endpoint, bucket name, keyID and applicationKey, then **Test connection**: the studio writes a small test file, reads it back and deletes it, and says what to fix if it cannot. Then **Save**. New uploads, clips and voice overs go to your bucket from then on.
 
-**Move the files you had before.** If files from before are still on the old storage, **Move my files** appears under the storage box. It copies each one to your storage, reads it back to check it matches, and shows how many are done. Nothing is deleted from the old storage, and the studio carries on with it by itself each day. If a file cannot be copied, it says so and **Try again** is there.
+**Move the files you had before.** If files from before are still in 302's storage, **Move my files** appears under the storage box. It copies each one to your storage, reads it back to check it matches, and shows how many are done. Nothing is deleted from 302's storage, and the studio carries on copying by itself each day. If a file cannot be copied, it says so and **Try again** is there.
 
 ## Did this work?
 
