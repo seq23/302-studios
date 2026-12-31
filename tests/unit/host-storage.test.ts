@@ -49,10 +49,11 @@ describe("the host's storage shares (registry)", () => {
     expect(cfg).not.toMatch(/"HOST_STORAGE_GB": "(?!0")/);
   });
 
-  it("the share in bytes: never above a 302 client's 10 GB whatever the var says; no var is 1.5 GB; 0 and nonsense are none", () => {
+  it("the share in bytes: never above a 302 client's 40 GB whatever the var says; no var is 1.5 GB; 0 and nonsense are none", () => {
     expect(hostCapBytes({ HOST_STORAGE_GB: "1.25" })).toBe(1.25 * GB);
     expect(hostCapBytes({ HOST_STORAGE_GB: "10" })).toBe(10 * GB);
-    expect(hostCapBytes({ HOST_STORAGE_GB: "40" })).toBe(10 * GB);
+    expect(hostCapBytes({ HOST_STORAGE_GB: "40" })).toBe(40 * GB);
+    expect(hostCapBytes({ HOST_STORAGE_GB: "400" })).toBe(40 * GB);
     expect(hostCapBytes({})).toBe(1.5 * GB);
     expect(hostCapBytes({ HOST_STORAGE_GB: "0" })).toBe(0);
     expect(hostCapBytes({ HOST_STORAGE_GB: "lots" })).toBe(0);
@@ -60,14 +61,13 @@ describe("the host's storage shares (registry)", () => {
 });
 
 describe("302's real client studios (studios/*.json) are on 302's storage", () => {
-  it("every client studio but the sample studio has a share of 302's storage (docs/302/PLAN.md item 5), at most 10 GB; the sample studio has none", () => {
+  it("every client studio but the sample studio has 40 GB of 302's storage (docs/302/PLAN.md item 5); the sample studio has none", () => {
     const dir = path.join(root, "studios");
     const real = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "themes.json").map((f) => JSON.parse(readFileSync(path.join(dir, f), "utf8")) as { slug: string; kind: string; demo?: boolean; hostStorageGb?: number });
     const clients = real.filter((s) => s.kind === "client" && !s.demo);
     expect(clients.length).toBeGreaterThan(0);
     for (const s of clients) {
-      expect(s.hostStorageGb, s.slug).toBeGreaterThan(0);
-      expect(s.hostStorageGb, s.slug).toBeLessThanOrEqual(10);
+      expect(s.hostStorageGb, s.slug).toBe(40);
       expect(filesPlace({ HOST_STORAGE_GB: String(s.hostStorageGb) }), s.slug).toBe("host");
     }
   });

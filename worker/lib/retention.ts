@@ -64,10 +64,10 @@ export async function warningEmail(env: Env, days: 14 | 3, dumps: (DumpFacts & {
   if (rule === "shared") {
     const lines = [
       ...greeting(env),
-      `Your studio's storage is shared, so it clears original uploads ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made, or ${HOST_STORAGE.rawAfterUploadDays} days after upload, whichever comes first.`,
+      `302 stores your studio's files, and clears original uploads ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made, or ${HOST_STORAGE.rawAfterUploadDays} days after upload, whichever comes first.`,
       ...dumps.map((d) => `${dumpWords(d, tz)}. Clears ${dayWords(d.clears, tz)}.`),
       "Your clips stay. Only the original uploads go.",
-      "Want them? Open your files to download them. To keep originals in your studio for longer, add your own storage in Settings → Storage (free Backblaze B2 holds 10 GB).",
+      "Want them? Open your files to download them. To keep originals in your studio for longer, add your own storage in Settings → Storage.",
     ];
     return { subject: `Your original files clear ${dayWords(first, tz)}`, ...emailFrame(`Your original files clear ${dayWords(first, tz)}`, lines, { label: "Open my files", url }) };
   }

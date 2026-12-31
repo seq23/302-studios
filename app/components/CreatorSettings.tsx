@@ -30,7 +30,7 @@ export function CreatorSettings({ draft, owner, onSave }: { draft: SettingsShape
       <Card>
         <Switch
           label="Keep my originals"
-          hint={`On = the photos and videos you dump stay in your own storage and are never cleared, and you get no clear-out emails. Off = they clear ${RAW_RETENTION_DAYS} days after your clips are made, after two emails to warn you. Files on the shared storage always follow its shorter rule.`}
+          hint={`On = the photos and videos you dump stay in your own storage and are never cleared, and you get no clear-out emails. Off = they clear ${RAW_RETENTION_DAYS} days after your clips are made, after two emails to warn you. Files on 302's storage always follow its shorter rule.`}
           checked={draft.keep_originals !== false}
           onChange={(v) => owner && onSave({ keep_originals: v })}
         />

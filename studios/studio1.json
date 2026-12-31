@@ -14,7 +14,7 @@
   "r2": {
     "bucket": "studio1-302-media"
   },
-  "hostStorageGb": 10,
+  "hostStorageGb": 40,
   "photoPosts": {
     "on": false,
     "platforms": [

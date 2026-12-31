@@ -6,7 +6,7 @@ last_checked: 2026-11-21
 keywords: storage, space, 10 gb, full, how long, deleted, kept, keep, clips disappear, old clips, free space, meter
 ---
 
-Your studio keeps its files in your own storage (Backblaze B2 is free up to 10 GB and asks for no card). Files that were on the old shared storage keep opening, and Move my files copies them to yours. It stays under its limit by clearing files you no longer need, and it always warns you first before anything you have not posted goes.
+302 stores your studio's files, kept separate for each studio, so there is nothing to set up. You can use your own storage instead (Backblaze B2 is free up to 10 GB and asks for no card); files saved before you switch keep opening, and Move my files copies them to yours. It stays under its limit by clearing files you no longer need, and it always warns you first before anything you have not posted goes.
 
 ## The storage meter
 
@@ -14,7 +14,7 @@ Your studio keeps its files in your own storage (Backblaze B2 is free up to 10 G
 <!-- route: /settings -->
 <!-- target: #storage .storage-meter -->
 
-**Settings → Storage** shows where your files go and how full it is: green, yellow from 70%, red from 90%. On shared storage, an upload that would go over the share waits until you add your own storage.
+**Settings → Storage** shows where your files go and how full it is: green, yellow from 70%, red from 90%. On 302's storage, an upload that would go over your space waits until you make room or use your own storage.
 
 ## What takes the space, and each rule
 
@@ -22,7 +22,7 @@ Your studio keeps its files in your own storage (Backblaze B2 is free up to 10 G
 <!-- route: /settings -->
 <!-- target: .storage-kinds -->
 
-Each kind of file says how long it is kept. Posted clips: 30 days after posting. Originals on shared storage: 7 days after their clips are made (14 after upload at most). In your own storage: your originals are kept and never cleared while **Keep my originals** is on in Settings (it is on unless you turn it off). Turn it off and they go 30 days after they are cut, with emails before (Download all, or Keep them). Media-kit clips and approved clips waiting to post: always kept.
+Each kind of file says how long it is kept. Posted clips: 30 days after posting. Originals on 302's storage: 7 days after their clips are made (14 after upload at most). In your own storage: your originals are kept and never cleared while **Keep my originals** is on in Settings (it is on unless you turn it off). Turn it off and they go 30 days after they are cut, with emails before (Download all, or Keep them). Media-kit clips and approved clips waiting to post: always kept.
 
 ## Clips you never reviewed
 

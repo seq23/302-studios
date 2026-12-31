@@ -93,16 +93,19 @@ Evidence was read from the original repo's docs, the secret NAMES bound on the o
 
 ## Storage in 302: 302 supplies it (docs/302/PLAN.md item 5)
 
-A 302 client studio keeps its files in 302's own R2 bucket (`r2.bucket` in its registry entry), with
-`hostStorageGb: 10` (the 10 GB per client priced in `docs/302/COSTS-AND-SIGNUPS.md`; `HOST_STORAGE.maxClientGb`,
-`tests/unit/host-storage.test.ts`). Without it the Add page tells the client to bring her own storage and no
-upload works. The sample studio (`demo: true`) has none. The section below is the creator-studios rule it came from.
+A 302 client studio keeps its files in 302's own R2 account, in a bucket of its own
+(`<slug>-302-media`, `r2.bucket` in its registry entry, created by `npm run studio:create`), with
+`hostStorageGb: 40` (the 40 GB per client priced in `docs/302/COSTS-AND-SIGNUPS.md`; `HOST_STORAGE.maxClientGb`,
+`tests/unit/host-storage.test.ts`). `buildStudioEntry` (`scripts/lib/private-registry.mjs`, `CLIENT_TEMPLATE`)
+sets it on every handed-over studio, so a client never meets the storage step. A client may still use their own
+storage (**Settings → Storage**): new files then go there, and files already in 302's bucket stay readable.
+The sample studio (`demo: true`) has no share. The next section is the creator-studios rule this came from.
 
 ## Storage: every studio connects its own (owner, 21 Dec 2026)
 
-Owner, 21 Dec 2026: "all studios should have to connect their own storage too. i dont want them on my
-storage cloudflare anymore". Every registry entry now has `hostStorageGb: 0`, so no studio writes a new
-file to the host's storage. Until the owner connects hers (**Settings → Storage**, free Backblaze B2, no
+The creator-studios rule (not 302's client studios, above). Owner, 21 Dec 2026: "all studios should have to
+connect their own storage too. i dont want them on my storage cloudflare anymore": a studio with
+`hostStorageGb: 0` writes no new file to the host's storage. Until the owner connects hers (**Settings → Storage**, free Backblaze B2, no
 card; numbered steps on the screen and in `help/guides/own-storage.md`), anything that would make a file
 is refused or held with one plain line pointing there: uploads, clips and cuts, voice overs (including the
 premium voice, before any paid call), photo posts, thumbnails, media kit, briefs and brand documents
@@ -118,8 +121,8 @@ which still applies to any studio given a share above 0.
 ## Storage: the host's shared share, or the creator's own
 
 Owner, 21 Nov 2026: "keep my storage way below free max" and "it needs to rotate out often". Each
-registry entry has `hostStorageGb` (var `HOST_STORAGE_GB`): its share of the host's R2, at most 1.5 GB (a 302 client: up to 10 GB of 302's own storage, below),
-all studios together under 4 GB (`tests/unit/host-storage.test.ts`); 0 = none (the host-run studio). On the host's
+registry entry has `hostStorageGb` (var `HOST_STORAGE_GB`): its share of the host's R2, at most 1.5 GB (a 302
+client: 40 GB of 302's own storage, above); 0 = none (the host-run studio). On the host's
 storage, originals clear 7 days after their clips are made or 14 days after upload, whichever comes
 first (one heads-up email 3 days before when the studio has email), and an upload past the share is
 refused with a pointer to **Settings → Storage → Use your own storage**. There a creator pastes her

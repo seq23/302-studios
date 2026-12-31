@@ -90,7 +90,7 @@ originals.get("/:token", async (c) => {
   if (!live.length) return c.html(page(c.env.APP_NAME, "Already cleared", `<h1>These files were already cleared</h1><p>Your clips, covers and posts are all still in your studio.</p>${back(c.env)}`));
   const shared = [...byDump.values()].some((files) => ruleOf({ id: files[0].dump_id, status: files[0].dump_status, ready_at: files[0].ready_at, kept: files[0].kept, open_job: files[0].open_job, sent14: null, sent3: null, uploaded_at: files.map((f) => f.asset_created_at).sort().at(-1) ?? null, created_at: files[0].dump_created_at, files: files.length, bytes: 0 }) === "shared");
   const keep = shared
-    ? `<p class="hint">Your studio's storage is shared, so originals are cleared after a few days. To keep originals in your studio, add your own storage in Settings → Storage.</p>`
+    ? `<p class="hint">302 stores your studio's files and clears originals after a few days. To keep originals in your studio, add your own storage in Settings → Storage.</p>`
     : kept
     ? `<p><strong>Kept.</strong> These files will not be cleared.</p>`
     : `<p>Want ${live.length === 1 ? "it" : "them"} to stay in your studio instead?</p><form method="post" action="/originals/${esc(token)}/keep"><button class="alt" type="submit">Keep ${live.length === 1 ? "it" : "them"} in my studio</button></form>`;
@@ -130,7 +130,7 @@ originals.post("/:token/keep", async (c) => {
   // Keep is for her own storage only; on the shared storage originals always rotate out.
   const ruleOf = await ruleFor(c.env);
   const own = rows.filter((r) => ruleOf?.({ id: r.dump_id, status: r.dump_status, ready_at: r.ready_at, kept: r.kept, open_job: r.open_job, sent14: null, sent3: null, uploaded_at: r.asset_created_at, created_at: r.dump_created_at, files: 1, bytes: 0 }) === "own");
-  if (!own.length) return c.html(page(c.env.APP_NAME, "Shared storage", `<h1>These files can't be kept here</h1><p>Your studio's storage is shared, so originals are cleared after a few days. Download them now, or add your own storage in Settings → Storage to keep originals in your studio.</p><form method="get" action="/originals/${esc(c.req.param("token"))}"><button type="submit">See my files</button></form>${back(c.env)}`), 409);
+  if (!own.length) return c.html(page(c.env.APP_NAME, "Storage", `<h1>These files can't be kept here</h1><p>302 stores your studio's files and clears originals after a few days. Download them now, or add your own storage in Settings → Storage to keep originals in your studio.</p><form method="get" action="/originals/${esc(c.req.param("token"))}"><button type="submit">See my files</button></form>${back(c.env)}`), 409);
   const ids = [...new Set(own.map((r) => r.dump_id))];
   await c.env.DB.batch(ids.map((id) => c.env.DB.prepare("UPDATE dumps SET originals_kept = 1 WHERE id = ?").bind(id)));
   log.info("originals.kept", { dumps: ids.length });

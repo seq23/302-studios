@@ -44,8 +44,8 @@ export const FILES = {
 /**
  * Host storage (owner, 21 Nov 2026: "keep my storage way below free max"; "it needs to rotate out
  * often"). A studio on the host's storage gets a share of it from its registry entry
- * (`hostStorageGb`, var HOST_STORAGE_GB): at most 1.5 GB each, all studios together under 4 GB
- * (tests/unit/host-storage.test.ts reads the registry). 0 = none at all (Host1: her files go in her
+ * (`hostStorageGb`, var HOST_STORAGE_GB): a 302 client studio has 40 GB of 302's storage, in its
+ * own bucket (tests/unit/host-storage.test.ts reads the registry). 0 = none at all (Host1: her files go in her
  * own storage). Original uploads clear 7 days after their clips are made or 14 days after upload,
  * whichever comes first. A studio with its own storage (Settings → Storage) is not capped by this.
  */
@@ -53,11 +53,10 @@ export const HOST_STORAGE = {
   maxStudioGb: 1.5,
   /**
    * A 302 client studio's share of 302's own storage (docs/302/PLAN.md item 5: "302 supplies email, AI,
-   * storage and cutting"; docs/302/COSTS-AND-SIGNUPS.md: 10 GB per client). Set in the client's registry
+   * storage and cutting"; docs/302/COSTS-AND-SIGNUPS.md: 40 GB per client). Set in the client's registry
    * entry (`hostStorageGb`); the highest any var may set. A missing var stays at maxStudioGb.
    */
-  maxClientGb: 10,
-  totalGb: 4,
+  maxClientGb: 40,
   rawAfterClipsDays: 7,
   rawAfterUploadDays: 14,
   /** the heads-up email goes this many days before (when the studio has email) */

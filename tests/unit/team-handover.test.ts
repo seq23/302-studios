@@ -14,7 +14,7 @@ import { teamVerify } from "../../shared/teamSign";
 // @ts-expect-error plain .mjs, no types
 import { buildStudioEntry, signHeaders, fetchPrivateRegistry, writePrivateEntries, readPrivateEntries, CLIENT_TEMPLATE } from "../../scripts/lib/private-registry.mjs";
 // @ts-expect-error plain .mjs, no types
-import { loadAllRegistry, loadRegistry, siteStudiosJson, needsJobSecretRepair, hostRepoSecretNames } from "../../scripts/studio.mjs";
+import { envBlock, loadAllRegistry, loadRegistry, siteStudiosJson, needsJobSecretRepair, hostRepoSecretNames } from "../../scripts/studio.mjs";
 // @ts-expect-error plain .mjs, no types
 import { provision, missingKeys } from "../../scripts/provision.mjs";
 // @ts-expect-error plain .mjs, no types
@@ -22,6 +22,8 @@ import { fetchAndWrite } from "../../scripts/fetch-private-registry.mjs";
 // @ts-expect-error plain .mjs, no types
 import { checkPrivate } from "../../scripts/validators/private-registry-untracked.mjs";
 import { sqliteD1 } from "./helpers/sqlite-d1";
+import { filesPlace } from "../../worker/domain/tidy";
+import { connectStorageNotice } from "../../worker/routes/home";
 
 const ROOT = path.resolve(__dirname, "../..");
 const O1 = "owner-one@example.test";
@@ -448,6 +450,17 @@ describe("the repo stays clean of client details", () => {
     const mine = buildStudioEntry({ slug: "studio1", name: s1.appName, d1_id: s1.d1.id });
     for (const k of Object.keys(CLIENT_TEMPLATE)) expect(Object.keys(s1), k).toContain(k);
     expect(Object.keys(mine).sort().filter((k) => !(k in s1))).toEqual([]);
+  });
+  // Will, 30 Dec 2026: stuck on "Connect your storage" setting up his own studio. A handed-over studio had no
+  // hostStorageGb, so it deployed with HOST_STORAGE_GB "0". This runs the hand-over entry through the real deploy
+  // block, so the root cause cannot come back while studios/*.json stays green.
+  it("a handed-over studio deploys with 40 GB of 302's storage in its own bucket, and never meets the storage step", () => {
+    const made = buildStudioEntry({ slug: "studio3", name: "Fine Name" });
+    const block = envBlock(made, loadRegistry().themes);
+    expect(block.vars.HOST_STORAGE_GB).toBe("40");
+    expect(block.r2_buckets).toEqual([{ binding: "FILES", bucket_name: "studio3-302-media" }]);
+    expect(filesPlace(block.vars)).toBe("host");
+    expect(connectStorageNotice(block.vars)).toBeNull();
   });
   it("a handed-over studio gets every host key studio1 has, Google included (studio2 came up unable to connect YouTube)", () => {
     const s1 = JSON.parse(readFileSync(path.join(ROOT, "studios/studio1.json"), "utf8"));

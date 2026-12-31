@@ -20,7 +20,7 @@ INSERT OR REPLACE INTO health (name, light, note, fix_guide, checked_at) VALUES
   ('Clip cutting', 'green', 'Last dump cut in 12 minutes', NULL, '2026-09-26T04:00:00.000Z'),
   ('Email (Resend)', 'green', 'Ready to send', NULL, '2026-09-26T04:00:00.000Z'),
   ('Job runner (GitHub)', 'green', 'Ready', NULL, '2026-09-26T04:00:00.000Z'),
-  ('Storage', 'yellow', '1.2 GB of 1.5 GB shared storage used · 309 MB free. Filling up: see what takes the space in Settings', 'own-storage', '2026-09-26T04:00:00.000Z'),
+  ('Storage', 'yellow', '1.2 GB of 1.5 GB storage used · 309 MB free. Filling up: see what takes the space in Settings', 'own-storage', '2026-09-26T04:00:00.000Z'),
   ('TikTok stats', 'green', '5 videos from your TikTok export', NULL, '2026-09-24T12:00:00.000Z'),
   ('YouTube stats', 'green', 'Public numbers, no sign-in', NULL, '2026-09-26T04:00:00.000Z'),
   ('Instagram stats', 'green', 'Your typed numbers from Sep 24', NULL, '2026-09-24T12:00:00.000Z'),

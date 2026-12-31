@@ -13,7 +13,7 @@
 //   tidyDaily      archive what is finished (never deletes)
 //
 // The ceiling (owner, 21 Nov 2026): a studio on the host's storage has its registry share of it
-// (HOST_STORAGE in worker/domain/tidy.ts: at most 1.5 GB, all studios under 4 GB); a studio with its
+// (HOST_STORAGE in worker/domain/tidy.ts: 40 GB for a 302 client studio); a studio with its
 // own storage (Settings → Storage) has its own free 10 GB; a studio with neither (Host1) has none
 // and every upload points her to Use your own storage.
 import type { Env } from "../env";
@@ -22,7 +22,7 @@ import { nowIso } from "./ids";
 import { log } from "./log";
 import { gbWords } from "@shared/bytes";
 import { RAW_RETENTION_DAYS, RAW_WARN_DAYS } from "@shared/constants";
-import { budgetPlan, briefArchiveDue, clipFileAction, dealArchiveDue, dumpArchiveDue, filesPlace, HOST_STORAGE, STORAGE, storageLight, storageLimitBytes, TIDY, voiceArchiveDue, type BudgetCandidate, type FilesPlace } from "../domain/tidy";
+import { budgetPlan, briefArchiveDue, clipFileAction, dealArchiveDue, dumpArchiveDue, filesPlace, HOST_STORAGE, hostCapBytes, STORAGE, storageLight, storageLimitBytes, TIDY, voiceArchiveDue, type BudgetCandidate, type FilesPlace } from "../domain/tidy";
 import { readKeepOriginals } from "./creatorSettings";
 import { layersOf, mayClear, OWN_STORAGE_NEEDED_WORDS, STORAGE_UNSURE_WORDS } from "../services/s3files";
 
@@ -41,6 +41,8 @@ export interface StorageReport {
   own: { bucket: string; host: string; since: string | null } | null;
   /** with her own storage: what is still on the host's shared storage (clears by the shared rules) */
   host_left_bytes: number;
+  /** 302's share for this studio (0 = none), whether or not its own storage is connected */
+  share_bytes: number;
   used_bytes: number;
   limit_bytes: number;
   budget_bytes: number;
@@ -73,7 +75,7 @@ export async function ownStorageView(env: Env): Promise<{ bucket: string; host: 
 /** Each kind of original's rule, in her words, for where it lives. Pure. */
 export function rawRuleWords(place: FilesPlace): string {
   if (place === "own") return `In your own storage: cleared ${RAW_RETENTION_DAYS} days after they are cut into clips, with an email ${RAW_WARN_DAYS.join(" and ")} days before (Download all, or Keep them). A dump you keep is never cleared.`;
-  return `On the studio's shared storage: cleared ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made, or ${HOST_STORAGE.rawAfterUploadDays} days after upload, whichever comes first, with an email ${HOST_STORAGE.warnDays} days before when studio email is set up. To keep originals longer, use your own storage.`;
+  return `On 302's storage: cleared ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made, or ${HOST_STORAGE.rawAfterUploadDays} days after upload, whichever comes first, with an email ${HOST_STORAGE.warnDays} days before when studio email is set up. To keep originals longer, use your own storage.`;
 }
 
 const LEDGER_SQL = `SELECT
@@ -141,11 +143,12 @@ export async function storageReport(env: Env): Promise<StorageReport> {
           : "No storage connected yet: connect yours to upload"
       : place === "own"
         ? `${gbWords(used)} of your free 10 GB used · ${gbWords(free)} free`
-        : `${gbWords(used)} of ${gbWords(limit)} shared storage used · ${gbWords(free)} free`;
+        : `${gbWords(used)} of ${gbWords(limit)} storage used · ${gbWords(free)} free`;
   return {
     place,
     own: place === "own" ? await ownStorageView(env) : null,
     host_left_bytes: place !== "host" ? (m?.host_bytes ?? 0) : 0,
+    share_bytes: hostCapBytes(env),
     used_bytes: used,
     limit_bytes: limit,
     budget_bytes: Math.floor(limit * STORAGE.redAt),
@@ -243,7 +246,7 @@ export async function jobOutputRefusal(env: Env): Promise<string | null> {
   if (filesPlace(env) === "none") return env.FILES_UNSURE === "1" ? `STORAGE_UNSURE: ${STORAGE_UNSURE_WORDS}` : `NO_STORAGE: ${OWN_STORAGE_NEEDED_WORDS}`;
   if (filesPlace(env) !== "host") return null;
   const r = await storageReport(env);
-  return r.used_bytes >= r.limit_bytes ? `SHARE_FULL: ${gbWords(r.used_bytes)} of ${gbWords(r.limit_bytes)} shared storage is used` : null;
+  return r.used_bytes >= r.limit_bytes ? `SHARE_FULL: ${gbWords(r.used_bytes)} of ${gbWords(r.limit_bytes)} storage is used` : null;
 }
 
 /**
@@ -281,7 +284,7 @@ export async function uploadRefusal(env: Env, bytes: number): Promise<{ status: 
   const left = Math.max(0, r.limit_bytes - r.used_bytes - Number(inFlight?.n ?? 0));
   return {
     status: 409,
-    error: `This file (${gbWords(bytes)}) would not fit: your studio's shared storage is ${gbWords(r.limit_bytes)} and ${gbWords(left)} is free. Originals clear ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made. To upload more now, add your own storage in Settings → Storage (Cloudflare R2 is free up to 10 GB).`,
+    error: `This file (${gbWords(bytes)}) would not fit: your studio's storage is ${gbWords(r.limit_bytes)} and ${gbWords(left)} is free. Originals clear ${HOST_STORAGE.rawAfterClipsDays} days after their clips are made. To upload more now, export a smaller file, or add your own storage in Settings → Storage.`,
     fix_guide: "own-storage",
   };
 }
@@ -445,7 +448,7 @@ export async function storageHealth(env: Env): Promise<StorageReport> {
   const held = await getSetting<{ kept_waiting?: number }>(env.DB, "retention_held", {});
   if (r.light === "green" && (held.kept_waiting ?? 0) > 0) {
     const n = held.kept_waiting!;
-    await setHealth(env.DB, "Storage", "yellow", `${r.line}. ${n} ${n === 1 ? "upload you kept stays" : "uploads you kept stay"} on the shared storage until studio email is set up, so you get the heads-up before they clear`, "setup-email");
+    await setHealth(env.DB, "Storage", "yellow", `${r.line}. ${n} ${n === 1 ? "upload you kept stays" : "uploads you kept stay"} on 302's storage until studio email is set up, so you get the heads-up before they clear`, "setup-email");
     return r;
   }
   const note = r.light === "green" ? r.line : r.light === "yellow" ? `${r.line}. Filling up: see what takes the space in Settings` : `${r.line}. ${r.used_bytes >= r.limit_bytes && r.limit_bytes > 0 ? "Full: new uploads wait" : "Almost full: new videos may not upload"}${r.place === "host" ? ". Add your own storage in Settings → Storage" : ""}`;

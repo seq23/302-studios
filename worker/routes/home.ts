@@ -19,7 +19,7 @@ import { foldHealth } from "@shared/health";
 import { chooseEngine, homeVoiceCard } from "../domain/voiceEngine";
 import { premiumState } from "../lib/premiumVoice";
 import { fullVideoCards } from "../lib/fullVideo";
-import { clipFileAction, filesPlace } from "../domain/tidy";
+import { clipFileAction, filesPlace, hostCapBytes } from "../domain/tidy";
 import { log } from "../lib/log";
 import { readyEstimate } from "@shared/making";
 import { PROFILE_IN_USE } from "../lib/profileInUse";
@@ -57,6 +57,12 @@ export async function clearingSoon(env: Env, now = new Date()): Promise<Clearing
   }
   if (!drafts || !first) return null;
   return { key: `clearing:${first.slice(0, 10)}:${drafts}`, drafts, first_on: first, bytes };
+}
+
+/** A studio on 302's storage is told where its files are (dismissable); nothing when the saved settings could not be read. */
+export function storage302Notice(env: Pick<Env, "FILES_PLACE" | "HOST_STORAGE_GB" | "FILES_UNSURE">): HomeNotice | null {
+  if (filesPlace(env) !== "host" || env.FILES_UNSURE === "1" || !(Number(env.HOST_STORAGE_GB) > 0)) return null;
+  return { key: "notice:storage-302", kind: "storage_302", share_bytes: hostCapBytes(env) };
 }
 
 /** Home's "Connect your storage" step: shown only while no storage is connected AND the saved settings were read fine. */
@@ -174,6 +180,8 @@ home.get("/", async (c) => {
   for (const y of cards.filter((x) => x.kind !== "removal_soon")) notices.push({ key: y.key, kind: "youtube", card: y });
   if (briefNew) notices.push({ key: `notice:brief:${briefNew.version}`, kind: "brief" });
   if (storage?.light === "yellow") notices.push({ key: "notice:storage:yellow", kind: "storage", light: "yellow", line: storage.note });
+  const stored302 = storage302Notice(c.env);
+  if (stored302) notices.push(stored302);
 
   // Deal emails due in the next two days (follow-ups, replies, reports, invoices, rebooks): the
   // same list the Monday recap reads (worker/routes/deals.ts dueDealItems); archived deals are out.
