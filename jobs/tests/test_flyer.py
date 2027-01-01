@@ -75,7 +75,6 @@ class Words(unittest.TestCase):
         pb = cut.PB.load({})
         m = cut.P.Plan("montage", None, [cut.P.Part("a", 0, 8, "after", "x")], hook="Saturday in the studio", caption="Doors open at ten.")
         self.assertIn("Send this", cut.CM.final_words(m, rules, pb, 1, False)["caption"])
-        self.assertEqual(cut.CM.final_words(m, rules, pb, 1, False, cta=False)["caption"].split("\n\n")[0], "Doors open at ten.")
         extra = cut.copy_extra(rules, pb, 5)
         self.assertEqual(extra["send_line_clips"], [1, 4])
         plans = [cut.P.Plan("montage", None, [cut.P.Part("a", 0, 8, "after", "x")], flyer=i == 1) for i in range(5)]
@@ -150,9 +149,10 @@ class Flyer(unittest.TestCase):
         self.assertTrue(out["clips"])
         self.assertTrue(any(FLAG in a for a in asked), "the writer was not told")
         for c in out["clips"]:
-            self.assertTrue(c["caption"])
-            self.assertNotIn(CTA, c["caption"])
-            self.assertNotIn(LINK, c["caption"])
+            # The job's writer pushed anyway ("Bring a friend", the studio's line): none of it ships.
+            # The studio's words pass writes a flyer's words and checks them.
+            self.assertTrue(c["words_pending"])
+            self.assertEqual((c["caption"], c["hook_text"], c["hook_alt"], c["voice_script"]), ("", "", None, None))
         out, asked = self.dump(words=False)  # any other clip still gets the studio's line
         self.assertFalse(any(FLAG in a for a in asked))
         self.assertTrue(all(LINK in c["caption"] for c in out["clips"]) and out["clips"])

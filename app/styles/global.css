@@ -1138,7 +1138,7 @@ a.list-row:hover .title {
     width: var(--touch);
     height: var(--touch);
   }
-  .page:has(.help-btn) > .page-head :is(.eyebrow, .script, h1) {
+  .page:has(.help-btn) > .page-head :is(.eyebrow, .script, h1, p) {
     padding-right: calc(var(--touch) + var(--space-2xs));
   }
 }

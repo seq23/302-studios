@@ -24,6 +24,7 @@ import { fakeServices } from "../env";
 import { parseJson, recordEvent, setHealth } from "./db";
 import { mediaToken, newId, nowIso } from "./ids";
 import { log, safeError } from "./log";
+import { NO_ASK_RULE, noAsk } from "./noAsk";
 import { practice } from "./practice";
 import { developerEmail, ownerEmail } from "./auth";
 import { getLlm } from "../services/openrouter";
@@ -85,7 +86,7 @@ export const PHOTO_V3 =
   "Never describe what the photo shows: the viewer can see it. Each caption adds what the photo cannot: who it is for and the moment (POV, the person it is for, the problem it solves), how easy it is (one form, set up while they are out, you take the credit), or a true reason to book now. The buyer is the hero. Never invent a customer, a review or a count of bookings, and never invite anyone to visit or stop by.";
 
 /** Three short captions from the free AI (OpenRouter free models only), each checked against the rules. */
-export async function draftCaptions(env: Env, note: string): Promise<string[]> {
+export async function draftCaptions(env: Env, note: string, flyer = false): Promise<string[]> {
   // The niche brief: researching or failed = a named stop, nothing written (never generic copy).
   const gate = await writerGate(env);
   if (!gate.ok) throw new Error("niche brief not ready");
@@ -103,7 +104,7 @@ export async function draftCaptions(env: Env, note: string): Promise<string[]> {
   try {
     const llm = await getLlm(env);
     const r = await llm.complete({
-      system: `You write short social media captions for ${env.APP_NAME}, a local business. Warm, plain, no more than 150 characters each, at most two hashtags, no emojis at the start. ${PHOTO_V3} ${gate.brief ? briefPrompt(gate.brief, "instagram") : ""} ${rulesLine} Reply with JSON only: {"captions": ["...", "...", "..."]} with exactly three different captions.`,
+      system: `You write short social media captions for ${env.APP_NAME}, a local business. Warm, plain, no more than 150 characters each, at most two hashtags, no emojis at the start. ${PHOTO_V3} ${flyer ? `${NO_ASK_RULE} ` : ""}${gate.brief ? briefPrompt(gate.brief, "instagram") : ""} ${rulesLine} Reply with JSON only: {"captions": ["...", "...", "..."]} with exactly three different captions.`,
       user: `What the photo shows, in the owner's words: ${note.slice(0, 600) || "(no note: a recent job)"}`,
       json: true,
       maxTokens: 600,
@@ -118,6 +119,20 @@ export async function draftCaptions(env: Env, note: string): Promise<string[]> {
     log.warn("photos.captions", { err: safeError(e) });
     return safeStarters;
   }
+}
+
+/** Lines for a flyer post that push nobody, used when no model could check the drafted ones. */
+export const FLYER_LINES = ["Here is the latest from us.", "New from us.", "Just posted: the latest from us."];
+
+/**
+ * A set with a flyer in it (her words, 1 Jan 2027): written again under the no-ask rule, then read by
+ * the model's own check, which rewrites any ask. No check, or nothing left: a plain line instead.
+ */
+async function flyerCaptions(env: Env, note: string): Promise<string[]> {
+  const drafted = await draftCaptions(env, note, true).catch(() => FLYER_LINES);
+  const checked = await noAsk(env, drafted);
+  const rules = contentRules(env);
+  return FLYER_LINES.map((line, i) => (checked?.[i] && !textProblems(checked[i], rules).length ? checked[i] : line));
 }
 
 // ------------------------------------------------------------------ connections and gates
@@ -254,7 +269,7 @@ export interface MadeItem {
 }
 
 /** The photo maker's answer: store what it made, the photo check, then plan the posts. */
-export async function finishPack(env: Env, packId: string, items: MadeItem[], privacy: "unchecked" | "clean" | "fixed" | "blocked", detail: Record<string, number>, now = Date.now()): Promise<void> {
+export async function finishPack(env: Env, packId: string, items: MadeItem[], privacy: "unchecked" | "clean" | "fixed" | "blocked", detail: Record<string, number>, now = Date.now(), flyer = false): Promise<void> {
   await env.DB.prepare("DELETE FROM pack_items WHERE pack_id = ?").bind(packId).run();
   // AI-edited photos (the owner's tick): every piece made from them carries the label, the photo set too.
   const edited = !!(await env.DB.prepare("SELECT ai_edited FROM photo_packs WHERE id = ?").bind(packId).first<{ ai_edited: number }>())?.ai_edited;
@@ -262,6 +277,11 @@ export async function finishPack(env: Env, packId: string, items: MadeItem[], pr
     await env.DB.prepare("INSERT INTO pack_items (id, pack_id, kind, r2_key, cover_r2_key, images, media_token, ai_made) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(newId("pki"), packId, it.kind, it.r2_key, it.cover_r2_key, JSON.stringify(it.images), mediaToken(), AI_MADE[it.kind] || edited ? 1 : 0)
       .run();
+  }
+  if (flyer) {
+    // Only the job knows a photo is a flyer, so the captions drafted before it are replaced here.
+    const note = (await env.DB.prepare("SELECT note FROM photo_packs WHERE id = ?").bind(packId).first<{ note: string }>())?.note ?? "";
+    await env.DB.prepare("UPDATE photo_packs SET captions = ? WHERE id = ?").bind(JSON.stringify(await flyerCaptions(env, note)), packId).run();
   }
   await env.DB.prepare("UPDATE photo_packs SET status = 'ready', ready_at = ?, privacy = ?, privacy_detail = ?, error = NULL WHERE id = ?").bind(nowIso(), privacy, JSON.stringify(detail), packId).run();
   await schedulePack(env, packId, now);

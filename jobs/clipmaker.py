@@ -744,7 +744,7 @@ def send_line(pb: dict[str, Any], k: int, body: str) -> str:
     return f"{body} {lines[(k // every) % len(lines)]}".strip() if lines else body
 
 
-def final_words(m: Any, rules: dict[str, Any], pb: dict[str, Any], k: int, uses_ai_images: bool, cta: bool = True) -> dict[str, Any]:
+def final_words(m: Any, rules: dict[str, Any], pb: dict[str, Any], k: int, uses_ai_images: bool) -> dict[str, Any]:
     """The clip's caption string in the contract layout, or words_pending with no stock lines."""
     body = SC.clean_line(m.caption or "", 400)
     hook = SC.clean_line(m.hook or "", 120)
@@ -753,11 +753,10 @@ def final_words(m: Any, rules: dict[str, Any], pb: dict[str, Any], k: int, uses_
     if pending:
         return {"caption": "", "hook_text": "", "hook_alt": None, "hashtags": [], "words_pending": True}
     body = strip_cta(body, rules) or body
-    if cta:  # a flyer (cta=False) gets no "send this to" ask either
-        body = send_line(pb, k, body)
+    body = send_line(pb, k, body)
     tags = place_tag(rules, body, list(m.hashtags or []))
     return {
-        "caption": compose_caption(body, cta_line(rules, k) if cta else "", tags, wants_ai_note(rules, uses_ai_images)),
+        "caption": compose_caption(body, cta_line(rules, k), tags, wants_ai_note(rules, uses_ai_images)),
         "hook_text": hook,
         "hook_alt": SC.clean_line(m.hook_alt or "", 120) or None,
         "hashtags": tags,

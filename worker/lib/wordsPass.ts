@@ -21,6 +21,7 @@ import { readStudioRules } from "./studioRules";
 import { getConnectionSecret } from "./connections";
 import { getLlm } from "../services/openrouter";
 import { freeAi } from "./freeAi";
+import { NO_ASK_RULE, noAsk } from "./noAsk";
 import { DAILY_LIMIT_KEY } from "./freeAiState";
 import { lockedProfile } from "../routes/mediakit";
 import { contentRules } from "./photoPosts";
@@ -250,6 +251,14 @@ async function askModel(env: Env, system: string, user: string, state: { dailyUn
   return { text: null, miss: miss ?? (f.why === "budget_out" ? "daily_limit" : "no_answer") };
 }
 
+/** A flyer clip's draft with every line read by the no-ask check; null when no model could read it. */
+async function noAskDraft(env: Env, d: DraftWords): Promise<DraftWords | null> {
+  const got = await noAsk(env, [d.hook ?? "", d.caption ?? "", d.voice ?? "", ...(d.beats ?? [])]);
+  if (!got) return null;
+  const [hook, caption, voice, ...beats] = got;
+  return { ...d, hook, caption, voice, beats: beats.filter(Boolean) };
+}
+
 /** Practice mode: plain words that say what kind of clip it is (never a stock line from the engine). */
 export function practiceDraft(c: Pick<PendingClip, "number" | "clip_type">): DraftWords {
   const kind = clipTypeLabel(c.clip_type) ?? "This clip";
@@ -338,6 +347,7 @@ export async function wordsPass(env: Env, now = new Date(), opts: { deadline?: n
         (crowd.words.length ? `\nCrowded words, never in the hook: ${crowd.words.join(", ")}.` : "") +
         (pattern ? `\nHook pattern for this clip: ${pattern}` : "") +
         laneLine(c, laneRules) +
+        (flyer ? `\n${NO_ASK_RULE} This also rules out "a true reason to book now".` : "") +
         (keepHook ? `\nThe hook stays as it is (it is in the video): ${kept!.hook_text}. Write the rest to go with it.` : "") +
         (await steeringLines(env, c.dump_id, steerCache));
       let words: FinishedWords | null = null;
@@ -351,7 +361,16 @@ export async function wordsPass(env: Env, now = new Date(), opts: { deadline?: n
           miss = asked.miss; // no answer at all (a limit, a busy model): another ask now would not help
           break;
         }
-        const d = draftWords(parseDraft(asked.text), rules, { number: c.number, uses_ai_images: !!c.uses_ai_images, on_screen: c.on_screen, seconds: c.end_s - c.start_s, voiced, flyer }, (t) => textProblems(t, cr));
+        let draft = parseDraft(asked.text);
+        if (flyer && draft && !fakeServices(env)) {
+          draft = await noAskDraft(env, draft);
+          // Nobody could check it: nothing unchecked ships on a flyer; the clip waits for the next pass.
+          if (!draft) {
+            miss = "no_answer";
+            break;
+          }
+        }
+        const d = draftWords(draft, rules, { number: c.number, uses_ai_images: !!c.uses_ai_images, on_screen: c.on_screen, seconds: c.end_s - c.start_s, voiced, flyer }, (t) => textProblems(t, cr));
         // Practice mode's labelled stand-in names the clip type, so it is exempt from the variety check.
         why = d.why ?? (fakeServices(env) || keepHook ? null : hookVarietyProblem(d.words.hook_text, used, rules.place_words));
         const copied = !why && !fakeServices(env) && !keepHook ? copiesPattern(d.words!.hook_text, patterns) : null;
