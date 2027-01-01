@@ -178,7 +178,8 @@ export function draftWords(
   if (long) return no(`The on-screen line “${long}” is too long: at most ${BEAT_MAX_WORDS} words each.`);
   // Never narrate the picture (owner, 7 Nov 2026): the viewer can see it; every line adds what it can't.
   for (const line of [hook, ...beats, body]) {
-    const said = narratesPicture(line, clip.on_screen, rules.place_words);
+    // A flyer is the message: its caption says what it announces, which is what it shows.
+    const said = clip.flyer ? [] : narratesPicture(line, clip.on_screen, rules.place_words);
     if (said.length) return no(`“${line}” describes what is already on screen (${said.join(", ")}). Say who it is for, the moment, how easy it is or why now instead.`);
   }
   const k = Math.max(0, (clip.number ?? 1) - 1);
@@ -257,6 +258,14 @@ async function noAskDraft(env: Env, d: Partial<DraftWords>): Promise<Partial<Dra
   if (!got) return null;
   const [hook, caption, voice, ...beats] = got;
   return { ...d, hook, caption, voice, beats: beats.filter(Boolean) };
+}
+
+/** What the writer is told about a flyer. The picture's one-line description alone made a free model
+ *  invent an occasion, so the owner's own note on the upload goes with it. */
+async function flyerBrief(env: Env, c: Pick<PendingClip, "dump_id" | "asset_id">, cr: ReturnType<typeof contentRules>): Promise<string> {
+  const row = await env.DB.prepare("SELECT d.notes AS notes, a.file_note AS file_note FROM dumps d LEFT JOIN assets a ON a.id = ? WHERE d.id = ?").bind(c.asset_id, c.dump_id).first<{ notes: string | null; file_note: string | null }>();
+  const note = [row?.notes, row?.file_note].filter((n): n is string => !!n?.trim() && !textProblems(n, cr).length).join(" ").slice(0, 400);
+  return `This clip is the studio's flyer, so RULE ONE and its example hooks do not apply: the hook and the caption say what the flyer announces, using only ${note ? `what its owner wrote about it ("${note}") and ` : ""}what is on screen. Never invent an occasion, a recipient, a date or an offer they do not say. If they do not say what it is, write only that the details are on the flyer.`;
 }
 
 /** Practice mode: plain words that say what kind of clip it is (never a stock line from the engine). */
@@ -347,7 +356,7 @@ export async function wordsPass(env: Env, now = new Date(), opts: { deadline?: n
         (crowd.words.length ? `\nCrowded words, never in the hook: ${crowd.words.join(", ")}.` : "") +
         (pattern ? `\nHook pattern for this clip: ${pattern}` : "") +
         laneLine(c, laneRules) +
-        (flyer ? `\n${NO_ASK_RULE} This also rules out "a true reason to book now".` : "") +
+        (flyer ? `\n${await flyerBrief(env, c, cr)}\n${NO_ASK_RULE} This also rules out "a true reason to book now".` : "") +
         (keepHook ? `\nThe hook stays as it is (it is in the video): ${kept!.hook_text}. Write the rest to go with it.` : "") +
         (await steeringLines(env, c.dump_id, steerCache));
       let words: FinishedWords | null = null;

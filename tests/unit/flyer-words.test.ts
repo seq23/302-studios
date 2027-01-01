@@ -75,6 +75,23 @@ describe("words written later for a flyer", () => {
     expect(c.writer[0]).toContain("Never add a call to action");
   });
 
+  it("tells the writer what the owner said about the flyer, and lets the caption say what it announces", async () => {
+    const c = await flyerClip();
+    c.h.db.raw.exec(`UPDATE dumps SET notes = 'TEST rooftop supper on Saturday' WHERE id = 'dmp_f'`);
+    c.h.db.raw.exec(`UPDATE clips SET on_screen = 'A flyer for a rooftop supper with lantern lights' WHERE id = 'clp_ffffffff01'`);
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const ok = checked(init, (t) => ({ asks: false, text: t }));
+      if (ok) return ok;
+      asked.push(String(init?.body));
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ hook: "Saturday has plans", caption: "Rooftop supper under lantern lights.", hashtags: ["#supper"] }) }, finish_reason: "stop" }] }));
+    }));
+    expect((await wordsPass(c.h.env, new Date("2026-10-24T04:30:00Z"))).written).toBe(1);
+    expect(c.row().caption).toContain("Rooftop supper under lantern lights.");
+    expect(asked[0]).toContain("TEST rooftop supper on Saturday");
+    expect(asked[0]).toContain("Never invent an occasion");
+  });
+
   it("writes nothing on a flyer when the check cannot be read: the clip waits", async () => {
     const c = await flyerClip();
     vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) => (String(init?.body).includes("You check the words") ? new Response("down", { status: 500 }) : c.wrote(init))));
