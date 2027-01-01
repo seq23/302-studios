@@ -1,11 +1,14 @@
 // An upload that never got a file is not something the studio is making: Work leaves it out (it showed
 // "Upload: working, 0 of 0 files saved" for ever, studio6, 1 Jan 2027). Nothing is deleted.
 import { describe, expect, it } from "vitest";
+import type { Env } from "@worker/env";
 import { harness } from "./helpers/studio-fix-env";
+
+const WORK_ON = { UPGRADES: JSON.stringify({ workView: true }) } as Partial<Env>;
 
 describe("the Work list and uploads with no files", () => {
   it("leaves out an upload with no file, keeps every upload that has one, and deletes nothing", async () => {
-    const h = await harness();
+    const h = await harness(WORK_ON);
     await h.dumpWith("dmp_made", [{ id: "ast_made", name: "talk.mp4", mime: "video/mp4" }]);
     h.db.raw.exec(`INSERT INTO dumps (id, door, notes, status, created_at) VALUES ('dmp_empty', 'new', '', 'uploading', '2026-12-31T03:35:26.000Z');
       INSERT INTO dumps (id, door, notes, status, created_at) VALUES ('dmp_dropped', 'new', '', 'uploading', '2026-12-31T04:00:00.000Z');
