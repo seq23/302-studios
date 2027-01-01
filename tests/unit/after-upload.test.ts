@@ -63,6 +63,20 @@ describe("the upload screen once the files are in", () => {
     expect(html).toContain('href="/work/dmp_1"');
   });
 
+  it("one file in and one still going: never says complete", () => {
+    const one = upload("uploading");
+    view.data = { ...one, assets: [...one.assets, { ...one.assets[0], id: "ast_2", upload_status: "uploading" }] };
+    expect(render("/dump/dmp_1")).not.toContain("Upload complete");
+  });
+
+  it("niche research failed: saved, with no promise that it starts by itself", () => {
+    const u = upload("uploading");
+    view.data = { ...u, dump: { ...u.dump, starts_by_itself: false } };
+    const html = render("/dump/dmp_1");
+    expect(html).toContain("Upload complete and saved.");
+    expect(html).not.toContain("starts by itself");
+  });
+
   it("a file still not in: never says complete", () => {
     view.data = upload("uploading", "uploading");
     expect(render("/dump/dmp_1")).not.toContain("Upload complete");

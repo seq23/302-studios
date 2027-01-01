@@ -357,7 +357,8 @@ export function Dump() {
           {editable && !demo && allSaved && !dump?.waiting_line ? (
             <Notice tone="ok">
               <span data-upload-saved>
-                <strong>Upload complete and saved.</strong> One step left: tap “{sendLabel}” below. If you leave it, it starts by itself after about 6 hours.
+                <strong>Upload complete and saved.</strong> {door === "youtube" && uploadedCount > 1 ? "A full video is one file: keep one, then" : "One step left:"} tap “{sendLabel}” below.
+                {dump?.starts_by_itself === false || (door === "youtube" && uploadedCount > 1) ? "" : " If you leave it, it starts by itself after about 6 hours."}
                 {workView && dumpId ? <> <Link to={`/work/${dumpId}`} data-work-link>See it on Work</Link></> : null}
               </span>
             </Notice>

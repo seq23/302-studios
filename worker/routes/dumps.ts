@@ -159,7 +159,8 @@ dumps.get("/:id", async (c) => {
   )
     .bind(row.id)
     .all<Omit<AssetRow, "understood"> & { steer_notes: string | null }>();
-  return c.json({ dump: view(row), assets: assets.map(({ steer_notes, ...a }) => ({ ...a, understood: readUnderstood(steer_notes) })) });
+  const starts_by_itself = (await briefState(c.env)).state !== "failed";
+  return c.json({ dump: { ...view(row), starts_by_itself }, assets: assets.map(({ steer_notes, ...a }) => ({ ...a, understood: readUnderstood(steer_notes) })) });
 });
 
 /** "This is my video": she confirms a held video is her own; its clips may go on the calendar. */

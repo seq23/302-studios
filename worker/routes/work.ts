@@ -80,7 +80,9 @@ function dumpView(r: DumpWorkDb, brief: BriefState): WorkDump {
 
 /** The 12 newest uploads that are not archived, each with its stages. */
 work.get("/", async (c) => {
-  const { results } = await c.env.DB.prepare(`${DUMP_WORK_SQL} WHERE d.archived_at IS NULL ORDER BY d.created_at DESC LIMIT 12`).all<DumpWorkDb>();
+  const { results } = await c.env.DB.prepare(`${DUMP_WORK_SQL} WHERE d.archived_at IS NULL
+    AND NOT (d.status = 'uploading' AND NOT EXISTS (SELECT 1 FROM assets a WHERE a.dump_id = d.id AND a.upload_status != 'aborted'))
+    ORDER BY d.created_at DESC LIMIT 12`).all<DumpWorkDb>();
   const brief = await briefState(c.env);
   return c.json({ dumps: results.map((r) => dumpView(r, brief)) });
 });

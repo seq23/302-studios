@@ -8,7 +8,7 @@ keywords: niche, brief, research, competitors, try again, learning your niche
 
 Before your studio writes anything for you, it studies your niche once: who buys, 5 to 10 accounts in your niche that do well, how their best posts open and how they ask people to book. Every clip, caption, on-screen line and photo post is written from that brief. It is free: free web search and free AI only.
 
-## Your first upload waits about a minute
+## Your first upload waits while we study your niche
 
 ![Step 1](/help/screenshots/niche-brief-1.png)
 <!-- mock: studio-niche-learning -->

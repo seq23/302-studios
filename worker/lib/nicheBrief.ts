@@ -107,7 +107,7 @@ export async function startBrief(env: Env, email: string | null): Promise<{ star
     return { started: false, error: job.error ?? "could not start" };
   }
   await env.DB.prepare("UPDATE niche_briefs SET job_id = ? WHERE id = ?").bind(job.jobId, id).run();
-  await setHealth(env.DB, BRIEF_HEALTH, "green", "Learning your niche now, about a minute.", null);
+  await setHealth(env.DB, BRIEF_HEALTH, "green", "Learning your niche now.", null);
   log.info("brief.started");
   return { started: true };
 }
