@@ -1,7 +1,7 @@
 // A fake S3 endpoint for tests (worker/services/s3files.ts): tests/unit/s3-files.test.ts, tests/unit/host-storage.test.ts.
 
 /** A tiny S3 server over a Map: the request shapes R2's S3 endpoint answers, including its failure shapes. */
-export function fakeS3(opts: { failPut?: boolean; failJoin?: boolean } = {}) {
+export function fakeS3(opts: { failPut?: boolean; failJoin?: boolean; refuseHead?: boolean; refuseRead?: boolean; noTotal?: boolean; ignoreRange?: boolean } = {}) {
   const objects = new Map<string, { bytes: Uint8Array; type: string | null; etag: string }>();
   const uploads = new Map<string, { key: string; type: string | null; parts: Map<number, Uint8Array> }>();
   const seen: Request[] = [];
@@ -52,6 +52,8 @@ export function fakeS3(opts: { failPut?: boolean; failJoin?: boolean } = {}) {
       uploads.delete(uploadId);
       return new Response("<CompleteMultipartUploadResult/>");
     }
+    // A host that takes a file and refuses the size check (HEAD), or the read of it too.
+    if ((opts.refuseHead && req.method === "HEAD") || (opts.refuseRead && req.method === "GET")) return new Response(null, { status: 403 });
     const obj = objects.get(key);
     if (req.method === "PUT") {
       if (opts.failPut) return new Response("<Error><Code>InternalError</Code></Error>", { status: 500 });
@@ -64,11 +66,11 @@ export function fakeS3(opts: { failPut?: boolean; failJoin?: boolean } = {}) {
     }
     if (!obj) return new Response("<Error><Code>NoSuchKey</Code></Error>", { status: 404 });
     const h = { etag: obj.etag, "content-type": obj.type ?? "application/octet-stream", "last-modified": "Thu, 20 Nov 2026 00:00:00 GMT" };
-    const range = req.headers.get("range")?.match(/^bytes=(\d+)-(\d*)$/);
+    const range = opts.ignoreRange ? null : req.headers.get("range")?.match(/^bytes=(\d+)-(\d*)$/);
     if (range) {
       const from = Number(range[1]);
       const to = range[2] ? Math.min(Number(range[2]), obj.bytes.length - 1) : obj.bytes.length - 1;
-      return new Response(req.method === "HEAD" ? null : obj.bytes.slice(from, to + 1), { status: 206, headers: { ...h, "content-length": String(to - from + 1), "content-range": `bytes ${from}-${to}/${obj.bytes.length}` } });
+      return new Response(req.method === "HEAD" ? null : obj.bytes.slice(from, to + 1), { status: 206, headers: { ...h, "content-length": String(to - from + 1), "content-range": `bytes ${from}-${to}/${opts.noTotal ? "*" : obj.bytes.length}` } });
     }
     return new Response(req.method === "HEAD" ? null : obj.bytes, { headers: { ...h, "content-length": String(obj.bytes.length) } });
   };

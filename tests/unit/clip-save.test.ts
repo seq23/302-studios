@@ -1,9 +1,10 @@
-// A studio on its own Backblaze bucket took every piece of a finished clip and then refused to join
-// them (four 502s, 1 Jan 2027). The job now sends the same file in one piece, the log says what the
-// storage answered, and the page says what happened instead of "our server didn't answer".
+// A studio on its own Backblaze bucket took every piece of a finished clip and joined them, then
+// answered 403 to the size check, so the saved file read as failed (1 Jan 2027). The size is now read
+// from the first byte. The one-piece save and the plain words stay for a host that does refuse.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { jobs } from "@worker/routes/jobs";
+import { completeParts } from "@worker/routes/uploads";
 import { hmacHex } from "@worker/lib/crypto";
 import { signedRequestLine } from "@worker/lib/jobStorage";
 import { plainFailure } from "@worker/jobs/cut";
@@ -119,6 +120,50 @@ describe("a big finished file saved in one piece", () => {
     env = { DB: db.DB, FILES: { put: async (_k: string, body: unknown) => (got.push(body), { size: FILE.byteLength }) }, JOB_SHARED_SECRET: SECRET } as unknown as Env;
     expect((await whole(KEY)).status).toBe(200);
     expect(got[0]).toBeInstanceOf(ReadableStream);
+  });
+});
+
+describe("storage that takes the file and refuses the size check", () => {
+  /** Start and send one piece the way a job or her browser does; returns what completing needs. */
+  async function onePiece() {
+    const started = (await (await call("POST", "/api/jobs/job_cut1/output/start", { key: KEY, contentType: "video/mp4" })).json()) as { uploadId: string };
+    const part = (await (await call("PUT", `/api/jobs/job_cut1/output/parts/1?key=${encodeURIComponent(KEY)}&uploadId=${started.uploadId}`, FILE)).json()) as { partNumber: number; etag: string };
+    return { uploadId: started.uploadId, parts: [part] };
+  }
+
+  it("a job's joined file counts as saved, at its true size", async () => {
+    const s3 = setup({ refuseHead: true });
+    const { uploadId, parts } = await onePiece();
+    const joined = await call("POST", "/api/jobs/job_cut1/output/complete", { key: KEY, uploadId, parts });
+    expect(joined.status).toBe(200);
+    expect(await joined.json()).toEqual({ ok: true, size: FILE.byteLength });
+    expect(s3.objects.get(KEY)?.bytes).toEqual(FILE);
+  });
+
+  it("her own browser upload finishes too, and so does the one-piece save", async () => {
+    setup({ refuseHead: true });
+    const { uploadId, parts } = await onePiece();
+    expect(await completeParts(env.FILES, KEY, uploadId, parts)).toBe(FILE.byteLength);
+    expect(await (await whole(KEY)).json()).toEqual({ ok: true, size: FILE.byteLength });
+    // A host that ignores the one-byte ask and sends the whole file still gives the true size.
+    const s3 = setup({ refuseHead: true, ignoreRange: true });
+    s3.objects.set(KEY, { bytes: FILE, type: "video/mp4", etag: '"e"' });
+    expect((await env.FILES.head(KEY))?.size).toBe(FILE.byteLength);
+  });
+
+  it("stays refused when the read is refused too, and never guesses a size", async () => {
+    setup({ refuseHead: true, refuseRead: true });
+    const { uploadId, parts } = await onePiece();
+    expect((await call("POST", "/api/jobs/job_cut1/output/complete", { key: KEY, uploadId, parts })).status).toBe(502);
+    await expect(env.FILES.head(KEY)).rejects.toThrow("s3 head 403");
+    const s3 = setup({ refuseHead: true, noTotal: true });
+    s3.objects.set(KEY, { bytes: FILE, type: "video/mp4", etag: '"e"' });
+    await expect(env.FILES.head(KEY)).rejects.toThrow("s3 head 403");
+  });
+
+  it("a file that is not there is still not there", async () => {
+    setup({ refuseHead: true });
+    expect(await env.FILES.head(KEY)).toBeNull();
   });
 });
 

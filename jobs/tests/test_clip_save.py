@@ -1,5 +1,5 @@
 """A failed save is retried from the finished file, never by cutting again (1 Jan 2027: a studio's
-storage took every piece of a clip and then would not join them)."""
+storage joined a clip's pieces and then refused the size check, so the save read as failed)."""
 
 import http.server
 import json
