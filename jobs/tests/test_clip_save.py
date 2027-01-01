@@ -1,8 +1,9 @@
 """A failed save is retried from the finished file, never by cutting again (1 Jan 2027: a studio's
-storage took every piece of a clip and then would not join them)."""
+storage joined a clip's pieces and then refused the size check, so the save read as failed)."""
 
 import http.server
 import json
+import socket
 import sys
 import tempfile
 import threading
@@ -17,9 +18,10 @@ FILE = b"0123456789" * 3
 
 
 class Worker:
-    """The job routes. join/part/whole are the status each one answers."""
+    """The job routes. join/part/whole are the status each one answers (a list: one per try, the last
+    one repeating). 0 hangs up without reading the file, as a refusal before the body looks to the sender."""
 
-    def __init__(self, join: int = 200, part: int = 200, whole: int = 200) -> None:
+    def __init__(self, join: int | list[int] = 200, part: int | list[int] = 200, whole: int = 200) -> None:
         self.calls: list[str] = []
         self.whole_body = b""
         outer = self
@@ -36,19 +38,33 @@ class Worker:
             def do_POST(self) -> None:  # noqa: N802
                 self.rfile.read(int(self.headers["Content-Length"]))
                 name = self.path.rsplit("/", 1)[1]
+                plan = join if isinstance(join, list) else [join]
+                status = plan[min(outer.calls.count("complete"), len(plan) - 1)]
                 outer.calls.append(name)
+                if name == "complete" and status == 0:
+                    self.close_connection = True
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                    return None
                 if name == "start":
                     return self.answer(200, {"uploadId": "u1", "partSize": 10})
-                self.answer(join if name == "complete" else 200, {})
+                self.answer(status if name == "complete" else 200, {})
 
             def do_PUT(self) -> None:  # noqa: N802
+                is_whole = "/output/whole?" in self.path
+                name = "whole" if is_whole else "part"
+                plan = whole if is_whole else part
+                plan = plan if isinstance(plan, list) else [plan]
+                status = plan[min(outer.calls.count(name), len(plan) - 1)]
+                outer.calls.append(name)
+                if status == 0:
+                    self.close_connection = True
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                    return None
                 body = self.rfile.read(int(self.headers["Content-Length"]))
-                if "/output/whole?" in self.path:
-                    outer.calls.append("whole")
+                if is_whole:
                     outer.whole_body = body
-                    return self.answer(whole, {})
-                outer.calls.append("part")
-                self.answer(part, {"partNumber": 1, "etag": "e"})
+                    return self.answer(status, {})
+                return self.answer(status, {"partNumber": 1, "etag": "e"})
 
         self.http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
@@ -92,6 +108,22 @@ class ClipSave(unittest.TestCase):
     def test_storage_refusing_both_ways_is_named_as_storage(self) -> None:
         with self.assertRaises(C.SaveFailed):
             self.save(Worker(join=502, whole=502))
+
+    def test_a_refusal_before_the_file_is_read_is_still_named_as_storage(self) -> None:
+        with self.assertRaises(C.SaveFailed):
+            self.save(Worker(join=502, whole=0))
+
+    def test_a_dropped_piece_after_a_refused_one_is_still_named_as_storage(self) -> None:
+        with self.assertRaises(C.SaveFailed):
+            self.save(Worker(part=[502, 0], whole=0))
+
+    def test_a_dropped_join_after_a_refused_one_is_still_named_as_storage(self) -> None:
+        with self.assertRaises(C.SaveFailed):
+            self.save(Worker(join=[502, 0], whole=0))
+
+    def test_a_server_that_only_hangs_up_is_not_blamed_on_storage(self) -> None:
+        with self.assertRaises(C.UploadFailed):
+            self.save(Worker(part=0, whole=0))
 
     def test_a_server_that_is_down_is_not_blamed_on_storage(self) -> None:
         with self.assertRaises(C.WorkerUnreachable):

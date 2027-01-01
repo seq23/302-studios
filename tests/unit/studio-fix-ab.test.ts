@@ -274,7 +274,12 @@ describe("a grid made of the clip's own shots", () => {
     expect(cleanGridLayout("split", layout, new Set(["ast_v1"]))).toBeNull();
     // Re-render it in the other two-cell grid: part cells and the ending come from the raw files.
     h.db.raw.exec(`UPDATE clips SET pending_look = 'side_by_side', pending_layout = '${JSON.stringify(layout)}' WHERE id = '${id}'`);
+    // Only a source a model saw no words on in any shot may be cropped; one mixed shot keeps it whole.
+    const looked = (asset: string, words: boolean[]) => h.db.raw.exec(`UPDATE assets SET shot_sheet = '${JSON.stringify({ shots: words.map((w) => ({ words: w })) })}' WHERE id = '${asset}'`);
+    looked("ast_v1", [false, false]);
+    looked("ast_v2", [false, true]);
     const spec = (await cutJob.buildSpec(h.env, "job_rr", `dmp_g/${id}`)) as RerenderSpec;
+    expect(spec.plain_photos).toEqual(["raw/dmp_g/ast_v1"]);
     expect(spec.cells).toEqual([
       { src: "raw/dmp_g/ast_v1", start: 1, end: 4 },
       { src: "raw/dmp_g/ast_v2", start: 2, end: 5 },

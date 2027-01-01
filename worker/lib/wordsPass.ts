@@ -28,6 +28,7 @@ import { textProblems } from "@shared/contentRules";
 import { normalizeHashtags } from "../jobs/cut";
 import { autoVoiceDump, autoVoiceOn } from "./autoVoice";
 import { voiceAfterRedo } from "./redoNow";
+import { isFlyerClip } from "./flyer";
 import { clipTypeLabel, cleanLine, cleanScript, composeCaption, swapCaptionTags, narratesPicture, copiesPattern, crowdedHookParts, ctaLine, hookPatternFor, hookPoints, hookVarietyProblem, isReasoning, sendLine, stripCta, wantsAiNote, type WordsRules } from "@shared/clipWords";
 import { latestPlaybook } from "./niche";
 import { feelLine } from "@shared/videoFeel";
@@ -123,6 +124,10 @@ interface PendingClip {
   /** Redo now (switch calendarQueue): the words to leave as they are, JSON (shared/redoNow.ts keptWords). */
   redo_keep?: string | null;
   redo_now?: string | null;
+  /** What the clip is made from, to know a flyer (worker/lib/flyer.ts). */
+  asset_id: string;
+  files_used: string | null;
+  part_assets: string | null;
 }
 
 export interface DraftWords {
@@ -151,7 +156,7 @@ export type FinishedWords = { hook_text: string; caption: string; hashtags: stri
 export function draftWords(
   draft: Partial<DraftWords> | null,
   rules: WordsRules,
-  clip: { number: number | null; uses_ai_images: boolean; on_screen?: string | null; seconds?: number; voiced?: boolean },
+  clip: { number: number | null; uses_ai_images: boolean; on_screen?: string | null; seconds?: number; voiced?: boolean; flyer?: boolean },
   problems: (text: string) => string[],
 ): { words: FinishedWords; why: null } | { words: null; why: string } {
   const no = (why: string) => ({ words: null, why }) as const;
@@ -176,9 +181,11 @@ export function draftWords(
     if (said.length) return no(`“${line}” describes what is already on screen (${said.join(", ")}). Say who it is for, the moment, how easy it is or why now instead.`);
   }
   const k = Math.max(0, (clip.number ?? 1) - 1);
-  body = sendLine(k, stripCta(body, rules) || body);
+  body = stripCta(body, rules) || body;
+  // A flyer carries its own call to action: neither the studio's nor a "send this to" line is added.
+  if (!clip.flyer) body = sendLine(k, body);
   const tags = normalizeHashtags(draft.hashtags).split(" ").filter(Boolean).slice(0, 5);
-  const caption = composeCaption(body, ctaLine(rules, k), tags, wantsAiNote(rules, clip.uses_ai_images));
+  const caption = composeCaption(body, clip.flyer ? "" : ctaLine(rules, k), tags, wantsAiNote(rules, clip.uses_ai_images));
   const broken = [hook, caption].flatMap((t) => problems(t));
   if (broken.length) return no(broken[0]);
   // Automatic voice overs off (Porch & Party, owner 7 Nov 2026): no script is kept, so nothing is spoken.
@@ -260,7 +267,7 @@ export function laneLine(c: Pick<PendingClip, "platforms" | "full_video" | "camp
 export async function wordsPass(env: Env, now = new Date(), opts: { deadline?: number } = {}): Promise<{ written: number; waiting: number; stuck: number; daily_limit_until: string | null; misses: Partial<Record<WordsMiss, number>> }> {
   const since = new Date(now.getTime() - WORDS_RETRY_MS).toISOString();
   const { results } = await env.DB.prepare(
-    `SELECT id, dump_id, number, start_s, end_s, clip_type, on_screen, uses_ai_images, words_tries, score, score_reasons, score_no_words, platforms, full_video, campaign_id, redo_keep, redo_now FROM clips
+    `SELECT id, dump_id, number, start_s, end_s, clip_type, on_screen, uses_ai_images, words_tries, score, score_reasons, score_no_words, platforms, full_video, campaign_id, redo_keep, redo_now, asset_id, files_used, part_assets FROM clips
      WHERE words_pending = 1 AND status IN ${WORDS_STATUSES} AND (words_tried_at IS NULL OR words_tried_at < ?) ORDER BY created_at LIMIT ?`,
   )
     .bind(since, WORDS_PER_RUN)
@@ -323,6 +330,7 @@ export async function wordsPass(env: Env, now = new Date(), opts: { deadline?: n
       const keep = new Set(parseJson<string[]>(c.redo_keep, []));
       const kept = keep.size ? await env.DB.prepare("SELECT hook_text, caption, hashtags, voice_script, text_beats FROM clips WHERE id = ?").bind(c.id).first<{ hook_text: string; caption: string; hashtags: string; voice_script: string | null; text_beats: string | null }>() : null;
       const keepHook = !!kept && keep.has("hook");
+      const flyer = await isFlyerClip(env.DB, c);
       const user =
         `Kind of clip: ${clipTypeLabel(c.clip_type) ?? "a short clip"}. Length: ${Math.round(c.end_s - c.start_s)} seconds.${c.on_screen ? ` On screen, in order: ${c.on_screen}` : ""}` +
         (used.length ? `\nHooks already used (write a different one): ${used.slice(0, USED_HOOKS_SHOWN).join(" | ")}` : "") +
@@ -343,7 +351,7 @@ export async function wordsPass(env: Env, now = new Date(), opts: { deadline?: n
           miss = asked.miss; // no answer at all (a limit, a busy model): another ask now would not help
           break;
         }
-        const d = draftWords(parseDraft(asked.text), rules, { number: c.number, uses_ai_images: !!c.uses_ai_images, on_screen: c.on_screen, seconds: c.end_s - c.start_s, voiced }, (t) => textProblems(t, cr));
+        const d = draftWords(parseDraft(asked.text), rules, { number: c.number, uses_ai_images: !!c.uses_ai_images, on_screen: c.on_screen, seconds: c.end_s - c.start_s, voiced, flyer }, (t) => textProblems(t, cr));
         // Practice mode's labelled stand-in names the clip type, so it is exempt from the variety check.
         why = d.why ?? (fakeServices(env) || keepHook ? null : hookVarietyProblem(d.words.hook_text, used, rules.place_words));
         const copied = !why && !fakeServices(env) && !keepHook ? copiesPattern(d.words!.hook_text, patterns) : null;

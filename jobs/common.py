@@ -653,6 +653,7 @@ class Job:
 
     def _call(self, method: str, path: str, body: str | None, timeout: int | None = None) -> Any:
         url = self._url(path)
+        last = None  # the last status the Worker answered; a dropped connection never erases it
         for attempt in range(4):
             # Signed per attempt: a retry after a long back-off still carries a fresh timestamp.
             req = urllib.request.Request(url, method=method, data=body.encode() if body else None, headers=self._headers(body if body is not None else f"spec:{self.id}"))
@@ -665,9 +666,8 @@ class Job:
                     raise
                 log("worker.call.retry", status=e.code, attempt=attempt)
                 last = e.code
-            except (urllib.error.URLError, TimeoutError):
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
                 log("worker.call.retry", attempt=attempt)
-                last = None
             time.sleep(2 ** attempt)
         err = WorkerUnreachable("worker unreachable")
         err.status = last  # 502 = the Worker answered: storage refused
@@ -775,7 +775,7 @@ class Job:
                         break
                     log("storage.whole.retry", status=e.code, attempt=attempt)
                 except (urllib.error.URLError, TimeoutError, ConnectionError):
-                    status = None
+                    # Storage that refuses before the file is read looks like a dropped connection here.
                     log("storage.whole.retry", attempt=attempt)
                 time.sleep(2 ** attempt)
         log("storage.upload", ok=False, whole=True)
@@ -821,6 +821,7 @@ class Job:
 
     def _put_part(self, key: str, upload_id: str, n: int, chunk: bytes) -> dict[str, Any]:
         url = self._url(f"/output/parts/{n}?" + urllib.parse.urlencode({"key": key, "uploadId": upload_id}))
+        last = None
         for attempt in range(4):
             req = urllib.request.Request(url, method="PUT", data=chunk, headers=self._headers(self._signed_line("PUT", url), "application/octet-stream"))
             try:
@@ -835,7 +836,6 @@ class Job:
                 last = e.code
             except (urllib.error.URLError, TimeoutError, ConnectionError):
                 log("storage.part.retry", attempt=attempt)
-                last = None
             time.sleep(2 ** attempt)
         err = UploadFailed("upload failed")
         err.status = last

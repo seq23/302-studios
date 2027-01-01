@@ -15,7 +15,7 @@ import type { Env, Vars } from "@worker/env";
 import { jobs } from "@worker/routes/jobs";
 import { ops } from "@worker/routes/ops";
 import { hmacHex } from "@worker/lib/crypto";
-import { cutFollowOn, cutJob, finishPendingCuts, FOLLOW_ON_BUILT_IN, FOLLOW_ON_RUNNING } from "@worker/jobs/cut";
+import { cutFollowOn, cutJob, finishPendingCuts, FOLLOW_ON_BUILT_IN, FOLLOW_ON_IMPORT, FOLLOW_ON_RUNNING } from "@worker/jobs/cut";
 import { dispatchJob } from "@worker/services/github";
 import { sqliteD1 } from "./helpers/sqlite-d1";
 import { memoryR2 } from "./helpers/r2-memory";
@@ -194,6 +194,47 @@ describe("follow-on left over is finished by the hourly lane", () => {
   it("the lane is wired into the hourly cron", () => {
     const src = readFileSync("worker/crons/index.ts", "utf8");
     expect(src).toMatch(/await finishPendingCuts\(env\)/);
+  });
+});
+
+describe("a refused clips ready email", () => {
+  /** A cut whose first follow-on is over, on a studio whose own sender now refuses until told otherwise. */
+  async function refusing(readyAt: string) {
+    const { id, jobId, nonce, result } = await cutReady();
+    const { held, ctx } = heldCtx();
+    await callback(jobId, nonce, { ok: true, result }, ctx);
+    await Promise.all(held);
+    db.raw.prepare("DELETE FROM emails_sent").run();
+    const mail = { refuse: true };
+    env.FAKE_SERVICES = "";
+    env.STUDIO_EMAIL_ADDRESS = "studio@example.com";
+    env.EMAIL = { send: async () => { if (mail.refuse) throw new Error("refused"); return {}; } } as never;
+    db.raw.prepare("UPDATE dumps SET follow_on_pending = ?, ready_at = ? WHERE id = ?").run(FOLLOW_ON_IMPORT, readyAt, id);
+    return { id, mail };
+  }
+  const accepted = (id: string) => one<{ n: number }>("SELECT COUNT(*) AS n FROM emails_sent WHERE kind = 'clips_ready' AND ref_id = ? AND provider_id IS NOT NULL", id).n;
+  const cutting = () => one<{ light: string }>("SELECT light FROM health WHERE name = 'Clip cutting'")?.light;
+
+  it("is owed again, goes out when the sender takes it, and never twice", async () => {
+    const { id, mail } = await refusing(new Date().toISOString());
+    expect((await cutFollowOn(env, id)).done).toBe(false);
+    expect(dumpRow(id).follow_on_pending).toBe(FOLLOW_ON_IMPORT);
+    // A newer cut fails before the next try: the old cut's retry leaves that light red.
+    db.raw.exec("INSERT INTO jobs (id, type, ref_id, status, nonce, created_at) VALUES ('job_newer', 'cut', 'dmp_newer', 'failed', 'n_newer', '2099-01-01T00:00:00.000Z')");
+    mail.refuse = false;
+    expect(await finishPendingCuts(env, new Date(Date.now() + 3_600_000))).toBe(1);
+    expect(accepted(id)).toBe(1);
+    expect(cutting()).toBe("red");
+    db.raw.prepare("UPDATE dumps SET follow_on_pending = ? WHERE id = ?").run(FOLLOW_ON_IMPORT, id);
+    await cutFollowOn(env, id);
+    expect(accepted(id)).toBe(1);
+  });
+
+  it("is given up after two days, so the hourly lane is not held by it for ever", async () => {
+    const { id } = await refusing(new Date(Date.now() - 3 * 24 * 3_600_000).toISOString());
+    expect((await cutFollowOn(env, id)).done).toBe(true);
+    expect(dumpRow(id).follow_on_pending).toBe(0);
+    expect(accepted(id)).toBe(0);
   });
 });
 

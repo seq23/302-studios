@@ -16,6 +16,7 @@
 // a finished file saved in one piece goes through putSized instead, which streams it.
 import { AwsClient } from "aws4fetch";
 import type { Env } from "../env";
+import { log } from "../lib/log";
 
 export interface S3FilesConfig {
   endpoint: string;
@@ -132,8 +133,24 @@ export class S3Files {
   async head(key: string): Promise<R2Object | null> {
     const r = await this.send(this.url(key), { method: "HEAD" });
     if (r.status === 404) return null;
+    if (r.status === 403) return this.headByRead(key);
     if (!r.ok) throw new S3Error("head", r.status);
     return objectFrom(key, r, false);
+  }
+
+  /**
+   * Some storage hosts take a file and then answer 403 to the size check (HEAD), so a saved file read
+   * as lost (a creator's own bucket, 1 Jan 2027). Reading its first byte answers the same question:
+   * the Content-Range total is the size. Anything less certain stays the refusal it was.
+   */
+  private async headByRead(key: string): Promise<R2Object | null> {
+    const r = await this.send(this.url(key), { headers: { range: "bytes=0-0" } });
+    await r.body?.cancel();
+    if (r.status === 404) return null;
+    const sized = r.status === 206 ? /\/\d+$/.test(r.headers.get("content-range") ?? "") : r.status === 200 && r.headers.has("content-length");
+    if (!sized) throw new S3Error("head", 403);
+    log.warn("storage.size_read_by_range", { status: r.status });
+    return { ...objectFrom(key, r, false), range: undefined } as unknown as R2Object;
   }
 
   async get(key: string, options?: R2GetOptions): Promise<R2ObjectBody | null> {

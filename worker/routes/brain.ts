@@ -190,7 +190,7 @@ brain.patch("/profile", async (c) => {
 brain.post("/profile/suggest", async (c) => {
   const accounts = await readMyAccounts(c.env);
   if (!accounts.ok) return fail(c, 502, accounts.error, "connect-buffer");
-  const result = { connected: accounts.connected, read: accounts.read.map(({ platform, handle, items }) => ({ platform, handle, items })), notRead: accounts.notRead, suggestions: null as Suggestions | null };
+  const result = { connected: accounts.connected, read: accounts.read.map(({ platform, handle, items, note }) => ({ platform, handle, items, note })), notRead: accounts.notRead, suggestions: null as Suggestions | null };
   if (!accounts.read.length) return c.json(result);
   if (c.get("fake")) {
     result.suggestions = { voice: FAKE_PROFILE.voice, themes: FAKE_PROFILE.themes };

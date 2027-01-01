@@ -72,6 +72,9 @@ class Shot:
     # Studio fix (jobs/stages.py): the editor's stage when the model gave one (arrival, prep, team,
     # process, finished, detail); "" = worked out from the state and the words.
     stage: str = ""
+    # True: a flyer or other picture with words to read, which is never cropped or written over.
+    # None: no model said (an older saved sheet, no model): treated as if it has words (has_words).
+    words: bool | None = None
 
     @property
     def length(self) -> float:
@@ -112,6 +115,11 @@ class ShotSheet:
     def to_camera_windows(self) -> list[tuple[float, float]]:
         """Where someone talks to the camera: the only speech that may become captions."""
         return [(s.start, s.end) for s in self.shots if s.people == "to_camera"]
+
+
+def has_words(sheet: "ShotSheet | None") -> bool:
+    """Whether a picture has words a viewer reads. Only a model's plain "no" says it has none."""
+    return sheet is None or not sheet.shots or any(s.words is not False for s in sheet.shots)
 
 
 def unsure_sheet(asset_id: str, duration: float) -> ShotSheet:
@@ -241,10 +249,12 @@ SHEET_SYSTEM = (
     "'house_number', 'street_sign', 'plate', 'written_name'; quality: sharp, bright, steady (true/false); "
     "service: exactly one label from the services list, or 'unsure'; confidence 0..1 for service and state; "
     "stage: 'arrival' (the space before anything is done), 'prep' (materials laid out, unloading, getting ready), 'team' (people doing the work), "
-    "'process' (the work happening), 'finished' (the finished result, wide), 'detail' (a close-up of the finished result), or ''. "
+    "'process' (the work happening), 'finished' (the finished result, wide), 'detail' (a close-up of the finished result), or ''; "
+    "words: true when the picture is a flyer, poster, announcement, screenshot or other designed piece carrying words a viewer is meant to read, "
+    "false when it is a photo or footage of real things (a logo or a sign in the background does not count). "
     "Judge the state from the picture only. A test pattern, black frames or a screen recording is state 'unsure', service 'unsure'. "
     "Answer JSON only: {\"shots\":[{\"frames\":[first,last],\"what\":str,\"subject\":str,\"state\":str,\"people\":str,\"privacy\":[str],"
-    "\"sharp\":bool,\"bright\":bool,\"steady\":bool,\"service\":str,\"confidence\":0..1,\"stage\":str}]}. Frames are numbered from 1."
+    "\"sharp\":bool,\"bright\":bool,\"steady\":bool,\"service\":str,\"confidence\":0..1,\"words\":bool,\"stage\":str}]}. Frames are numbered from 1."
 )
 
 
@@ -307,6 +317,8 @@ def _shot_fields(shot: Shot, s: dict[str, Any], services: list[str]) -> Shot:
         setattr(shot, q, s.get(q) is not False)
     stage = str(s.get("stage", "") or "").strip().lower()
     shot.stage = stage if stage in ("arrival", "prep", "team", "process", "finished", "detail") else ""
+    if isinstance(s.get("words"), bool):
+        shot.words = s["words"]
     svc = str(s.get("service", UNSURE)).strip()
     match = next((x for x in services if x.lower() == svc.lower()), None)
     if not match and svc.lower() not in ("", UNSURE):

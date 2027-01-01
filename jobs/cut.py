@@ -393,15 +393,23 @@ def heif_as_jpeg(src: Path) -> Path:
     return out
 
 
-def photo_video(src: Path, dst: Path, seconds: float = PHOTO_SECONDS) -> dict[str, Any]:
-    """A photo as a slow-pan video (studio fix: photos are first-class inputs to video clips): the
-    picture fills 9:16 and moves a gentle 8 % zoom over `seconds`, with a silent track. From here on
-    it is a shot like any other (seen, planned, cut, scored)."""
+def photo_video(src: Path, dst: Path, seconds: float = PHOTO_SECONDS, fill: bool = False) -> dict[str, Any]:
+    """A photo as a slow-pan video (studio fix: photos are first-class inputs to video clips), moving a
+    gentle 8 % zoom over `seconds`, with a silent track. From here on it is a shot like any other
+    (seen, planned, cut, scored). The whole picture sits inside 9:16 over a blurred copy of itself, so
+    a flyer never loses a word; `fill` crops it to the frame instead (only for a picture a model said
+    has no words)."""
     if is_heif(src):
         src = heif_as_jpeg(src)
     frames = int(seconds * FPS)
+    cw, ch = OUT_W + 108, OUT_H + 192  # the canvas the zoom moves over; 1/1.08 of it still holds OUT_W x OUT_H
+    cover = f"scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch}"
+    whole = (
+        f"split=2[b][f];[b]{cover},gblur=sigma=40,eq=brightness=-0.08[bg];"
+        f"[f]scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=decrease:force_divisible_by=2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+    )
     vf = (
-        f"scale={OUT_W + 108}:{OUT_H + 192}:force_original_aspect_ratio=increase,crop={OUT_W + 108}:{OUT_H + 192},"
+        f"{cover if fill else whole},"
         f"zoompan=z='1+0.08*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={OUT_W}x{OUT_H}:fps={FPS},format=yuv420p,setsar=1"
     )
     ffmpeg([
@@ -1056,6 +1064,7 @@ class Source:
     # none of this video's own sound, nothing it said is transcribed, and it counts as having no talking.
     muted: bool = False
     cutter: Cutter | None = None
+    words: bool = False  # a photo with words to read (jobs/see.py has_words): shown whole, nothing over it
 
     def seg(self, s: float, e: float, mediapipe: bool, zoom: float = 1.0) -> L.Seg:
         key = (round(s, 1), round(e, 1))
@@ -1070,7 +1079,7 @@ class Source:
                 # and a blur that could not be laid never lets the unblurred picture through.
                 log("cut.window.failed", error=type(ex).__name__, detail=str(ex)[:120])
                 file = self.cutter.work / f"no_window_{self.cutter.tag}.mp4"
-        return L.Seg(self.path, s, e, self.info["width"], self.info["height"], self.bars, self.faces[key], zoom, None, file, lo)
+        return L.Seg(self.path, s, e, self.info["width"], self.info["height"], self.bars, self.faces[key], zoom, None, file, lo, words=self.words)
 
 
 def words_on_timeline(src: Source, parts: list[tuple[float, float]], opts: dict[str, Any]) -> list[Word]:
@@ -1234,6 +1243,8 @@ def music_for(spec: dict[str, Any], k: int, work: Path, download: "Downloader", 
 def render_moment(m: "Moment", src: Source, opts: dict[str, Any], brand: L.Branding, work: Path, clip_id: str, mediapipe: bool, *, cells: list[L.Seg] | None = None, voice: int = 0, voice_src: Source | None = None, music: Path | None = None, srcs: dict[str, Source] | None = None, ending: L.Seg | None = None, final: L.Seg | None = None) -> L.Rendered:
     if cells and final is not None:
         ending = final  # a grid ends on her final photo instead of its hero
+    if src.words or any(c.words for c in cells or []) or is_flyer(part_owners(m), srcs or {}):
+        brand = dataclasses.replace(brand, cta="", link="")
     if cells and ending is not None:
         # A grid of the clip's own distinct shots, then its hero full frame (studio fix). Cell 0 is the
         # voice; its words are the captions (none when the camera sound is off).
@@ -1545,6 +1556,12 @@ def guard_moment(m: Moment, text_ok: Any, profile: dict[str, Any], services: lis
 
 # ---------------------------------------------------------------- the critic's glue (jobs/critic.py)
 
+def is_flyer(owners: Any, srcs: dict[str, Source]) -> bool:
+    """Whether any of these uploads is a picture with words of its own (a flyer): its call to action is
+    the one written on it, so the studio's own is left off the caption, the voice and the end card."""
+    return any(a in srcs and srcs[a].words for a in owners)
+
+
 def part_owners(m: Moment) -> list[str]:
     return list(m.part_assets) if m.part_assets else [m.asset_id] * len(m.parts)
 
@@ -1641,6 +1658,8 @@ def recut_batch(reqs: list[tuple[tuple[int, Moment], list[str], int]], key: str 
             plans.append((len(out), n, pl, reasons))
         out.append((k, n))
     if plans and key:
+        for _i, _n, pl, _r in plans:
+            pl.flyer = is_flyer((p.asset_id for p in pl.parts), srcs)
         P.write_copy(key, [pl for _i, _n, pl, _r in plans], profile, services, OPENROUTER_MODEL, ask_text, feedback={j: "; ".join(C.REASON_WORDS.get(r, r) for r in rs) for j, (_i, _n, _pl, rs) in enumerate(plans)}, guard=text_ok, rules=rules, memory=memory)
         for _i, n, pl, _r in plans:
             n.hook, n.hook_alt, n.caption, n.hashtags = pl.hook, pl.hook_alt, pl.caption, list(pl.hashtags)
@@ -1687,6 +1706,7 @@ def recut_moment(m: Moment, reasons: list[str], attempt: int, key: str | None, s
             whats.append(w)
     n.on_screen = " · ".join(whats)[:400]
     pl = P.Plan(n.shape or "unsure", n.service, [P.Part(a, s, e, st, (shot_of(sheets, a, s, e) or V.Shot(s, e)).what) for a, (s, e), st in zip(owners, n.parts, n.part_states)])
+    pl.flyer = is_flyer((p.asset_id for p in pl.parts), srcs)
     if write and attempt == 0 and key:
         P.write_copy(key, [pl], profile, services, OPENROUTER_MODEL, ask_text, feedback={0: "; ".join(C.REASON_WORDS.get(r, r) for r in reasons)})
     else:
@@ -2120,6 +2140,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
     meta: dict[str, dict[str, Any]] = {}  # studio fix: photo, file name, hero name, date, AI picture, track, hashes, event
     originals: dict[str, dict[str, Any]] = {}       # a video's own probe (size before the clip filter, colour)
     originals_path: dict[str, Path] = {}            # the downloaded upload, kept so clips are cut from it
+    photo_raws: dict[str, Path] = {}                # photos, kept until a model has said whether each has words
     for i, a in enumerate(assets):
         progress("Getting your videos", i, len(assets))
         raw = download(a["r2_key"], work / f"raw_{i}")
@@ -2150,7 +2171,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
         taken = str(a.get("taken_at") or "")[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", str(a.get("taken_at") or "")) else None
         meta[a["id"]] = {"photo": photo, "name": name, "name_hero": ST.name_is_hero(name), "date": taken or exif.get("date") or ST.media_date(raw) or ST.date_from_name(name), "ai_image": bool(photo and not from_camera)}
         if photo:
-            raw.unlink(missing_ok=True)
+            photo_raws[a["id"]] = raw
         else:
             originals_path[a["id"]] = raw  # the whole upload stays on the runner's disk until the job ends
         wav = work / f"audio_{i}.wav"
@@ -2186,6 +2207,15 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
     progress("Looking at your videos", 0, len(prepared))
     sheets.update(V.see_videos(key, [{"asset_id": a["id"], "video": norm, "duration": info["duration"], "notes": " ".join(x for x in (spec.get("notes", ""), a.get("file_note") or "") if x)} for a, norm, info, _w in prepared], services, work, cached, service_looks))
     progress("Looking at your videos", len(prepared), len(prepared))
+    # A flyer keeps every word (has_words); a photo a model said has none fills the frame as before.
+    for a, norm, _info, _w in prepared:
+        raw = photo_raws.pop(a["id"], None)
+        if raw is None:
+            continue
+        meta[a["id"]]["words"] = V.has_words(sheets[a["id"]])
+        if not meta[a["id"]]["words"]:
+            photo_video(raw, norm, fill=True)
+        raw.unlink(missing_ok=True)
     # No model answered: never the blind guess in its place. With a model connected, a new upload
     # whose videos nobody could look at waits and is tried again later (NoModelYet). With no model
     # connected at all (practice mode) there is nothing to wait for, and the cut carries on.
@@ -2225,7 +2255,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
         if not ok:
             unsafe.add(a["id"])  # the finder could not run on a strict studio: its clips are hidden, never shown unchecked
         cutter = Cutter(original, originals[a["id"]], work, str(i), regions) if original is not None else None
-        srcs[a["id"]] = Source(norm if original is not None else safe, info, tr, runs, scale_bars(detect_bars(norm, info["duration"]), info), muted=not keep, cutter=cutter)
+        srcs[a["id"]] = Source(norm if original is not None else safe, info, tr, runs, scale_bars(detect_bars(norm, info["duration"]), info), muted=not keep, cutter=cutter, words=bool(meta[a["id"]].get("words")))
     sheet_list = [sheets[a["id"]] for a, *_ in prepared]
     # Studio fix, SEEING: per-second sharpness/steadiness, a picture hash per shot, events, stages, heroes.
     tracks: dict[str, list[float]] = {}
@@ -2287,6 +2317,8 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
             # Each clip is labelled with the service its own shots show, not the dump's (jobs/plan.py clip_service).
             for pl in plans:
                 pl.service = P.clip_service(pl.parts, sheets, service)
+        for pl in plans:
+            pl.flyer = is_flyer((p.asset_id for p in pl.parts), srcs)
         P.write_copy(key, plans, profile, services, OPENROUTER_MODEL, ask_text, feedback={0: spec.get("change_request")} if spec.get("change_request") and plans else None, guard=text_ok, rules=PR.copy_rules(rules), memory=memory, extra={**copy_extra(rules_s, pb, len(plans)), **voice_context(spec), "hook_rules": HOOK_RULES}, owner_note=str(spec.get("notes") or ""))
         spec["_used_hooks"] = [pl.hook for pl in plans if pl.hook and not pl.words_pending][-40:]
         for j, pl in enumerate(plans):
@@ -2423,6 +2455,9 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
         kbrand = dataclasses.replace(brand, cta=CM.cta_card(rules_s, k) or brand.cta)
         ctx.append({"look_id": look_id, "opts": opts, "cells": cells, "layout": layout, "ending": ending, "voice": voice, "voice_src": voice_src, "song": song, "music": music_file, "src": src, "brand": kbrand})
 
+    def rules_of(m: Moment) -> dict[str, Any]:
+        return {**rules_s, "cta_link": "", "cta_phrases": []} if is_flyer(part_owners(m), srcs) else rules_s
+
     def render_k(item: tuple[int, Moment]) -> Any:
         k, mm = item
         c = ctx[k]
@@ -2453,7 +2488,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
     scored: dict[int, tuple[Any, Moment, int, list[str]]] = {}
     for k, ch in done:
         r, m = ch.rendered, ch.moment[1]
-        sc, why = CM.score_clip(score_facts(m, k, bodies, tracks, by_key, rules_s, ctx[k]["opts"], hook_dups), pb)
+        sc, why = CM.score_clip(score_facts(m, k, bodies, tracks, by_key, rules_of(m), ctx[k]["opts"], hook_dups), pb)
         if ((bar and sc < bar) or clip_too_short(m, pb)) and not ch.hidden_reason:
             critic_stats["under_bar"] += 1
             better = improve_moment(m, tracks, pb)
@@ -2461,7 +2496,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
                 critic_stats["bar_recuts"] += 1
                 r2 = render_k((k, better))
                 if r2 is not None:
-                    sc2, why2 = CM.score_clip(score_facts(better, k, bodies, tracks, by_key, rules_s, ctx[k]["opts"], hook_dups), pb)
+                    sc2, why2 = CM.score_clip(score_facts(better, k, bodies, tracks, by_key, rules_of(better), ctx[k]["opts"], hook_dups), pb)
                     if sc2 > sc:
                         r, m, sc, why = r2, better, sc2, why2
             if clip_too_short(m, pb):
@@ -2490,7 +2525,8 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
         allowed = next((a.get("allowed_platforms") for a in assets if a["id"] == m.asset_id), None) or ["tiktok", "instagram", "youtube"]
         used = list(dict.fromkeys(part_owners(m)))
         ai_imgs = any(meta.get(x, {}).get("ai_image") for x in used)
-        words = CM.final_words(m, rules_s, pb, k, ai_imgs)
+        flyer = is_flyer(used, srcs)
+        words = CM.final_words(m, rules_s, pb, k, ai_imgs, cta=not flyer)
         clips.append(
             {
                 "id": clip_id,
@@ -2526,7 +2562,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
                 "files_used": used,
                 "uses_ai_images": ai_imgs,
                 "event_group": m.event_group or "e1",
-                "voice_script": (SCL.clean_script(m.voice, words["caption"], rules_s["cta_phrases"]) or None) if not words["words_pending"] else None,
+                "voice_script": (SCL.clean_script(CM.strip_cta(m.voice, rules_s) if flyer else m.voice, words["caption"], rules_of(m)["cta_phrases"]) or None) if not words["words_pending"] else None,
                 "shot_list": shot_list(m, sheets),
                 "words_pending": words["words_pending"],
                 "_files": (r.mp4, r.cover),
@@ -2581,7 +2617,8 @@ def still_clip(photo: Path, out: Path, seconds: float) -> Path:
     vf = (
         f"[0:v]split=2[b][f];"
         f"[b]scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=increase,crop={OUT_W}:{OUT_H},gblur=sigma=40,eq=brightness=-0.08[bg];"
-        f"[f]scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=decrease[fg];"
+        # Fitted inside what the push-in still shows at its end, so the zoom never trims the picture.
+        f"[f]scale={int(OUT_W / FINAL_ZOOM) // 2 * 2}:{int(OUT_H / FINAL_ZOOM) // 2 * 2}:force_original_aspect_ratio=decrease:force_divisible_by=2[fg];"
         f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,"
         f"zoompan=z='min(1+{step:.6f}*on,{FINAL_ZOOM})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={OUT_W}x{OUT_H}:fps={FPS},format=yuv420p[v]"
     )
@@ -2626,6 +2663,7 @@ def rerender_clip(spec: dict[str, Any], work: Path, download: Downloader, upload
     if not wanted:
         raise NoUsableMoments("nothing to render")
     sources: dict[str, tuple[Source, float]] = {}
+    worded: set[str] = set()
     for i, (key, spans) in enumerate(wanted.items()):
         progress("Getting your videos", i, len(wanted))
         raw = download(key, work / f"src_{i}")
@@ -2637,7 +2675,9 @@ def rerender_clip(spec: dict[str, Any], work: Path, download: Downloader, upload
             # shot the cut made, from 0, long enough for every stretch (7 Nov 2026: 17 re-renders of
             # photo clips failed with "no video stream").
             lo = 0.0
-            info = photo_video(raw, norm, max(PHOTO_SECONDS, hi))
+            plain = key in (spec.get("plain_photos") or [])
+            info = photo_video(raw, norm, max(PHOTO_SECONDS, hi), fill=plain)
+            worded.update([] if plain else [key])
         else:
             info = normalize(raw, norm, (lo, hi))
         raw.unlink(missing_ok=True)
@@ -2645,16 +2685,19 @@ def rerender_clip(spec: dict[str, Any], work: Path, download: Downloader, upload
         extract_wav(norm, wav)
         progress("Listening", i, len(wanted))
         tr = Transcript(engine="muted") if muted else transcribe(wav, heavy.get("whisper", False))
-        sources[key] = (Source(norm, info, tr, [] if muted else speech_runs(wav, info["duration"]), detect_bars(norm, info["duration"]), muted=muted), lo)
+        sources[key] = (Source(norm, info, tr, [] if muted else speech_runs(wav, info["duration"]), detect_bars(norm, info["duration"]), muted=muted, words=key in worded), lo)
 
     def seg(p: dict[str, Any]) -> tuple[L.Seg, Source]:
         src, lo = sources[str(p["src"])]
         s, e = float(p["start"]) - lo, float(p["end"]) - lo
         return src.seg(max(0.0, s), min(src.info["duration"], e), mediapipe, float(p.get("zoom") or 1.0)), src
 
-    main_src, lo = sources[str(spec["parts"][0]["src"])]
-    parts = [(float(p["start"]) - lo, float(p["end"]) - lo) for p in spec["parts"]]
+    main_src = sources[str(spec["parts"][0]["src"])][0]
+    owners = [str(p["src"]) for p in spec["parts"]]
+    parts = [(float(p["start"]) - sources[str(p["src"])][1], float(p["end"]) - sources[str(p["src"])][1]) for p in spec["parts"]]
     m = Moment(str(spec.get("asset_id") or ""), str(spec.get("recipe") or "talking_head"), parts[0][0], parts[-1][1], parts, hook=str(spec.get("hook_text") or ""), beats=[str(b) for b in (spec.get("text_beats") or []) if str(b).strip()][:4])
+    if len(set(owners)) > 1:
+        m.part_assets = owners  # a clip joining several uploads: each part from its own
     cells = None
     voice = int(spec.get("voice") or 0)
     voice_src = main_src
@@ -2672,7 +2715,7 @@ def rerender_clip(spec: dict[str, Any], work: Path, download: Downloader, upload
     # A grid made from the clip's own shots ends on its hero (layout.ending, studio fix).
     ending = seg(spec["ending"])[0] if cells and spec.get("ending") else None
     final = final_still(spec, work, download)
-    r = render_moment(m, main_src, opts, brand, work, str(spec["clip_id"]), mediapipe, cells=cells, voice=voice if (ending is None and final is None) else 0, voice_src=voice_src, music=music_for(spec, k, work, download, {}, muted) if song else None, ending=ending, final=final)
+    r = render_moment(m, main_src, opts, brand, work, str(spec["clip_id"]), mediapipe, cells=cells, voice=voice if (ending is None and final is None) else 0, voice_src=voice_src, music=music_for(spec, k, work, download, {}, muted) if song else None, ending=ending, final=final, srcs={key: s for key, (s, _lo) in sources.items()})
     progress("Saving clips", 0, 1)
     upload(r.mp4, str(spec["output_key"]), "video/mp4")
     upload(r.cover, str(spec["output_cover_key"]), "image/jpeg")

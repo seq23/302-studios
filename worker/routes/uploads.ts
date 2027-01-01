@@ -200,7 +200,7 @@ uploads.put("/:id/parts/:n", async (c) => {
   return c.json(part);
 });
 
-/** What the studio's own storage host answered, for the log (4 refused joins on 1 Jan 2027 logged only "S3Error"). */
+/** What the studio's own storage host answered, for the log. (1 Jan 2027: 4 failed saves logged only "S3Error"; the join had worked and the size check after it was refused.) */
 const storageWhy = (e: unknown) => (e instanceof S3Error ? e.message : undefined);
 
 /** A finished file in one piece. Returns the object size, or null when storage refused. */

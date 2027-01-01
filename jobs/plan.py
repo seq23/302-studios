@@ -423,6 +423,8 @@ class Plan:
     hero_asset_id: str = ""
     voice: str = ""
     words_pending: bool = False
+    # It shows a picture with words of its own: any call to action is the picture's, never the studio's.
+    flyer: bool = False
 
     @property
     def recipe(self) -> str:
@@ -587,7 +589,8 @@ COPY_SYSTEM = (
     "max 150 characters in their voice. When how_her_videos_feel is given, match it: her kind of hook, caption style, energy and way of talking. When the clips list a clip_type, write for that kind of clip and follow the playbook "
     "(payoff first, local words: use the place_words naturally when given). Calls to action are opt-in: when studio_rules names cta_phrases, do NOT put a call to action "
     "or a link in the caption (it is added after); when calls_to_action is empty there is NO call to action at all (never 'follow for more', "
-    "'link in bio', 'shop now' or any other ask). For each clip n listed "
+    "'link in bio', 'shop now' or any other ask). A clip with no_call_to_action shows a flyer or poster: its caption and voice carry no call to action and no link "
+    "except one written on that piece itself, as its shots describe it. For each clip n listed "
     "in send_line_clips, add one short 'Send this to...' line to its caption. voice: a voice-over script for that clip, plain spoken "
     "sentences only (no lists, no numbering, no markdown, no notes about the task), about 2 words per second of the clip, telling the same "
     "story as the hook and caption in different words, never the caption word for word, no call to action and no link. 3-5 hashtags. "
@@ -598,6 +601,8 @@ COPY_SYSTEM = (
 def copy_prompt(plans: list[Plan], profile: dict[str, str] | None, feedback: dict[int, str] | None = None, rules: dict[str, Any] | None = None, memory: dict[str, Any] | None = None, extra: dict[str, Any] | None = None, owner_note: str = "") -> str:
     prof = profile or {}
     note = re.sub(r"\s+", " ", owner_note or "").strip()[:600]
+    if extra and "send_line_clips" in extra:  # never asked of a flyer's clip
+        extra = {**extra, "send_line_clips": [i for i in extra["send_line_clips"] if not (i < len(plans) and plans[i].flyer)]}
     return json.dumps(
         {
             **({"studio_rules": rules} if rules else {}),
@@ -619,6 +624,7 @@ def copy_prompt(plans: list[Plan], profile: dict[str, str] | None, feedback: dic
                     "service": pl.service or "not sure (do not name a service)",
                     **({"what_this_service_looks_like": service_looks(profile, [pl.service]).get(pl.service, "")} if pl.service else {}),
                     "shape": pl.shape,
+                    **({"no_call_to_action": True} if pl.flyer else {}),
                     **({"clip_type": pl.clip_type, "seconds": round(pl.length)} if pl.clip_type else {}),
                     "shots": [{"state": p.state, "what": p.what or "not sure what this shows"} for p in pl.parts],
                     **({"last_try_was_rejected_because": feedback[i]} if feedback and i in feedback else {}),

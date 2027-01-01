@@ -78,13 +78,17 @@ function Coming({ dump }: { dump: WorkDump }) {
 }
 const ENGINE_LABEL: Record<string, string> = { transcript: "Listening", picker: "Picked the moments", crop: "Framing", subtitles: "Captions on screen" };
 
-/** Refresh every few seconds while something is still being made. */
-function usePoll(on: boolean, reload: () => void) {
+/** How often the open page asks again: every few seconds while something is being made, once a minute
+ *  while everything left is only held (that can wait days for a retry), not at all when all is done. */
+export const pollEvery = (dumps: Parameters<typeof stillMoving>[0][], working = false): number | null =>
+  working || dumps.some(beingMade) ? 5000 : dumps.some(stillMoving) ? 60_000 : null;
+
+function usePoll(every: number | null, reload: () => void) {
   useEffect(() => {
-    if (!on) return;
-    const t = window.setInterval(reload, 5000);
+    if (!every) return;
+    const t = window.setInterval(reload, every);
     return () => window.clearInterval(t);
-  }, [on, reload]);
+  }, [every, reload]);
 }
 
 export function Work() {
@@ -142,7 +146,7 @@ function Hold({ dumpId, hold, onDone }: { dumpId: string; hold: WorkHold | null;
 
 function WorkList() {
   const list = useLoad(() => get<{ dumps: WorkDump[] }>("/api/work"));
-  usePoll(!!list.data?.dumps.some(stillMoving), list.reload);
+  usePoll(pollEvery(list.data?.dumps ?? []), list.reload);
   return (
     <div className="page work">
       <PageHead eyebrow="Work" title="What the studio is making" lede="Every upload, each step as it happens, and every clip with the reasons behind it.">
@@ -184,7 +188,7 @@ function WorkOne({ id }: { id: string }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [trimming, setTrimming] = useState<WorkClip | null>(null);
   const [busy, setBusy] = useState(false);
-  usePoll(!!one.data && (stillMoving(one.data.dump) || one.data.clips.some((c) => c.working)), one.reload);
+  usePoll(one.data ? pollEvery([one.data.dump], one.data.clips.some((c) => c.working)) : null, one.reload);
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -243,7 +247,7 @@ function WorkOne({ id }: { id: string }) {
   );
   return (
     <div className="page work">
-      <PageHead crumb={<Link to="/work">Work</Link>} eyebrow="One upload" title={d.dump.notes || new Date(d.dump.created_at).toLocaleString()} lede={`${plural(d.clips.length, "clip")} made, ${plural(d.passed_over.length, "clip")} under your bar or turned down.`}>
+      <PageHead crumb={<Link to="/work">Work</Link>} eyebrow="One upload" title={d.dump.notes || new Date(d.dump.created_at).toLocaleString()} lede={d.clips.length || d.passed_over.length ? `${plural(d.clips.length, "clip")} made, ${plural(d.passed_over.length, "clip")} under your bar or turned down.` : undefined}>
         <HelpButton guide="review-and-approve-clips" />
       </PageHead>
       <Hold dumpId={d.dump.id} hold={d.dump.hold} onDone={one.reload} />
