@@ -19,14 +19,12 @@ import { log } from "../lib/log";
 import { recordEvent } from "../lib/db";
 import { mediaToken, nowIso } from "../lib/ids";
 import { unb64 } from "../lib/crypto";
-import { emailFrame, sendEmail } from "../services/email";
-import { readSettings } from "../routes/settings";
 import { getLlm } from "../services/openrouter";
 import { fakeServices } from "../env";
 import { kitName, lockedProfile } from "../routes/mediakit";
 import { clipCuttingLight } from "../crons/buffer-sync";
 import { bufferCanTake, cleanTags, cleanTitle, composeDescription, draftChapters, starterDraft, type FullVideoDetails, type Segment } from "../domain/fullVideo";
-import { FAKE_JPG_B64, FAKE_MP4_B64 } from "./cut";
+import { cutFollowOn, FAKE_JPG_B64, FAKE_MP4_B64, FOLLOW_ON_IMPORT } from "./cut";
 import { readLongEdit, upgradesFor } from "../lib/upgrades";
 import { parsePlan } from "@shared/longEdit";
 import { startEdit } from "./longedit";
@@ -111,6 +109,12 @@ async function draft(env: Env, segments: Segment[], fileName: string): Promise<{
 }
 
 export async function applyFullResult(env: Env, jobId: string, dumpId: string, result: unknown): Promise<void> {
+  // Delivered again after a dropped answer: the video is saved and its upload gone, so only finish what is owed.
+  const saved = await env.DB.prepare("SELECT 1 AS x FROM dumps d JOIN clips c ON c.dump_id = d.id WHERE d.id = ? AND d.status = 'ready' AND c.id = ?").bind(dumpId, fullClipId(dumpId)).first();
+  if (saved) {
+    await cutFollowOn(env, dumpId);
+    return;
+  }
   const a = await source(env, dumpId);
   const p = parseFullResult(result, dumpId);
   const clipId = fullClipId(dumpId);
@@ -139,7 +143,7 @@ export async function applyFullResult(env: Env, jobId: string, dumpId: string, r
       `INSERT OR REPLACE INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, hook_text, caption, hashtags, platforms, score, r2_key, cover_r2_key, media_token, status, full_video, youtube)
        VALUES (?, ?, ?, 0, ?, 'story', ?, ?, '', '["youtube"]', 100, ?, ?, ?, 'draft', 1, ?)`,
     ).bind(clipId, a.id, dumpId, p.duration, d.title, composeDescription(d.body, chapters, d.tags), fullVideoKey(dumpId, clipId), p.thumbs[0].key, mediaToken(), JSON.stringify(details)),
-    env.DB.prepare("UPDATE dumps SET status = 'ready', clips_made = 1, ready_at = ?, error_summary = NULL WHERE id = ?").bind(at, dumpId),
+    env.DB.prepare("UPDATE dumps SET status = 'ready', clips_made = 1, ready_at = ?, error_summary = NULL, follow_on_pending = ? WHERE id = ? AND status != 'ready'").bind(at, FOLLOW_ON_IMPORT, dumpId),
     // The copy is the video now: the upload goes at once, so it is stored once.
     env.DB.prepare("UPDATE assets SET raw_deleted_at = ?, duration_s = ? WHERE id = ?").bind(at, p.duration, a.id),
   ]);
@@ -149,11 +153,9 @@ export async function applyFullResult(env: Env, jobId: string, dumpId: string, r
   const plan = upgradesFor(env).longEdit ? parsePlan((result as { edit_plan?: unknown } | null)?.edit_plan, p.duration) : null;
   if (plan) await startEdit(env, dumpId, plan, !!plan.hook, p.segments);
   await recordEvent(env.DB, "fullvideo.ready", dumpId, { job: jobId, seconds: Math.round(p.duration), chapters: chapters.length, words: p.segments.length });
-  await clipCuttingLight(env, { status: "done", at });
   log.info("fullvideo.apply", { seconds: Math.round(p.duration), chapters: chapters.length });
-  const s = await readSettings(env);
-  const { html, text } = emailFrame("Your YouTube video is ready", ["We drafted the title, description, chapters, tags and three thumbnails. Nothing posts until you approve it.", "Pick a thumbnail, check the words, then Approve."], { label: "Review it", url: `${env.PUBLIC_BASE_URL}/review` });
-  await sendEmail(env, { kind: "clips_ready", to: s.notify_emails, subject: "Your YouTube video is ready to review", html, text, refId: dumpId, sendNow: true });
+  // The light and the "ready" email; a refused email is tried again by the hourly lane (worker/jobs/cut.ts).
+  await cutFollowOn(env, dumpId);
 }
 
 export const fullVideoJob: JobHandler = {

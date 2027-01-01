@@ -27,7 +27,7 @@ import { clipCuttingLight } from "../crons/buffer-sync";
 import { heldSentence, sourceVerdict, type SourceMark, type SourceOwner } from "../domain/sourceCheck";
 import { mediaToken, newId, nowIso } from "../lib/ids";
 import { unb64 } from "../lib/crypto";
-import { emailFrame, sendEmail } from "../services/email";
+import { emailFrame, routeRecipients, sendEmail } from "../services/email";
 import { readSettings } from "../routes/settings";
 import { weeklyNeed } from "../domain/runway";
 import { rankRecycle, recyclePlatforms, type PriorPost } from "../domain/cooldown";
@@ -1185,6 +1185,7 @@ export async function applyDumpClips(env: Env, jobId: string, dumpId: string, re
 
 /** follow_on_pending: what is still owed after a cut's clips were saved (migration 0035). */
 export const FOLLOW_ON_BUILT_IN = 1;
+/** The light and the "ready" email only: clips from her own editor, and a full video. */
 export const FOLLOW_ON_IMPORT = 2;
 /** Added while a runner holds the follow-on (11 / 12). */
 export const FOLLOW_ON_RUNNING = 10;
@@ -1257,17 +1258,19 @@ export async function cutFollowOn(env: Env, dumpId: string, opts: { reclaim?: bo
 /** How long a refused "Clips ready" email is tried again; after that the red Email light stands. */
 const READY_EMAIL_RETRY_MS = 2 * 24 * 3_600_000;
 
-/** The "Clips ready" email for a dump's latest cut, from what is saved; never twice for one cut. */
+/** The "Clips ready" email for a dump's latest cut, from what is saved; never twice to one address for one cut. */
 async function clipsReadyEmail(env: Env, dumpId: string, readyAt: string | null): Promise<void> {
-  if (readyAt) {
-    const sent = await env.DB.prepare("SELECT 1 AS x FROM emails_sent WHERE kind = 'clips_ready' AND ref_id = ? AND sent_at >= ? AND provider_id IS NOT NULL LIMIT 1").bind(dumpId, readyAt).first();
-    if (sent) return;
+  const whole = await env.DB.prepare("SELECT MAX(status = 'draft') AS waiting FROM clips WHERE dump_id = ? AND full_video = 1").bind(dumpId).first<{ waiting: number | null }>();
+  if (typeof whole?.waiting === "number") {
+    if (!whole.waiting) return; // already reviewed: nothing to call anyone back for
+    const { html, text } = emailFrame("Your YouTube video is ready", ["We drafted the title, description, chapters, tags and three thumbnails. Nothing posts until you approve it.", "Pick a thumbnail, check the words, then Approve."], { label: "Review it", url: `${env.PUBLIC_BASE_URL}/review` });
+    await sendReady(env, dumpId, readyAt, "Your YouTube video is ready to review", html, text);
+    return;
   }
   const { results } = await env.DB.prepare("SELECT number, hidden, style_of FROM clips WHERE dump_id = ? AND status = 'draft'").bind(dumpId).all<{ number: number | null; hidden: number; style_of: string | null }>();
   const distinct = results.filter((c) => !c.style_of);
   const visibleRows = distinct.filter((c) => !c.hidden);
   const visible = visibleRows.length;
-  const s = await readSettings(env);
   const tucked = distinct.length - visible;
   const hiddenNote = tucked > 0 ? ` ${tucked} more scored under your bar and are tucked away under "Show hidden", each with the reason.` : "";
   const shown = visibleRows.map((c) => c.number).filter((n): n is number => typeof n === "number").sort((a, b) => a - b);
@@ -1277,9 +1280,23 @@ async function clipsReadyEmail(env: Env, dumpId: string, readyAt: string | null)
     [`${visible} new clip${visible === 1 ? " is" : "s are"} waiting for you in Review${range}.${hiddenNote}`, "Nothing posts until you approve it. Approve the ones you like, reject the rest.", `What you dumped, and which clips used each file: ${env.PUBLIC_BASE_URL}/dump/${dumpId}/files`],
     { label: "Review clips", url: `${env.PUBLIC_BASE_URL}/review` },
   );
+  await sendReady(env, dumpId, readyAt, `${visible} clips ready to review`, html, text);
+}
+
+/** Throws when the send was refused, so the follow-on stays owed and the hourly lane tries again. */
+async function sendReady(env: Env, dumpId: string, readyAt: string | null, subject: string, html: string, text: string): Promise<void> {
+  const s = await readSettings(env);
+  let to = routeRecipients(env, { kind: "clips_ready", to: s.notify_emails });
+  if (readyAt) {
+    // Only the addresses that have not had this one: a refused address never sends the others a second copy.
+    const { results } = await env.DB.prepare("SELECT to_email FROM emails_sent WHERE kind = 'clips_ready' AND ref_id = ? AND sent_at >= ? AND provider_id IS NOT NULL").bind(dumpId, readyAt).all<{ to_email: string }>();
+    const had = new Set(results.map((r) => r.to_email));
+    to = to.filter((t) => !had.has(t));
+    if (!to.length) return;
+  }
   // sendNow: the upload screen promises this email the moment they are ready, never with the weekly digest.
-  const r = await sendEmail(env, { kind: "clips_ready", to: s.notify_emails, subject: `${visible} clips ready to review`, html, text, refId: dumpId, sendNow: true });
-  if (!r.ok && readyAt && Date.now() - Date.parse(readyAt) < READY_EMAIL_RETRY_MS) throw new Error("the clips ready email was refused");
+  const r = await sendEmail(env, { kind: "clips_ready", to, subject, html, text, refId: dumpId, sendNow: true });
+  if (!r.ok && readyAt && Date.now() - Date.parse(readyAt) < READY_EMAIL_RETRY_MS) throw new Error("the ready email was refused");
 }
 
 /** The hourly lane: cuts whose follow-on did not finish after the callback (a cut-off or a failed step). */

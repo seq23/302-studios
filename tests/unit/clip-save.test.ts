@@ -8,7 +8,8 @@ import { completeParts } from "@worker/routes/uploads";
 import { hmacHex } from "@worker/lib/crypto";
 import { signedRequestLine } from "@worker/lib/jobStorage";
 import { plainFailure } from "@worker/jobs/cut";
-import { photoPackJob } from "@worker/jobs/photopack";
+import { packFailure, photoPackJob } from "@worker/jobs/photopack";
+import { REAPED_ERROR } from "@worker/lib/reapedError";
 import { S3Files, StudioFiles } from "@worker/services/s3files";
 import { JOB_WHOLE_SAVE_MAX } from "@shared/constants";
 import type { Env } from "@worker/env";
@@ -202,6 +203,18 @@ describe("what the owner reads when storage refuses", () => {
     await photoPackJob.onFailure(env, "job_p", "pck_1", "SaveFailed at common.py:700");
     const row = await db.DB.prepare("SELECT status, error FROM photo_packs WHERE id = 'pck_1'").first<{ status: string; error: string }>();
     expect(row?.status).toBe("failed");
-    expect(row?.error).toMatch(/Your photos were made, but storage would not accept/);
+    expect(row?.error).toMatch(/Storage would not accept the finished files/);
+  });
+
+  it("never shows a photo pack owner the runner's error name or line number", () => {
+    for (const raw of ["WorkerUnreachable at common.py:662", "DownloadFailed at common.py:90", "RuntimeError at photopack.py:81", "Error: a photo pack file is not in storage"]) {
+      const line = packFailure(raw);
+      expect(line).not.toMatch(/\.py|WorkerUnreachable|DownloadFailed|Error/);
+      expect(line).toMatch(/Your photos are safe/);
+    }
+    expect(packFailure("WorkerUnreachable at common.py:662")).toMatch(/server didn't answer/);
+    expect(packFailure("DownloadFailed at common.py:90")).toMatch(/couldn't open your photos/);
+    // A line already written for her is not replaced.
+    expect(packFailure(REAPED_ERROR)).toBe(REAPED_ERROR);
   });
 });

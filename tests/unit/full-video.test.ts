@@ -30,7 +30,7 @@ import {
 import { fillWeek } from "@worker/domain/sync";
 import { postMetadata, fakePostMetadata, resetFakeBuffer } from "@worker/services/buffer";
 import { fullVideoJob, fullClipId, fullVideoKey } from "@worker/jobs/fullvideo";
-import { cutJob } from "@worker/jobs/cut";
+import { cutJob, finishPendingCuts } from "@worker/jobs/cut";
 import { startDumpCut } from "@worker/lib/editorJobs";
 import { jobStorageScope } from "@worker/lib/jobStorage";
 import { fullVideoCards, fullVideoRetention } from "@worker/lib/fullVideo";
@@ -399,5 +399,62 @@ describe("Calendar → Buffer → posted → Finish in YouTube Studio → the fi
     db.raw.prepare("UPDATE clips SET created_at = ? WHERE id = ?").run(new Date(Date.now() - 15 * 86400_000).toISOString(), cid);
     expect(await fullVideoRetention(env)).toEqual({ deleted: 1 });
     expect(one<{ status: string }>("SELECT status FROM clips WHERE id = ?", cid).status).toBe("deleted");
+  });
+});
+
+describe("the video ready email", () => {
+  /** A finished full video on a studio whose sender refuses until told otherwise. */
+  async function finished() {
+    const id = await dumpWith(1);
+    await call("POST", `/api/dumps/${id}/dump`);
+    const job = jobsOf(id).find((j) => j.type === "fullvideo")!;
+    const result = await fullVideoJob.fakeRun!(env, job.id, id, {});
+    const mail = { refuse: true };
+    env.FAKE_SERVICES = "";
+    env.STUDIO_EMAIL_ADDRESS = "studio@example.com";
+    env.EMAIL = { send: async () => { if (mail.refuse) throw new Error("refused"); return {}; } } as never;
+    await fullVideoJob.applyResult(env, job.id, id, result);
+    return { id, mail, again: () => fullVideoJob.applyResult(env, job.id, id, result) };
+  }
+  const accepted = (id: string) => all<{ subject: string }>("SELECT subject FROM emails_sent WHERE kind = 'clips_ready' AND ref_id = ? AND provider_id IS NOT NULL", id).map((m) => m.subject);
+  const later = () => new Date(Date.now() + 3_600_000);
+
+  it("is tried again after a refusal, with the video's own words, and never goes twice", async () => {
+    const { id, mail } = await finished();
+    expect(one<{ status: string }>("SELECT status FROM dumps WHERE id = ?", id).status).toBe("ready");
+    expect(accepted(id)).toEqual([]);
+    mail.refuse = false;
+    expect(await finishPendingCuts(env, later())).toBe(1);
+    expect(accepted(id)).toEqual(["Your YouTube video is ready to review"]);
+    expect(await finishPendingCuts(env, later())).toBe(0);
+    expect(accepted(id)).toHaveLength(1);
+  });
+
+  it("one refused address never costs the other its email, nor sends it twice", async () => {
+    await setSetting(env.DB, "notify_emails", ["bad@example.com", "good@example.com"]);
+    const { id, mail } = await finished();
+    const sent: string[] = [];
+    env.EMAIL = { send: async (m: { to: string }) => { if (m.to === "bad@example.com") throw new Error("refused"); sent.push(m.to); return {}; } } as never;
+    mail.refuse = false;
+    for (let i = 0; i < 3; i++) await finishPendingCuts(env, later());
+    expect(sent).toEqual(["good@example.com"]);
+    expect(one<{ n: number }>("SELECT follow_on_pending AS n FROM dumps WHERE id = ?", id).n).toBe(2);
+  });
+
+  it("the same result delivered twice keeps the video ready and sends one email", async () => {
+    const { id, mail, again } = await finished();
+    mail.refuse = false;
+    await again();
+    await again();
+    expect(one<{ status: string }>("SELECT status FROM dumps WHERE id = ?", id).status).toBe("ready");
+    expect(accepted(id)).toHaveLength(1);
+  });
+
+  it("is not sent once the video was already reviewed", async () => {
+    const { id, mail } = await finished();
+    db.raw.prepare("UPDATE clips SET status = 'approved' WHERE dump_id = ?").run(id);
+    mail.refuse = false;
+    expect(await finishPendingCuts(env, later())).toBe(1);
+    expect(accepted(id)).toEqual([]);
   });
 });

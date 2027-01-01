@@ -24,6 +24,7 @@ import { unb64 } from "../lib/crypto";
 import { log } from "../lib/log";
 import { contentRules, finishPack, packOutPrefix, type MadeItem } from "../lib/photoPosts";
 import { FAKE_JPG_B64, FAKE_MP4_B64 } from "./cut";
+import { REAPED_ERROR } from "../lib/reapedError";
 import type { ItemKind } from "@shared/photoPosts";
 
 interface PhotoRow {
@@ -117,6 +118,17 @@ export function parsePackResult(result: unknown, packId: string): { items: MadeI
   return { items, privacy, detail: { faces: Number(r.privacy?.faces) || 0, numbers: Number(r.privacy?.numbers) || 0 }, motion: r.motion === "realistic" ? "realistic" : "slow-zoom", flyer: r.flyer === true };
 }
 
+/** What the owner reads on the red card. The runner's error name and line number stay in the job's own record. */
+export function packFailure(safeError: string): string {
+  // Already written for her (worker/crons/reapJobs.ts).
+  if (safeError === REAPED_ERROR) return safeError;
+  const e = safeError.toLowerCase();
+  if (e.includes("savefailed")) return "Storage would not accept the finished files. Your photos are safe. Check Settings, then Storage, and tell your helper before you try again.";
+  if (e.includes("workerunreachable") || e.includes("uploadfailed")) return "Our server didn't answer in time while saving your posts. Your photos are safe. Try again in a few minutes.";
+  if (e.includes("downloadfailed")) return "Storage didn't answer in time, so we couldn't open your photos. Your photos are safe. Try again in a few minutes.";
+  return "Making your posts stopped partway. Your photos are safe. Try again; if it happens twice, tell your helper.";
+}
+
 export const photoPackJob: JobHandler = {
   buildSpec: (env, jobId, refId) => buildPackSpec(env, jobId, refId ?? ""),
   async applyResult(env, _jobId, refId, result) {
@@ -127,7 +139,7 @@ export const photoPackJob: JobHandler = {
     log.info("photos.made", { pieces: p.items.length, privacy: p.privacy, motion: p.motion });
   },
   async onFailure(env, _jobId, refId, safeError) {
-    await env.DB.prepare("UPDATE photo_packs SET status = 'failed', error = ? WHERE id = ?").bind(/savefailed/i.test(safeError) ? "Your photos were made, but storage would not accept the finished files. Your photos are safe. Check Settings, then Storage, and tell your helper before you try again." : `The photo maker stopped: ${safeError}`.slice(0, 300), refId).run();
+    await env.DB.prepare("UPDATE photo_packs SET status = 'failed', error = ? WHERE id = ?").bind(packFailure(safeError), refId).run();
   },
   async fakeRun(env, _jobId, refId) {
     const packId = refId ?? "";
