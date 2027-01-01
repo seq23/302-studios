@@ -116,12 +116,14 @@ function Hold({ dumpId, hold, onDone }: { dumpId: string; hold: WorkHold | null;
   };
   return (
     <Notice tone={hold.kind === "failed" ? "warn" : "info"}>
-      <p data-hold={hold.kind}>{hold.message}</p>
-      {hold.kind === "waiting" ? null : (
-        <button type="button" className="btn primary" disabled={busy} onClick={tap}>
-          {hold.kind === "unsent" ? "Make my posts" : "Try again"}
-        </button>
-      )}
+      <div className="grow">
+        <p data-hold={hold.kind}>{hold.message}</p>
+        {hold.kind === "waiting" ? null : (
+          <button type="button" className="btn primary" disabled={busy} onClick={tap}>
+            {hold.kind === "unsent" ? "Make my posts" : "Try again"}
+          </button>
+        )}
+      </div>
     </Notice>
   );
 }
