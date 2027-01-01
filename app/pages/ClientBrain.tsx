@@ -275,7 +275,7 @@ export function ClientBrain() {
                     </button>
                   )}
                   <button className="btn quiet" aria-expanded={showVersions} onClick={() => setShowVersions((v) => !v)}>
-                    Versions (<span className="nums">{data.versions.length}</span>)
+                    <span className="nums">Versions ({data.versions.length})</span>
                   </button>
                 </div>
 
