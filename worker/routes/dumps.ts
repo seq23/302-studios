@@ -388,14 +388,21 @@ export async function sendIdleDumps(env: Env, now = new Date()): Promise<{ check
   }
   const stalledAt = new Date(now.getTime() - STALLED_UPLOAD_HOURS * 3600_000).toISOString();
   const stalled = (await env.DB.prepare("SELECT COUNT(*) AS n FROM assets a JOIN dumps d ON d.id = a.dump_id WHERE a.upload_status = 'uploading' AND d.status = 'uploading' AND a.created_at < ?").bind(stalledAt).first<{ n: number }>())?.n ?? 0;
+  // A finished upload that is still held an hour later is never a green light: Work says why.
+  const heldAt = new Date(now.getTime() - 3600_000).toISOString();
+  const held = (await env.DB.prepare("SELECT COUNT(*) AS n FROM dumps WHERE status = 'uploading' AND waiting_setup_at IS NOT NULL AND waiting_setup_at < ? AND archived_at IS NULL").bind(heldAt).first<{ n: number }>())?.n ?? 0;
   await setHealth(
     env.DB,
     "Uploads",
-    stalled ? "yellow" : "green",
-    stalled ? `${stalled} ${stalled === 1 ? "video stopped" : "videos stopped"} uploading more than a day ago. Open Add to send it again or remove it.` : "Every finished upload was sent",
-    stalled ? "dump-new-footage" : null,
+    stalled || held ? "yellow" : "green",
+    held
+      ? `${held} finished ${held === 1 ? "upload has" : "uploads have"} not started. Open Work to see why.`
+      : stalled
+        ? `${stalled} ${stalled === 1 ? "video stopped" : "videos stopped"} uploading more than a day ago. Open Add to send it again or remove it.`
+        : "Every finished upload was sent",
+    held ? "niche-brief" : stalled ? "dump-new-footage" : null,
   );
-  log.info("OUTPUT", { job: "idle_dumps", checked: results.length, sent, stalled });
+  log.info("OUTPUT", { job: "idle_dumps", checked: results.length, sent, stalled, held });
   return { checked: results.length, sent, stalled };
 }
 

@@ -8,6 +8,7 @@ import { sqliteD1 } from "./sqlite-d1";
 import { memoryR2 } from "./r2-memory";
 import { ownerCookie } from "./owner-session";
 import { clips as clipsRoute } from "@worker/routes/clips";
+import { work as workRoute } from "@worker/routes/work";
 import { dumps as dumpsRoute } from "@worker/routes/dumps";
 import { settings as settingsRoute } from "@worker/routes/settings";
 import { uploads as uploadsRoute } from "@worker/routes/uploads";
@@ -50,6 +51,7 @@ export async function harness(extra: Partial<Env> = {}, opts: { brief?: boolean 
     await next();
   });
   app.route("/api/clips", clipsRoute);
+  app.route("/api/work", workRoute);
   app.route("/api/dumps", dumpsRoute);
   app.route("/api/settings", settingsRoute);
   app.route("/api/uploads", uploadsRoute);

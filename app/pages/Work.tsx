@@ -10,7 +10,7 @@ import { Link, useParams } from "react-router-dom";
 import { get, post } from "../lib/api";
 import { plural } from "../lib/format";
 import { Empty, HelpButton, Modal, Notice, PageHead, Skeleton, useLoad, useToast } from "../components/ui";
-import type { WorkStage } from "@shared/work";
+import type { WorkHold, WorkStage } from "@shared/work";
 import { MAX_REASON_CHARS } from "@shared/feedback";
 import "../styles/lanes.css";
 
@@ -22,6 +22,7 @@ interface WorkDump {
   clips_made: number;
   fraction: number;
   stages: WorkStage[];
+  hold: WorkHold | null;
 }
 
 interface WorkClip {
@@ -95,9 +96,39 @@ function StageMeters({ stages }: { stages: WorkStage[] }) {
   );
 }
 
+/** A finished upload that has not started: why, and the one tap that moves it. */
+function Hold({ dumpId, hold, onDone }: { dumpId: string; hold: WorkHold | null; onDone: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!hold) return null;
+  const tap = async () => {
+    setBusy(true);
+    try {
+      if (hold.kind === "unsent") await post(`/api/dumps/${dumpId}/dump`);
+      else await post("/api/setup/brief/retry");
+      toast.ok(hold.kind === "unsent" ? "Got it. Watch each step here." : "Trying again now.");
+    } catch (e) {
+      toast.bad(e, "That didn’t work. Try again.");
+    } finally {
+      setBusy(false);
+      onDone();
+    }
+  };
+  return (
+    <Notice tone={hold.kind === "failed" ? "warn" : "info"}>
+      <p data-hold={hold.kind}>{hold.message}</p>
+      {hold.kind === "waiting" ? null : (
+        <button type="button" className="btn primary" disabled={busy} onClick={tap}>
+          {hold.kind === "unsent" ? "Make my posts" : "Try again"}
+        </button>
+      )}
+    </Notice>
+  );
+}
+
 function WorkList() {
   const list = useLoad(() => get<{ dumps: WorkDump[] }>("/api/work"));
-  usePoll(!!list.data?.dumps.some((d) => busyStage(d.stages)), list.reload);
+  usePoll(!!list.data?.dumps.some((d) => busyStage(d.stages) || d.hold?.kind === "waiting"), list.reload);
   return (
     <div className="page work">
       <PageHead eyebrow="Work" title="What the studio is making" lede="Every upload, each step as it happens, and every clip with the reasons behind it.">
@@ -120,6 +151,7 @@ function WorkList() {
                   {d.clips_made ? plural(d.clips_made, "clip") : "No clips yet"} · {Math.round(d.fraction * 100)}% done
                 </span>
               </Link>
+              <Hold dumpId={d.id} hold={d.hold} onDone={list.reload} />
               <StageMeters stages={d.stages} />
             </li>
           ))}
@@ -137,7 +169,7 @@ function WorkOne({ id }: { id: string }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [trimming, setTrimming] = useState<WorkClip | null>(null);
   const [busy, setBusy] = useState(false);
-  usePoll(!!one.data && (busyStage(one.data.dump.stages) || one.data.clips.some((c) => c.working)), one.reload);
+  usePoll(!!one.data && (busyStage(one.data.dump.stages) || one.data.dump.hold?.kind === "waiting" || one.data.clips.some((c) => c.working)), one.reload);
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -199,6 +231,7 @@ function WorkOne({ id }: { id: string }) {
       <PageHead crumb={<Link to="/work">Work</Link>} eyebrow="One upload" title={d.dump.notes || new Date(d.dump.created_at).toLocaleString()} lede={`${plural(d.clips.length, "clip")} made, ${plural(d.passed_over.length, "clip")} under your bar or turned down.`}>
         <HelpButton guide="review-and-approve-clips" />
       </PageHead>
+      <Hold dumpId={d.dump.id} hold={d.dump.hold} onDone={one.reload} />
       <StageMeters stages={d.dump.stages} />
       {decided.length ? (
         <p className="work-decided" data-decided-by>

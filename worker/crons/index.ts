@@ -24,6 +24,7 @@ import { photoPostsTick, photoStopLights } from "../lib/photoPosts";
 import { wordsPass } from "../lib/wordsPass";
 import { finishPendingCuts, retryWaitingCuts } from "../jobs/cut";
 import { ensureFirstResearch } from "../lib/setupWait";
+import { retryHeldBrief } from "../lib/nicheBrief";
 import { sendIdleDumps, sendWaitingDumps } from "../routes/dumps";
 import { autoRedoSweep } from "../lib/autoRedo";
 import { redoBadVoiceOvers } from "../lib/autoVoice";
@@ -76,6 +77,8 @@ export async function runCron(env: Env, cron: string): Promise<void> {
       // the way gets one, a brief just written is put to use, and any upload still waiting goes
       // (each at most once). A brief that replaced an earlier one is told to her once.
       await ensureFirstResearch(env);
+      // A failed niche brief that holds a finished upload is tried again by itself (worker/lib/nicheBrief.ts).
+      await retryHeldBrief(env).catch(() => log.warn("cron.brief_retry_failed"));
       await sendWaitingDumps(env, null);
       // A dump whose files all finished uploading is sent even if the button was never tapped; a stalled upload is flagged.
       await sendIdleDumps(env).catch(() => log.warn("cron.idle_dumps_failed"));

@@ -11,7 +11,9 @@ import { log } from "../lib/log";
 import { newId, nowIso } from "../lib/ids";
 import { cleanReason, cleanThumb } from "@shared/feedback";
 import { upgradesFor } from "../lib/upgrades";
-import { workFraction, workStages, type WorkInput, type WorkStage } from "@shared/work";
+import { workFraction, workStages, type WorkHold, type WorkInput, type WorkStage } from "@shared/work";
+import { briefState, type BriefState } from "../lib/nicheBrief";
+import { WAITING_LINE } from "./dumps";
 import { clipCode } from "@shared/clipNumber";
 
 export const work = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -37,9 +39,10 @@ interface DumpWorkDb {
   words_pending: number;
   under_bar: number;
   held_by_check: number;
+  waiting_setup_at: string | null;
 }
 
-const DUMP_WORK_SQL = `SELECT d.id, d.door, d.notes, d.status, d.error_summary, d.clips_made, d.created_at, d.ready_at, d.tried,
+const DUMP_WORK_SQL = `SELECT d.id, d.door, d.notes, d.status, d.error_summary, d.clips_made, d.created_at, d.ready_at, d.tried, d.waiting_setup_at,
   (SELECT COUNT(*) FROM assets a WHERE a.dump_id = d.id AND a.upload_status != 'aborted') AS files,
   (SELECT COUNT(*) FROM assets a WHERE a.dump_id = d.id AND a.upload_status = 'uploaded') AS files_uploaded,
   (SELECT j.progress FROM jobs j WHERE j.ref_id = d.id AND j.type = 'cut' ORDER BY j.created_at DESC LIMIT 1) AS progress,
@@ -56,17 +59,28 @@ export interface WorkDump {
   clips_made: number;
   fraction: number;
   stages: WorkStage[];
+  hold: WorkHold | null;
 }
 
-function dumpView(r: DumpWorkDb): WorkDump {
+/** Why a finished upload has not started, in plain words. Null = it is moving, or still uploading. */
+function holdFor(r: DumpWorkDb, brief: BriefState): WorkHold | null {
+  if (r.status !== "uploading" || !r.files || r.files_uploaded < r.files) return null;
+  const later = brief.state === "failed" ? "" : " If you leave it, it starts by itself after about 6 hours.";
+  if (!r.waiting_setup_at) return { kind: "unsent", message: `Your upload is saved but has not started. Tap Make my posts.${later}` };
+  if (brief.state === "failed") return { kind: "failed", message: `Your upload is saved but has not started. ${brief.error} The studio also tries again by itself.` };
+  return { kind: "waiting", message: WAITING_LINE };
+}
+
+function dumpView(r: DumpWorkDb, brief: BriefState): WorkDump {
   const stages = workStages({ ...r, progress: parseJson(r.progress, null) });
-  return { id: r.id, created_at: r.created_at, notes: r.notes, status: r.status, clips_made: r.clips_made, fraction: workFraction(stages), stages };
+  return { id: r.id, created_at: r.created_at, notes: r.notes, status: r.status, clips_made: r.clips_made, fraction: workFraction(stages), stages, hold: holdFor(r, brief) };
 }
 
 /** The 12 newest uploads that are not archived, each with its stages. */
 work.get("/", async (c) => {
   const { results } = await c.env.DB.prepare(`${DUMP_WORK_SQL} WHERE d.archived_at IS NULL ORDER BY d.created_at DESC LIMIT 12`).all<DumpWorkDb>();
-  return c.json({ dumps: results.map(dumpView) });
+  const brief = await briefState(c.env);
+  return c.json({ dumps: results.map((r) => dumpView(r, brief)) });
 });
 
 interface ClipWorkDb {
@@ -197,7 +211,7 @@ work.get("/:id", async (c) => {
   const calls = Object.fromEntries(Object.entries(detail.calls ?? {}).filter(([, v]) => typeof v === "number").map(([k, v]) => [k, v as number]));
   const clips = results.map(clipView);
   return c.json({
-    dump: dumpView(dump),
+    dump: dumpView(dump, await briefState(c.env)),
     decided_by: { engine, calls },
     clips: clips.filter((x) => !x.under_bar && x.status !== "rejected"),
     passed_over: clips.filter((x) => x.under_bar || x.status === "rejected"),

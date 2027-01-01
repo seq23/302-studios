@@ -349,6 +349,9 @@ def json_object_in(text: str) -> bool:
 #           tried first from then on.
 #   read:   Firecrawl (if connected) -> Jina reader r.jina.ai (keyless, ~20 requests a minute)
 #           -> a plain fetch with the tags stripped.
+#   youtube: yt-dlp's search (1 Jan 2027). By 26 Dec every engine above answered nothing from
+#           GitHub's runners, so a new studio's niche brief failed and held its first videos.
+#           yt-dlp answers from a runner with each video's channel, handle, title and views.
 # A Firecrawl 401/402 (bad key / out of credits) falls through to the free path and is counted,
 # so the job can tell the Worker to show the light instead of failing. The validator
 # `web-research-optional` keeps every job on this class and refuses a Firecrawl-only path.
@@ -454,6 +457,30 @@ def strip_tags(html: str) -> str:
     return text.strip()[:60_000] + "\n" + "\n".join(links[:300])
 
 
+def youtube_search(query: str, limit: int = 8) -> list[dict[str, str]] | None:
+    """yt-dlp's search: no key, no account, metadata only (nothing is downloaded). None = not reached."""
+    cmd = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-plugin-dirs", "--no-warnings", "--flat-playlist", "--skip-download", "-J", f"ytsearch{int(limit)}:{query[:200]}"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
+        entries = json.loads(r.stdout)["entries"] if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return None
+    if entries is None:
+        return None
+    out: list[dict[str, str]] = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        url = str(e.get("uploader_url") or e.get("channel_url") or "")
+        channel = str(e.get("channel") or e.get("uploader") or "")
+        if not url.startswith("https://www.youtube.com/") or not channel:
+            continue
+        views = e.get("view_count")
+        seen = f"{views} views. " if isinstance(views, int) else ""
+        out.append({"url": url, "title": f"{channel}: {e.get('title') or ''}"[:200], "description": f"{seen}{e.get('description') or ''}"[:400]})
+    return out[:limit]
+
+
 class Web:
     """search(query) -> [{url, title, description}]; read(url) -> page text + its links."""
 
@@ -534,6 +561,16 @@ class Web:
                 self.blocked.add(engine)
             log("web.search_empty", engine=engine, status=status)
         return []
+
+    def youtube(self, query: str, limit: int = 8) -> list[dict[str, str]]:
+        """Videos YouTube's own search shows, each with its channel's link, as search rows. [] when
+        the search cannot be reached (counted in `blocked`), never a made-up row."""
+        rows = youtube_search(query, limit)
+        if rows is None:
+            self.blocked.add("youtube")
+            return []
+        self.used["youtube"] = self.used.get("youtube", 0) + 1
+        return rows
 
     def read(self, url: str) -> str:
         fc = self._firecrawl("/scrape", {"url": url, "formats": ["markdown", "links"], "onlyMainContent": False})
