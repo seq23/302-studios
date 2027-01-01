@@ -11,7 +11,7 @@ import { Card, Notice, useToast } from "./ui";
 
 export interface AccountsResult {
   connected: number;
-  read: { platform: Platform; handle: string; items: number }[];
+  read: { platform: Platform; handle: string; items: number; note?: string }[];
   notRead: { platform: Platform; handle: string; why: string }[];
   suggestions: Partial<Record<BrandProfileKey, string>> | null;
 }
@@ -19,6 +19,14 @@ export interface AccountsResult {
 /** The parts with nothing in the profile and nothing suggested: hers to fill in. */
 export function gapsAfter(sections: BrandProfileSections | null, suggestions: AccountsResult["suggestions"]): string[] {
   return BRAND_PROFILE_SECTIONS.filter((s) => s.key !== "video_feel" && !sections?.[s.key]?.trim() && !suggestions?.[s.key]).map((s) => s.label);
+}
+
+const oneSpace = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** The line over a suggestion: what pressing the button will do, or has done. */
+export function cardMeta(done: boolean, now: string): string {
+  if (done) return "Added to your profile.";
+  return now ? "Suggested from your accounts. Yours stays and this goes under it." : "Suggested from your accounts. This part is empty now.";
 }
 
 interface Props {
@@ -62,7 +70,10 @@ export function FromAccounts({ sections, locked, dirty, reload, initial = null }
     }
   }
 
-  const found = BRAND_PROFILE_SECTIONS.filter((s) => result?.suggestions?.[s.key]);
+  const suggested = BRAND_PROFILE_SECTIONS.filter((s) => result?.suggestions?.[s.key]);
+  // Not offered again once the profile already says it, word for word; checked here, so the profile
+  // is never sent to the model. One added just now stays on screen as added.
+  const found = suggested.filter((s) => added.includes(s.key) || !oneSpace(sections?.[s.key] ?? "").includes(oneSpace(result!.suggestions![s.key]!)));
   const gaps = result?.read.length ? gapsAfter(sections, result.suggestions) : [];
 
   return (
@@ -92,6 +103,7 @@ export function FromAccounts({ sections, locked, dirty, reload, initial = null }
                     {PLATFORM_LABEL[a.platform]} · {a.handle}
                   </div>
                   <div className="meta">Read {plural(a.items, "post or line", "posts and lines")}</div>
+                  {a.note ? <div className="meta">{a.note}</div> : null}
                 </div>
                 <span className="pill ok">Read</span>
               </div>
@@ -124,7 +136,7 @@ export function FromAccounts({ sections, locked, dirty, reload, initial = null }
         return (
           <Card key={s.key} className="flat">
             <h3>{s.label}</h3>
-            <p className="meta">{now ? "Suggested from your accounts. Yours stays and this goes under it." : "Suggested from your accounts. This part is empty now."}</p>
+            <p className="meta">{cardMeta(done, now)}</p>
             <p className="brain-suggestion">{text}</p>
             <button className="btn quiet block" disabled={locked || dirty || done || busy !== null} onClick={() => add(s.key, text)}>
               {done ? "Added" : now ? "Add under mine" : "Add this"}
@@ -133,7 +145,7 @@ export function FromAccounts({ sections, locked, dirty, reload, initial = null }
         );
       })}
 
-      {result?.read.length && !found.length ? <p className="soft">Your accounts did not say enough to suggest anything. Fill in the parts below yourself.</p> : null}
+      {result?.read.length && !found.length ? <p className="soft">{suggested.length ? "Everything we suggested is already in your profile." : "Your accounts did not say enough to suggest anything. Fill in the parts below yourself."}</p> : null}
       {gaps.length ? <p className="soft">Still empty, yours to fill in: {gaps.join(", ")}.</p> : null}
     </section>
   );

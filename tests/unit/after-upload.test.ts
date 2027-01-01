@@ -15,7 +15,7 @@ vi.mock("../../app/components/ui", () => {
     useToast: () => ({ ok: () => {}, bad: () => {} }),
     Card: through,
     Notice: through,
-    PageHead: () => null,
+    PageHead: ({ lede }: { lede?: unknown }) => lede ?? null,
     Empty: () => null,
     HelpButton: () => null,
     Modal: () => null,
@@ -30,7 +30,7 @@ vi.mock("../../app/components/LooksLikeLine", () => ({ LooksLikeLine: () => null
 // @ts-expect-error a .tsx page, imported by a test only to render it
 const { Dump } = await import("../../app/pages/Dump");
 // @ts-expect-error a .tsx page, imported by a test only to render it
-const { Work, stillMoving } = await import("../../app/pages/Work");
+const { Work, stillMoving, pollEvery } = await import("../../app/pages/Work");
 
 const render = (path: string) =>
   renderToString(
@@ -120,6 +120,25 @@ describe("the send tap and the open page (review of #104)", () => {
     expect(stillMoving({ status: "cutting", stages: [], hold: null })).toBe(true);
     expect(stillMoving({ status: "queued", stages: [], hold: null })).toBe(true);
     expect(stillMoving({ status: "ready", stages: [], hold: null })).toBe(false);
+  });
+
+  it("asks every 5 seconds while something is being made, once a minute while all that is left is held, then stops", () => {
+    const d = (status: string, held = false) => ({ status, stages: [], hold: held ? { kind: "waiting", message: "" } : null });
+    expect(pollEvery([d("uploading", true)])).toBe(60_000);
+    expect(pollEvery([d("uploading", true), d("cutting")])).toBe(5000);
+    expect(pollEvery([d("ready")], true)).toBe(5000); // a clip is being re-made
+    expect(pollEvery([d("ready")])).toBeNull();
+    expect(pollEvery([])).toBeNull();
+  });
+
+  it("an upload with no clips yet does not open with two zeros", () => {
+    const dump = { id: "dmp_1", created_at: "2026-12-30T21:00:00Z", notes: "", status: "uploading", clips_made: 0, fraction: 0.25, stages: [], hold: null, waiting_note: null };
+    const page = (passed: unknown[]) => {
+      view.data = { dump, clips: [], passed_over: passed, left_out: "", decided_by: { engine: {}, calls: {} } };
+      return render("/work/dmp_1");
+    };
+    expect(page([])).not.toContain("under your bar or turned down");
+    expect(page([{ id: "c1", reason: "x", title: "t", source: [], score_reasons: [] }])).toContain("1 clip under your bar or turned down");
   });
 
   it("a saved-and-waiting reply is a normal note; a real problem stays red", async () => {

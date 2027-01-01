@@ -178,7 +178,7 @@ class FakeYouTube implements YouTubePublicClient {
 export async function readYouTubeFeed(env: Env, channelId: string): Promise<string[] | null> {
   if (fakeServices(env)) return channelId.includes("missing") ? null : channelId.includes("empty") ? [] : FAKE_TITLES.slice(0, 3);
   try {
-    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`);
+    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return null;
     return parseYouTubeFeed(await res.text());
   } catch {
