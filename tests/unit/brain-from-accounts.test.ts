@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+// @ts-expect-error a .tsx component, imported by a test only to render it
 import { FromAccounts, type AccountsResult } from "../../app/components/FromAccounts";
 import { accountUserPrompt, parseSuggestions } from "@worker/lib/accountRead";
 import { saveConnection } from "@worker/lib/connections";
