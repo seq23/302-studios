@@ -71,7 +71,7 @@ test("brain → research: nothing is held; the studio uses the brief by itself a
   await page.getByRole("button", { name: /Draft my profile|Redraft profile from all docs/ }).click();
   await expect(page.locator(".toast").filter({ hasText: "New draft ready." })).toBeVisible();
   await expect(page.getByText(/· v\d+ · drafted/)).toBeVisible();
-  await expect(page.getByLabel("Who she is")).toHaveValue(/Sample Creator makes short, practical videos/);
+  await expect(page.getByLabel("Who you are")).toHaveValue(/Sample Creator makes short, practical videos/);
   const ctas = page.getByLabel("Calls to action");
   await ctas.fill(`${await ctas.inputValue()}\n• "Save the date for the fall gala."`);
   await page.getByRole("button", { name: "Save changes" }).click();

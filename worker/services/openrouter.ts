@@ -178,12 +178,13 @@ class RealLlm implements LlmClient {
   }
 }
 
-export async function getLlm(env: Env, keyOverride?: string): Promise<LlmClient> {
+/** `freeOnly`: nothing that bills anyone (no own paid provider, no platform paid pick); the free chain and the backup key stay. */
+export async function getLlm(env: Env, keyOverride?: string, opts: { freeOnly?: boolean } = {}): Promise<LlmClient> {
   const key = keyOverride ?? (await getConnectionSecret(env, "openrouter"));
   if (fakeServices(env) || !key) return new FakeLlm(key);
   // A key passed in (a check of one key) is asked alone; otherwise a host-first studio's own key backs up the host's.
   // A key passed in is a check of that one key: no own provider, no paid model.
-  const own = keyOverride ? null : await getOwnAi(env);
-  const paid = !keyOverride && isPlatformKey(env, key) ? PAID_PINNED.words : null;
+  const own = keyOverride || opts.freeOnly ? null : await getOwnAi(env);
+  const paid = !keyOverride && !opts.freeOnly && isPlatformKey(env, key) ? PAID_PINNED.words : null;
   return new RealLlm(key, env.PUBLIC_BASE_URL, keyOverride ? null : await getOpenRouterFallback(env), workerModels(env), paid, own ? { ai: own, env } : null);
 }

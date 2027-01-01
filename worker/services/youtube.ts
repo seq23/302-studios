@@ -171,6 +171,32 @@ class FakeYouTube implements YouTubePublicClient {
   }
 }
 
+/**
+ * The titles and descriptions of a channel's newest videos, from YouTube's own public Atom feed (no
+ * key, no quota). Null when YouTube would not show it; an empty list is a channel with no videos.
+ */
+export async function readYouTubeFeed(env: Env, channelId: string): Promise<string[] | null> {
+  if (fakeServices(env)) return channelId.includes("missing") ? null : channelId.includes("empty") ? [] : FAKE_TITLES.slice(0, 3);
+  try {
+    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`);
+    if (!res.ok) return null;
+    return parseYouTubeFeed(await res.text());
+  } catch {
+    return null;
+  }
+}
+
+/** Each <entry>'s title and description; null when the page is not a feed at all. */
+export function parseYouTubeFeed(xml: string): string[] | null {
+  if (!/<feed[\s>]/.test(xml)) return null;
+  const decode = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => {
+    const title = m[1]!.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "";
+    const about = m[1]!.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1] ?? "";
+    return decode([title, about.slice(0, 600)].filter(Boolean).join("\n")).trim();
+  }).filter(Boolean);
+}
+
 /** The public-numbers client, or null when there is no key (the Stats screen names that stop). */
 export function getYouTubePublic(env: Env): YouTubePublicClient | null {
   if (fakeServices(env)) return new FakeYouTube(env.YOUTUBE_API_KEY ?? "fake-key", env.DEMO_MODE === "1" ? NOVA_CHANNEL : FAKE_CHANNEL);

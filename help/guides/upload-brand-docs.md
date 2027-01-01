@@ -6,7 +6,11 @@ last_checked: 2026-09-26
 keywords: brand, profile, documents, client brain, pdf, who i am
 ---
 
-Client Brain learns who you are from your documents and writes your Brand Profile. Everything the dashboard writes uses it.
+Client Brain writes your Brand Profile, and everything the dashboard writes uses it. There are two ways in.
+
+**From your accounts:** on Client Brain, tap **Read my accounts**. It reads the accounts you connected in Buffer (what you posted through Buffer, your YouTube video titles and descriptions, your Instagram bio and captions when Instagram shows them) and suggests parts of your profile. Each account says **Read** or **Not read** and why. Tap **Add this** on what sounds like you. Your own words stay, and a locked profile is unlocked first.
+
+**From your documents:** the steps below.
 
 ## Tap Choose docs
 

@@ -22,7 +22,7 @@ export const inviteMail = (to: string, name: string, link: string, tester: { cod
     `302 Digital set it up for you. Your contact is Will at 302 Digital. The studio takes the videos you already have, cuts them into short captioned clips and lines them up for the week. Nothing posts until you say yes.`,
     `Open your studio:\n${link}\nThe link works once and stays good for 14 days. After you open it, you log in with a code we email you. There is no password.`,
     ...(codeLine ? [codeLine] : []),
-    `Have these ready:\n- A free Buffer account (buffer.com) with your Instagram and TikTok added. This is how the posts you approve go out.\n- Your channels: the Instagram, TikTok or YouTube accounts you post on.\n- Optional: your own Claude, OpenAI or Gemini key, if you want the studio's AI work to run on your own account. You pay that company, and you can skip it.`,
+    `Have these ready:\n- A free Buffer account (buffer.com) with your Instagram and TikTok added. This is how the posts you approve go out.\n- Your channels: the Instagram, TikTok or YouTube accounts you post on.\n- Optional: your own Claude, OpenAI or Gemini key, if you want most of the studio's AI work to run on your own account. You pay that company, and you can skip it.`,
     `Questions, or not sure this is for you? Reply to this email. It goes to Will at 302 Digital.`,
     `How we handle your data: ${PRIVACY_URL}\nTerms: ${TERMS_URL}\n302 Studios is run by 302 Digital Advisory LLC.`,
   ].join("\n\n");
@@ -45,7 +45,7 @@ ${codeLine ? `<p style="${p}">${esc(codeLine)}</p>` : ""}
 <ul style="margin:0 0 16px;padding-left:20px;font:16px/1.55 ${FONT};color:${NAVY}">
 <li style="margin:0 0 8px">A free Buffer account (buffer.com) with your Instagram and TikTok added. This is how the posts you approve go out.</li>
 <li style="margin:0 0 8px">Your channels: the Instagram, TikTok or YouTube accounts you post on.</li>
-<li style="margin:0 0 8px">Optional: your own Claude, OpenAI or Gemini key, if you want the studio's AI work to run on your own account. You pay that company, and you can skip it.</li>
+<li style="margin:0 0 8px">Optional: your own Claude, OpenAI or Gemini key, if you want most of the studio's AI work to run on your own account. You pay that company, and you can skip it.</li>
 </ul>
 <p style="${p}">Questions, or not sure this is for you? Reply to this email. It goes to Will at 302 Digital.</p>
 <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #E5E7EB;font:13px/1.6 ${FONT};color:${GRAY}"><a href="${PRIVACY_URL}" style="color:${GRAY}">Privacy</a> &middot; <a href="${TERMS_URL}" style="color:${GRAY}">Terms</a><br>302 Studios is run by 302 Digital Advisory LLC.</p>

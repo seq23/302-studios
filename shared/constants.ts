@@ -152,7 +152,7 @@ export const DEAL_STAGE_LABEL: Record<DealStage, string> = {
 
 /** Brand Profile fixed sections (section 5). */
 export const BRAND_PROFILE_SECTIONS = [
-  { key: "who", label: "Who she is" },
+  { key: "who", label: "Who you are" },
   { key: "audience", label: "Audience" },
   { key: "goals", label: "Goals (90-day and 1-year)" },
   { key: "voice", label: "Voice and tone" },

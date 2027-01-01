@@ -7,7 +7,7 @@ keywords: openai, api key, own ai, captions, writing
 fix: reconnect-openai
 ---
 
-By default 302's AI account writes your captions and research. If you have your own OpenAI account you can paste its API key instead, and your AI work is sent to OpenAI under your account and its terms. This is an API key, not a sign-in: you paste a key, you do not log in with OpenAI. It is optional, and OpenAI bills you for what it uses.
+By default 302's AI account writes your captions and research. If you have your own OpenAI account you can paste its API key instead, and most of your AI work is sent to OpenAI under your account and its terms. Some work doesn't use your key: profile drafts from your accounts or from large documents use free AI models, and research and brand finding stay on OpenRouter. This is an API key, not a sign-in: you paste a key, you do not log in with OpenAI. It is optional, and OpenAI bills you for what it uses.
 
 ## Get a key from OpenAI
 

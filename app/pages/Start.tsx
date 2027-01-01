@@ -86,7 +86,7 @@ export function Start() {
       ) : null}
       {step === 1 ? (
         <>
-          <p>{s.done ? "✓ The studio has your facts and uses them in every post. You can read or change them any time." : `Add a few things about you, like your website or a ${words.priceList}. The studio writes your profile from them and uses it in every post.`}</p>
+          <p>{s.done ? "✓ The studio has your facts and uses them in every post. You can read or change them any time." : `The studio can read the accounts you connected, or you add a few things about you, like your website or a ${words.priceList}. It writes your profile from them and uses it in every post.`}</p>
           <Link to="/brain" className={s.done ? "home-go" : "btn"}>
             {s.done ? "Read or change them ›" : "Add your facts ›"}
           </Link>

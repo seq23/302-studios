@@ -22,7 +22,7 @@ export type InstagramPublicVia = "profile_api" | "profile_page";
 export type InstagramWall = "login_wall" | "rate_limited" | "blocked" | "no_numbers" | "not_found" | "failed";
 
 export type InstagramPublicResult =
-  | { ok: true; via: InstagramPublicVia; followers: number; posts: number; recent: { likes: number; comments: number; views: number | null }[] }
+  | { ok: true; via: InstagramPublicVia; followers: number; posts: number; recent: { likes: number; comments: number; views: number | null }[]; bio?: string; captions?: string[] }
   | { ok: false; why: InstagramWall; status: number | null; api_status?: number | null };
 
 /** "1,417" → 1417, "12.3K" → 12300, "1.2M" → 1200000. */
@@ -59,7 +59,7 @@ async function realRead(handle: string): Promise<InstagramPublicResult> {
     });
     apiStatus = res.status;
     if (res.ok) {
-      const d = (await res.json().catch(() => null)) as { data?: { user?: { edge_followed_by?: { count?: number }; edge_owner_to_timeline_media?: { count?: number; edges?: { node?: { edge_liked_by?: { count?: number }; edge_media_preview_like?: { count?: number }; edge_media_to_comment?: { count?: number }; video_view_count?: number } }[] } } } } | null;
+      const d = (await res.json().catch(() => null)) as { data?: { user?: { biography?: string; edge_followed_by?: { count?: number }; edge_owner_to_timeline_media?: { count?: number; edges?: { node?: { edge_liked_by?: { count?: number }; edge_media_preview_like?: { count?: number }; edge_media_to_comment?: { count?: number }; video_view_count?: number; edge_media_to_caption?: { edges?: { node?: { text?: string } }[] } } }[] } } } } | null;
       const u = d?.data?.user;
       if (u?.edge_followed_by?.count != null) {
         const recent = (u.edge_owner_to_timeline_media?.edges ?? []).map((e) => ({
@@ -67,7 +67,8 @@ async function realRead(handle: string): Promise<InstagramPublicResult> {
           comments: e.node?.edge_media_to_comment?.count ?? 0,
           views: e.node?.video_view_count ?? null,
         }));
-        return { ok: true, via: "profile_api", followers: u.edge_followed_by.count, posts: u.edge_owner_to_timeline_media?.count ?? 0, recent };
+        const captions = (u.edge_owner_to_timeline_media?.edges ?? []).map((e) => e.node?.edge_media_to_caption?.edges?.[0]?.node?.text ?? "").filter(Boolean);
+        return { ok: true, via: "profile_api", followers: u.edge_followed_by.count, posts: u.edge_owner_to_timeline_media?.count ?? 0, recent, bio: u.biography ?? "", captions };
       }
     }
   } catch {
@@ -94,6 +95,7 @@ async function realRead(handle: string): Promise<InstagramPublicResult> {
 async function fakeRead(handle: string): Promise<InstagramPublicResult> {
   if (handle.includes("missing")) return { ok: false, why: "not_found", status: 404 };
   if (handle.includes("public")) return { ok: true, via: "profile_page", followers: 4820, posts: 212, recent: [] };
+  if (handle.includes("bio")) return { ok: true, via: "profile_api", followers: 10, posts: 1, recent: [], bio: "Bio of a sample account", captions: ["A sample caption"] };
   return { ok: false, why: "login_wall", status: 302, api_status: 401 };
 }
 

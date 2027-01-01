@@ -97,3 +97,8 @@
 .past-videos .list-row .btn {
   min-height: 44px;
 }
+
+.brain-suggestion {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
