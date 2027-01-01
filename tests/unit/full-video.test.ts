@@ -42,6 +42,8 @@ import { setSetting } from "@worker/lib/db";
 import { dumps } from "@worker/routes/dumps";
 import { clips as clipsRoute } from "@worker/routes/clips";
 import { media } from "@worker/routes/media";
+import { jobs as jobsRoute } from "@worker/routes/jobs";
+import { hmacHex } from "@worker/lib/crypto";
 import { ownerCookie } from "./helpers/owner-session";
 
 // ---------------------------------------------------------------- the rules
@@ -161,6 +163,7 @@ app.use("*", async (c, next) => {
 app.route("/api/dumps", dumps);
 app.route("/api/clips", clipsRoute);
 app.route("/media", media);
+app.route("/api/jobs", jobsRoute);
 
 let env: Env;
 let db: ReturnType<typeof sqliteD1>;
@@ -477,49 +480,195 @@ describe("the video ready email", () => {
     expect(one<{ status: string }>("SELECT status FROM dumps WHERE id = ?", id).status).toBe("ready");
   });
 
-  it("cut off right after the save: the next delivery removes the upload and starts the edited version, once", async () => {
-    env.UPGRADES = '{"longEdit":true}' as never;
-    const id = await dumpWith(1);
-    await call("POST", `/api/dumps/${id}/dump`);
-    const job = jobsOf(id).find((j) => j.type === "fullvideo")!;
-    const result = await fullVideoJob.fakeRun!(env, job.id, id, {});
-    const upload = `raw/${id}/ast_0`;
-    const del = env.FILES.delete.bind(env.FILES);
-    env.FILES.delete = (async () => { throw new Error("cut off"); }) as never;
-    await expect(fullVideoJob.applyResult(env, job.id, id, result)).rejects.toThrow("cut off");
-    env.FILES.delete = del as never;
-    const edits = () => all<{ id: string }>("SELECT id FROM jobs WHERE type = 'longedit' AND ref_id LIKE ?", `${id}/%`).length;
-    expect(await env.FILES.head(upload)).not.toBeNull();
-    expect(edits()).toBe(0);
-    await fullVideoJob.applyResult(env, job.id, id, result);
-    expect(await env.FILES.head(upload)).toBeNull();
-    const started = edits();
-    expect(started).toBeGreaterThan(0);
-    await fullVideoJob.applyResult(env, job.id, id, result);
-    expect(edits()).toBe(started);
-  });
-
-  it("cut off, then approved before the next delivery: her approved video is left as it is", async () => {
-    env.UPGRADES = '{"longEdit":true}' as never;
-    const id = await dumpWith(1);
-    await call("POST", `/api/dumps/${id}/dump`);
-    const job = jobsOf(id).find((j) => j.type === "fullvideo")!;
-    const result = await fullVideoJob.fakeRun!(env, job.id, id, {});
-    const del = env.FILES.delete.bind(env.FILES);
-    env.FILES.delete = (async () => { throw new Error("cut off"); }) as never;
-    await expect(fullVideoJob.applyResult(env, job.id, id, result)).rejects.toThrow("cut off");
-    env.FILES.delete = del as never;
-    db.raw.prepare("UPDATE clips SET status = 'approved' WHERE dump_id = ?").run(id);
-    await fullVideoJob.applyResult(env, job.id, id, result);
-    expect(all("SELECT id FROM jobs WHERE type = 'longedit' AND ref_id LIKE ?", `${id}/%`)).toHaveLength(0);
-  });
-
   it("is not sent once the video was already reviewed", async () => {
     const { id, mail } = await finished();
     db.raw.prepare("UPDATE clips SET status = 'approved' WHERE dump_id = ?").run(id);
     mail.refuse = false;
     expect(await finishPendingCuts(env, later())).toBe(1);
     expect(accepted(id)).toEqual([]);
+  });
+});
+
+describe("after the save nothing is lost: the upload, the edit and her approval", () => {
+  const SECRET = "job-secret-for-tests";
+  /** The runner's own road: the signed callback. */
+  async function deliver(jobId: string, result: unknown) {
+    const { nonce } = one<{ nonce: string }>("SELECT nonce FROM jobs WHERE id = ?", jobId);
+    const body = JSON.stringify({ ok: true, result });
+    const ts = Math.floor(Date.now() / 1000);
+    const headers = { "x-job-timestamp": String(ts), "x-job-signature": await hmacHex(SECRET, `${ts}.${body}`), "x-job-nonce": nonce };
+    return (await app.request(`${BASE_URL}/api/jobs/${jobId}/callback`, { method: "POST", headers, body }, env)).status;
+  }
+  async function start() {
+    env.JOB_SHARED_SECRET = SECRET;
+    env.UPGRADES = '{"longEdit":true}' as never;
+    const id = await dumpWith(1);
+    await call("POST", `/api/dumps/${id}/dump`);
+    const job = jobsOf(id).find((j) => j.type === "fullvideo")!.id;
+    return { id, job, result: await fullVideoJob.fakeRun!(env, job, id, {}) };
+  }
+  const approve = async (id: string) => expect((await call("POST", `/api/clips/${fullClipId(id)}/approve`)).status).toBe(200);
+  const lane = () => finishPendingCuts(env, new Date(Date.now() + 3_600_000));
+  const state = async (id: string) => ({
+    dump: one<{ status: string }>("SELECT status FROM dumps WHERE id = ?", id).status,
+    owed: one<{ n: number }>("SELECT follow_on_pending AS n FROM dumps WHERE id = ?", id).n,
+    clip: one<{ status: string }>("SELECT status FROM clips WHERE dump_id = ?", id)?.status,
+    edit: one<{ s: string | null }>("SELECT json_extract(youtube, '$.edit.status') AS s FROM clips WHERE dump_id = ?", id)?.s,
+    upload: !!(await r2.FILES.head(`raw/${id}/ast_0`)),
+    marked: !!one<{ at: string | null }>("SELECT raw_deleted_at AS at FROM assets WHERE dump_id = ?", id).at,
+    parts: all<{ ref_id: string }>("SELECT ref_id FROM jobs WHERE type = 'longedit' AND ref_id LIKE ? ORDER BY ref_id", `${id}/%`).map((x) => x.ref_id.split("/")[1]),
+    emails: one<{ n: number }>("SELECT COUNT(*) AS n FROM emails_sent WHERE kind = 'clips_ready' AND ref_id = ?", id).n,
+  });
+  const whole = { dump: "ready", owed: 0, clip: "draft", edit: "rendering", upload: false, marked: true, parts: ["p0"], emails: 1 };
+  /** A Worker cut off right after the save: nothing of the follow-on ran. */
+  async function cutOffAfterSave(id: string, job: string, result: unknown) {
+    const prep = env.DB.prepare.bind(env.DB);
+    env.DB.prepare = ((sql: string) => {
+      if (/SELECT id, kind, status, ready_at, follow_on_pending/.test(sql)) throw new Error("cut off");
+      return prep(sql);
+    }) as never;
+    await fullVideoJob.applyResult(env, job, id, result);
+    env.DB.prepare = prep as never;
+    expect(await state(id)).toMatchObject({ dump: "ready", owed: 2, edit: "rendering", upload: true, marked: false, parts: [], emails: 0 });
+  }
+  /** Hold the first `n` storage looks together, so two deliveries are both past "already saved". */
+  function hold(n: number) {
+    const head = env.FILES.head.bind(env.FILES);
+    let waiting = 0;
+    let open!: () => void;
+    const all = new Promise<void>((r) => (open = r));
+    env.FILES.head = (async (k: string) => {
+      if (waiting < n) {
+        if (++waiting === n) open();
+        await all;
+      }
+      return head(k);
+    }) as never;
+  }
+
+  it("one delivery does all of it, once; more deliveries change nothing", async () => {
+    const { id, job, result } = await start();
+    expect(await deliver(job, result)).toBe(200);
+    expect(await state(id)).toEqual(whole);
+    await fullVideoJob.applyResult(env, job, id, result);
+    await lane();
+    expect(await state(id)).toEqual(whole);
+  });
+
+  it("storage refuses to delete the upload: the video stays ready, its edit starts, and the hourly lane removes the upload", async () => {
+    const { id, job, result } = await start();
+    const del = env.FILES.delete.bind(env.FILES);
+    env.FILES.delete = (async () => { throw new Error("storage 503"); }) as never;
+    expect(await deliver(job, result)).toBe(200);
+    expect(await state(id)).toEqual({ ...whole, owed: 2, upload: true, marked: false });
+    env.FILES.delete = del as never;
+    await lane();
+    expect(await state(id)).toEqual(whole);
+  });
+
+  it("the whole copy is missing or unreadable: the upload, her only other copy, is kept", async () => {
+    const { id, job, result } = await start();
+    await cutOffAfterSave(id, job, result);
+    const head = env.FILES.head.bind(env.FILES);
+    env.FILES.head = (async () => { throw new Error("storage 503"); }) as never;
+    await lane();
+    env.FILES.head = head as never;
+    expect(await state(id)).toMatchObject({ dump: "ready", owed: 2, upload: true, marked: false });
+    await env.FILES.delete(fullVideoKey(id, fullClipId(id)));
+    await lane();
+    expect(await state(id)).toMatchObject({ dump: "ready", owed: 0, upload: true, marked: false });
+  });
+
+  it("cut off right after the save: the next delivery, or the hourly lane alone, finishes everything", async () => {
+    for (const by of ["delivery", "lane"]) {
+      const { id, job, result } = await start();
+      await cutOffAfterSave(id, job, result);
+      if (by === "delivery") expect(await deliver(job, result)).toBe(200);
+      else await lane();
+      expect(await state(id), by).toEqual(whole);
+    }
+  });
+
+  it("cut off, then she approves: her video stays approved and whole, the upload goes, no edit starts", async () => {
+    for (const by of ["delivery", "lane"]) {
+      const { id, job, result } = await start();
+      await cutOffAfterSave(id, job, result);
+      await approve(id);
+      if (by === "delivery") expect(await deliver(job, result)).toBe(200);
+      else await lane();
+      expect(await state(id), by).toMatchObject({ dump: "reviewed", owed: 0, clip: "approved", edit: "failed", upload: false, parts: [] });
+      expect((await reviewItem(id, "approved")).full_video).toMatchObject({ title: expect.any(String) });
+    }
+  });
+
+  it("cut off before the edit's job was written: the next delivery starts it, and never twice", async () => {
+    const { id, job, result } = await start();
+    const prep = env.DB.prepare.bind(env.DB);
+    env.DB.prepare = ((sql: string) => {
+      if (/INSERT INTO jobs/.test(sql)) throw new Error("cut off");
+      return prep(sql);
+    }) as never;
+    await fullVideoJob.applyResult(env, job, id, result);
+    env.DB.prepare = prep as never;
+    expect(await state(id)).toMatchObject({ owed: 2, edit: "rendering", parts: [] });
+    expect(await deliver(job, result)).toBe(200);
+    expect(await state(id)).toEqual(whole);
+  });
+
+  it("two deliveries at once: one video, one email, each part started once", async () => {
+    const { id, job, result } = await start();
+    hold(2);
+    await Promise.all([fullVideoJob.applyResult(env, job, id, result), deliver(job, result)]);
+    await lane();
+    expect(await state(id)).toEqual(whole);
+  });
+
+  it("she approves between two overlapping deliveries: the late one changes nothing", async () => {
+    const { id, job, result } = await start();
+    const head = env.FILES.head.bind(env.FILES);
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    let held = false;
+    env.FILES.head = (async (k: string) => {
+      if (!held) {
+        held = true;
+        await gate;
+      }
+      return head(k);
+    }) as never;
+    const late = deliver(job, result);
+    while (!held) await new Promise((r) => setTimeout(r, 2));
+    await fullVideoJob.applyResult(env, job, id, result);
+    await approve(id);
+    await planAhead(env, { respectHeld: true });
+    const before = { ...(await state(id)), posts: all("SELECT id, status FROM posts WHERE clip_id = ?", fullClipId(id)) };
+    expect(before).toMatchObject({ dump: "reviewed", clip: "approved", parts: ["p0"] });
+    expect(before.posts).toHaveLength(1);
+    open();
+    expect(await late).toBe(200);
+    expect({ ...(await state(id)), posts: all("SELECT id, status FROM posts WHERE clip_id = ?", fullClipId(id)) }).toEqual(before);
+  });
+
+  it("a late failure report never turns a saved video into 'dump it again'; an unsaved one still says so", async () => {
+    const { id, job, result } = await start();
+    await deliver(job, result);
+    await fullVideoJob.onFailure(env, job, id, "timed out");
+    expect((await state(id)).dump).toBe("ready");
+    const other = await start();
+    await fullVideoJob.onFailure(env, other.job, other.id, "timed out");
+    expect((await state(other.id)).dump).toBe("failed");
+  });
+
+  it("the edit's job does not start: Review says so, and her whole video is the one she has", async () => {
+    const { id, job, result } = await start();
+    env.FAKE_SERVICES = "";
+    env.GITHUB_DISPATCH_TOKEN = "test-token";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 401 })));
+    await fullVideoJob.applyResult(env, job, id, result);
+    vi.unstubAllGlobals();
+    env.FAKE_SERVICES = "1";
+    expect(await state(id)).toMatchObject({ dump: "ready", clip: "draft", edit: "failed" });
+    expect(one<{ pick: string; note: string }>("SELECT json_extract(youtube, '$.edit.pick') AS pick, json_extract(youtube, '$.edit.note') AS note FROM clips WHERE dump_id = ?", id)).toEqual({ pick: "whole", note: "The edited version didn't finish, so your whole video is the one in Review." });
   });
 });
 
