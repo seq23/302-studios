@@ -29,7 +29,7 @@ import {
 } from "@worker/domain/fullVideo";
 import { fillWeek } from "@worker/domain/sync";
 import { postMetadata, fakePostMetadata, resetFakeBuffer } from "@worker/services/buffer";
-import { fullVideoJob, fullClipId, fullVideoKey } from "@worker/jobs/fullvideo";
+import { fullVideoJob, fullClipId, fullVideoKey, thumbKey } from "@worker/jobs/fullvideo";
 import { cutJob, finishPendingCuts } from "@worker/jobs/cut";
 import { startDumpCut } from "@worker/lib/editorJobs";
 import { dispatchJob } from "@worker/services/github";
@@ -599,6 +599,15 @@ describe("after the save nothing is lost: the upload, the edit and her approval"
       expect(await state(id), by).toMatchObject({ dump: "reviewed", owed: 0, clip: "approved", edit: "failed", upload: false, parts: [] });
       expect((await reviewItem(id, "approved")).full_video).toMatchObject({ title: expect.any(String) });
     }
+  });
+
+  it("she approved it and a thumbnail is gone: the same result again still finishes, never an error", async () => {
+    const { id, job, result } = await start();
+    await cutOffAfterSave(id, job, result);
+    await approve(id);
+    await env.FILES.delete(thumbKey(id, fullClipId(id), 1));
+    await fullVideoJob.applyResult(env, job, id, result);
+    expect(await state(id)).toMatchObject({ dump: "reviewed", owed: 0, clip: "approved", upload: false, parts: [] });
   });
 
   it("cut off before the edit's job was written: the next delivery starts it, and never twice", async () => {
