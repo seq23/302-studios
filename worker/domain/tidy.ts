@@ -98,7 +98,9 @@ const age = (iso: string | null | undefined, now: Date) => (iso ? (now.getTime()
 
 // ---------------------------------------------------------------- archive (tidy)
 
-export function dumpArchiveDue(d: { status: string; created_at: string; ready_at: string | null; visible_drafts: number }, now: Date): boolean {
+export function dumpArchiveDue(d: { status: string; created_at: string; ready_at: string | null; visible_drafts: number; waiting_setup_at?: string | null }, now: Date): boolean {
+  // Saved and waiting to go by itself: archiving it would end the retries without a word.
+  if (d.status === "uploading" && d.waiting_setup_at) return false;
   const finished = d.status === "reviewed" || d.status === "failed" || (d.status === "ready" && d.visible_drafts === 0) || d.status === "uploading";
   return finished && age(d.ready_at ?? d.created_at, now) >= TIDY.dumpArchiveDays;
 }

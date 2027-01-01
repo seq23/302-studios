@@ -105,6 +105,15 @@ describe("the cut callback answers before the slow follow-on", () => {
     expect(emails(id)).toBe(1);
   });
 
+  // The upload screen promises this email: a studio that digests still gets it at once, not on Monday.
+  it("a studio on one digest a week gets the clips-ready email at once, never queued for Monday", async () => {
+    env.UPGRADES = JSON.stringify({ emailDigest: true });
+    const { id, jobId, result } = await cutReady();
+    await cutJob.applyResult(env, jobId, id, result);
+    expect(emails(id)).toBe(1);
+    expect(one<{ n: number }>("SELECT COUNT(*) AS n FROM digest_items WHERE kind = 'clips_ready'").n).toBe(0);
+  });
+
   it("without an execution context (the fake runner, tests) the follow-on runs inline", async () => {
     const { id, jobId, result } = await cutReady();
     await cutJob.applyResult(env, jobId, id, result);

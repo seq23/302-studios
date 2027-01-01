@@ -98,6 +98,12 @@ class Brief(unittest.TestCase):
         self.assertIn("could not be researched yet", out["error"])
         ask.assert_not_called()
 
+    def test_a_search_that_is_not_reached_ends_the_video_searches(self):
+        web = Blind([])
+        web.blocked = {"youtube"}
+        niche_research.research_brief(SPEC, web, mock.Mock())
+        self.assertEqual(web.asked, ["legal tech"])
+
     def test_both_sources_take_turns_and_repeats_appear_once(self):
         a = [{"url": f"w{n}", "title": "t"} for n in range(3)]
         b = [{"url": "w0", "title": "t"}, {"url": "v1", "title": "t"}]

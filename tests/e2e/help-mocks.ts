@@ -327,7 +327,7 @@ export const MOCKS: Record<string, Frame> = {
   ]),
   // ---- Your studio: the niche brief (worker/lib/nicheBrief.ts); its states only show for a new user's first upload
   "studio-niche-learning": apiPage("Your Studio", "Dump", ["Home", "Dump", "Review", "Setup"], "Dump", "Dump", [
-    { k: "p", v: "Learning your niche first, about a minute. Your dump goes by itself when it's done.", hl: true },
+    { k: "p", v: "Learning your niche first. Your video goes by itself as soon as that is done.", hl: true },
     { k: "file", v: "first-party.mp4", meta: "Uploaded" },
   ]),
   "studio-niche-ready": apiPage("Your Studio", "Setup", ["Home", "Dump", "Review", "Setup"], "Setup", "Connect your own services", [

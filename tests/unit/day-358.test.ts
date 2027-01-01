@@ -40,6 +40,10 @@ describe("tidy ages: archive, never delete", () => {
     expect(dumpArchiveDue({ ...d, status: "ready", ready_at: ago(200), visible_drafts: 3 }, NOW)).toBe(false);
     expect(dumpArchiveDue({ ...d, status: "failed", ready_at: null, created_at: ago(31) }, NOW)).toBe(true);
     expect(dumpArchiveDue({ ...d, status: "cutting", ready_at: ago(90) }, NOW)).toBe(false);
+    // A held upload still retries by itself: never tidied away, however old. One never sent still is.
+    const held = { ...d, status: "uploading", ready_at: null, created_at: ago(90) };
+    expect(dumpArchiveDue({ ...held, waiting_setup_at: ago(89) }, NOW)).toBe(false);
+    expect(dumpArchiveDue(held, NOW)).toBe(true);
   });
   it("deals: finished at 60 days, gone quiet at 90, an unpaid invoice never", () => {
     expect(dealArchiveDue({ stage: "done", closed_at: ago(59), paid_at: null, updated_at: ago(59) }, NOW)).toBeNull();

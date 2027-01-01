@@ -60,6 +60,8 @@ export interface WorkDump {
   fraction: number;
   stages: WorkStage[];
   hold: WorkHold | null;
+  /** The named stop an upload being made is waiting on, or null. */
+  waiting_note: string | null;
 }
 
 /** Why a finished upload has not started, in plain words. Null = it is moving, or still uploading. */
@@ -67,13 +69,13 @@ function holdFor(r: DumpWorkDb, brief: BriefState): WorkHold | null {
   if (r.status !== "uploading" || !r.files || r.files_uploaded < r.files) return null;
   const later = brief.state === "failed" ? "" : " If you leave it, it starts by itself after about 6 hours.";
   if (!r.waiting_setup_at) return { kind: "unsent", message: `Your upload is saved but has not started. Tap Make my posts.${later}` };
-  if (brief.state === "failed") return { kind: "failed", message: `Your upload is saved but has not started. ${brief.error} The studio also tries again by itself.` };
+  if (brief.state === "failed") return { kind: "failed", message: "Your video is safe. We could not finish the research your posts need. We will keep trying, or tap Try again." };
   return { kind: "waiting", message: WAITING_LINE };
 }
 
 function dumpView(r: DumpWorkDb, brief: BriefState): WorkDump {
   const stages = workStages({ ...r, progress: parseJson(r.progress, null) });
-  return { id: r.id, created_at: r.created_at, notes: r.notes, status: r.status, clips_made: r.clips_made, fraction: workFraction(stages), stages, hold: holdFor(r, brief) };
+  return { id: r.id, created_at: r.created_at, notes: r.notes, status: r.status, clips_made: r.clips_made, fraction: workFraction(stages), stages, hold: holdFor(r, brief), waiting_note: r.status === "queued" || r.status === "cutting" ? r.error_summary : null };
 }
 
 /** The 12 newest uploads that are not archived, each with its stages. */

@@ -440,6 +440,8 @@ export interface JobRow {
 export interface ApiError {
   error: string;
   fix_guide?: string;
+  /** Nothing went wrong: the send is saved and goes by itself. Shown as a normal note. */
+  waiting?: boolean;
   /** A named stop's code (shared/clipping.ts CLIP_STOPS), beside its plain-words reason. */
   stop?: string;
 }

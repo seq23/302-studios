@@ -1256,7 +1256,8 @@ async function clipsReadyEmail(env: Env, dumpId: string, readyAt: string | null)
     [`${visible} new clip${visible === 1 ? " is" : "s are"} waiting for you in Review${range}.${hiddenNote}`, "Nothing posts until you approve it. Approve the ones you like, reject the rest.", `What you dumped, and which clips used each file: ${env.PUBLIC_BASE_URL}/dump/${dumpId}/files`],
     { label: "Review clips", url: `${env.PUBLIC_BASE_URL}/review` },
   );
-  await sendEmail(env, { kind: "clips_ready", to: s.notify_emails, subject: `${visible} clips ready to review`, html, text, refId: dumpId });
+  // sendNow: the upload screen promises this email the moment they are ready, never with the weekly digest.
+  await sendEmail(env, { kind: "clips_ready", to: s.notify_emails, subject: `${visible} clips ready to review`, html, text, refId: dumpId, sendNow: true });
 }
 
 /** The hourly lane: cuts whose follow-on did not finish after the callback (a cut-off or a failed step). */

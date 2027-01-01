@@ -55,6 +55,19 @@ export interface WorkHold {
   message: string;
 }
 
+/** When to look again, said the same way on the upload screen and on Work. The 22 Dec 2026 real runs
+ * took under 10 minutes, so the window is a come-back time, and long videos are named. */
+export const COME_BACK = "Come back in about 10 to 30 minutes; a long video can take longer. We email you as soon as it is ready.";
+
+/** What an upload being made is doing right now and when to look again. Null = not being made. Pure. */
+export function comingLine(stages: WorkStage[], status: string, waiting: string | null): string | null {
+  if (status !== "queued" && status !== "cutting") return null;
+  // A named stop (no AI model answered yet) promises no time: it says its own thing.
+  if (waiting) return waiting;
+  const at = stages.find((s) => s.state === "working");
+  return `${at ? `Now: ${at.label} (${at.note}).` : "Starting now."} ${COME_BACK}`;
+}
+
 const frac = (done: number, total: number) => (total > 0 ? Math.max(0, Math.min(1, done / total)) : 0);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

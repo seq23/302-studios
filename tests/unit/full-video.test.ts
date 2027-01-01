@@ -273,6 +273,16 @@ describe("Dump → its own job → one Review item", () => {
     expect((list.json.groups as { dump: { id: string; door: string } }[]).find((g) => g.dump.id === id)!.dump.door).toBe("youtube");
   });
 
+  // A studio on one digest a week still hears at once that its video is ready, never on Monday.
+  it("the ready email goes at once in a digest studio", async () => {
+    env.UPGRADES = JSON.stringify({ emailDigest: true });
+    const id = await dumpWith(1);
+    await call("POST", `/api/dumps/${id}/dump`);
+    await runFull(id);
+    expect(one<{ n: number }>("SELECT COUNT(*) AS n FROM emails_sent WHERE kind = 'clips_ready'").n).toBe(1);
+    expect(one<{ n: number }>("SELECT COUNT(*) AS n FROM digest_items WHERE kind = 'clips_ready'").n).toBe(0);
+  });
+
   it("Review: her edits, thumbnail and privacy; the cut-only actions refuse in plain words", async () => {
     const id = await dumpWith(1);
     await call("POST", `/api/dumps/${id}/dump`);
