@@ -601,6 +601,8 @@ COPY_SYSTEM = (
 def copy_prompt(plans: list[Plan], profile: dict[str, str] | None, feedback: dict[int, str] | None = None, rules: dict[str, Any] | None = None, memory: dict[str, Any] | None = None, extra: dict[str, Any] | None = None, owner_note: str = "") -> str:
     prof = profile or {}
     note = re.sub(r"\s+", " ", owner_note or "").strip()[:600]
+    if extra and "send_line_clips" in extra:  # never asked of a flyer's clip
+        extra = {**extra, "send_line_clips": [i for i in extra["send_line_clips"] if not (i < len(plans) and plans[i].flyer)]}
     return json.dumps(
         {
             **({"studio_rules": rules} if rules else {}),

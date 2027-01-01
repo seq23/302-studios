@@ -70,6 +70,17 @@ class Words(unittest.TestCase):
         for unsure in (None, sheet(None), sheet(True), sheet(False, True), sheet("no")):
             self.assertTrue(V.has_words(unsure))
 
+    def test_a_flyer_gets_no_send_this_to_line_either(self) -> None:
+        rules = cut.CM.studio_rules({"studio_rules": {"cta_phrases": [CTA]}})
+        pb = cut.PB.load({})
+        m = cut.P.Plan("montage", None, [cut.P.Part("a", 0, 8, "after", "x")], hook="Saturday in the studio", caption="Doors open at ten.")
+        self.assertIn("Send this", cut.CM.final_words(m, rules, pb, 1, False)["caption"])
+        self.assertEqual(cut.CM.final_words(m, rules, pb, 1, False, cta=False)["caption"].split("\n\n")[0], "Doors open at ten.")
+        extra = cut.copy_extra(rules, pb, 5)
+        self.assertEqual(extra["send_line_clips"], [1, 4])
+        plans = [cut.P.Plan("montage", None, [cut.P.Part("a", 0, 8, "after", "x")], flyer=i == 1) for i in range(5)]
+        self.assertEqual(json.loads(cut.P.copy_prompt(plans, None, extra=extra))["send_line_clips"], [4])
+
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
 class Flyer(unittest.TestCase):

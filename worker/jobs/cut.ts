@@ -75,6 +75,7 @@ import { latestPlaybook, type NichePlaybook } from "../lib/niche";
 import { cleanFixes, type FixKey } from "@shared/fixes";
 import { cleanScript, ctaTurnFor } from "@shared/clipWords";
 import { clipCode } from "@shared/clipNumber";
+import { saidNoWords } from "../lib/flyer";
 import { keepVersion } from "../lib/clipVersions";
 import { PROFILE_IN_USE } from "../lib/profileInUse";
 import { steeringProfile } from "../lib/steering";
@@ -655,8 +656,7 @@ async function plainPhotos(env: Env, keys: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const key of new Set(keys)) {
     const a = await env.DB.prepare("SELECT shot_sheet FROM assets WHERE r2_key = ?").bind(key).first<{ shot_sheet: string | null }>();
-    const shots = parseJson<{ shots?: { words?: unknown }[] } | null>(a?.shot_sheet ?? null, null)?.shots;
-    if (Array.isArray(shots) && shots.length && shots.every((s) => s?.words === false)) out.push(key);
+    if (saidNoWords(a?.shot_sheet)) out.push(key);
   }
   return out;
 }
