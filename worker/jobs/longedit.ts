@@ -16,7 +16,7 @@ import { unb64 } from "../lib/crypto";
 import { dispatchJob } from "../services/github";
 import { bufferCanTake, composeDescription, draftChapters, type FullVideoDetails, type Segment } from "../domain/fullVideo";
 import { playOrder, retime, splitParts, total, type EditPlan, type EditState, type Range, type WholeState } from "@shared/longEdit";
-import { FAKE_MP4_B64 } from "./cut";
+import { cutFollowOn, FAKE_MP4_B64, FOLLOW_ON_IMPORT } from "./cut";
 import { fullClipId, fullVideoKey } from "./fullvideo";
 
 export const editKey = (dumpId: string, clipId: string) => `full/${dumpId}/${clipId}-edit.mp4`;
@@ -82,19 +82,26 @@ async function endEdit(env: Env, dumpId: string, note: string): Promise<boolean>
 /**
  * Follow-on step (worker/jobs/cut.ts cutFollowOn, one runner at a time): one job for each part that
  * has none yet, so a repeat after a cut-off starts only what is missing. A video she approved before
- * any part started is never edited under her.
+ * any part started is never edited under her. Once every part is in, the one job that joins them starts
+ * here too, so a cut-off just before it is finished by the hourly lane.
  */
 export async function startEditParts(env: Env, dumpId: string): Promise<void> {
   const r = await row(env, dumpId);
   const edit = r?.details?.edit;
-  if (!r || edit?.status !== "rendering") return;
-  const { results } = await env.DB.prepare("SELECT DISTINCT ref_id FROM jobs WHERE type = 'longedit' AND ref_id IN (SELECT ? || '/p' || key FROM json_each(?))").bind(dumpId, JSON.stringify(edit.parts)).all<{ ref_id: string }>();
+  if (!r || (edit?.status !== "rendering" && edit?.status !== "joining")) return;
+  const want = edit.status === "joining" ? [`${dumpId}/join`] : edit.parts.map((_, i) => `${dumpId}/p${i}`);
+  const { results } = await env.DB.prepare("SELECT ref_id, MIN(status = 'failed') AS failed FROM jobs WHERE type = 'longedit' AND ref_id IN (SELECT value FROM json_each(?)) GROUP BY ref_id").bind(JSON.stringify(want)).all<{ ref_id: string; failed: number }>();
+  // A job that failed while its note could not be saved: the edit ends now, never "making it" for good.
+  if (results.some((x) => x.failed)) {
+    await endEdit(env, dumpId, NOT_FINISHED);
+    return;
+  }
   const have = new Set(results.map((x) => x.ref_id));
-  if (!have.size && r.status !== "draft") {
+  if (edit.status === "rendering" && !have.size && r.status !== "draft") {
     await endEdit(env, dumpId, "You decided on this video before its edit started, so it stays whole.");
     return;
   }
-  const missing = edit.parts.map((_, i) => `${dumpId}/p${i}`).filter((ref) => !have.has(ref));
+  const missing = want.filter((ref) => !have.has(ref));
   for (const ref of missing) {
     const d = await dispatchJob(env, "longedit", ref);
     if (d.dispatched) continue;
@@ -103,6 +110,10 @@ export async function startEditParts(env: Env, dumpId: string): Promise<void> {
     return;
   }
   if (!missing.length) return;
+  if (edit.status === "joining") {
+    log.info("longedit.join", { parts: edit.parts.length });
+    return;
+  }
   await recordEvent(env.DB, "longedit.started", dumpId, { parts: missing.length, stretches: edit.ranges.length, removed: Math.round(edit.removed_s), hook: edit.hook });
   log.info("longedit.start", { parts: missing.length, stretches: edit.ranges.length });
 }
@@ -190,17 +201,19 @@ export async function applyEditResult(env: Env, jobId: string, ref: string | nul
   // One of several parts: mark it done in one statement (parts finish at the same time), then
   // exactly one caller moves the edit to "joining" and starts the join.
   await env.DB.prepare(`UPDATE clips SET youtube = json_set(youtube, '$.edit.parts[${p.part}].done', 1) WHERE id = ?`).bind(r.id).run();
-  const moved = await env.DB.prepare(
-    `UPDATE clips SET youtube = json_set(youtube, '$.edit.status', 'joining') WHERE id = ? AND json_extract(youtube, '$.edit.status') = 'rendering'
-       AND NOT EXISTS (SELECT 1 FROM json_each(clips.youtube, '$.edit.parts') WHERE json_extract(value, '$.done') != 1)`,
-  )
-    .bind(r.id)
-    .run();
-  if ((moved.meta?.changes ?? 0) === 1) {
-    const d = await dispatchJob(env, "longedit", `${p.dumpId}/join`);
-    if (!d.dispatched) await endEdit(env, p.dumpId, NOT_FINISHED);
-    log.info("longedit.join", { parts: edit.parts.length, started: d.dispatched });
-  }
+  // The join is owed from the same save, so a cut-off right here leaves it to the hourly lane (startEditParts).
+  const [moved] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE clips SET youtube = json_set(youtube, '$.edit.status', 'joining') WHERE id = ? AND json_extract(youtube, '$.edit.status') = 'rendering'
+         AND NOT EXISTS (SELECT 1 FROM json_each(clips.youtube, '$.edit.parts') WHERE json_extract(value, '$.done') != 1)`,
+    ).bind(r.id),
+    env.DB.prepare(
+      `UPDATE dumps SET follow_on_pending = ? WHERE id = ?
+         AND EXISTS (SELECT 1 FROM clips WHERE id = ? AND json_extract(youtube, '$.edit.status') = 'joining')
+         AND NOT EXISTS (SELECT 1 FROM jobs WHERE type = 'longedit' AND ref_id = ?)`,
+    ).bind(FOLLOW_ON_IMPORT, p.dumpId, r.id, `${p.dumpId}/join`),
+  ]);
+  if ((moved.meta?.changes ?? 0) === 1) await cutFollowOn(env, p.dumpId, { reclaim: true }).catch(() => log.warn("longedit.join_waits", {}));
   await recordEvent(env.DB, "longedit.part", p.dumpId, { job: jobId, part: p.part });
 }
 

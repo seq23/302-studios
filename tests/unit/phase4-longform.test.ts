@@ -13,6 +13,7 @@ import { parseUpgrades } from "@shared/upgrades";
 import { cleanLongEdit, LONG_EDIT_DEFAULT, parsePlan, playOrder, retime, splitParts, total, PART_MAX_S, type EditPlan } from "@shared/longEdit";
 import { cleanVoiceMode } from "@shared/voiceMode";
 import { RULES_DEFAULT, RULES_FEWER, studioRules } from "@shared/studioRules";
+import { finishPendingCuts } from "@worker/jobs/cut";
 import { fullClipId, fullVideoJob, fullVideoKey } from "@worker/jobs/fullvideo";
 import { editKey, longEditJob, parseRef, partKey, useVersion, type DetailsWithEdit } from "@worker/jobs/longedit";
 import { jobStorageScope } from "@worker/lib/jobStorage";
@@ -372,6 +373,68 @@ describe("long YouTube editing on the real routes", () => {
     expect(s.clipRow(id).r2_key).toBe(editKey(id, cid));
     for (const p of parts) expect(await s.r2.FILES.head(p.key)).toBeNull();
     expect(await s.r2.FILES.head(fullVideoKey(id, cid))).not.toBeNull();
+  });
+
+  /** A three-part edit whose parts have all been sent. */
+  async function longOne(s: Awaited<ReturnType<typeof studio>>) {
+    const id = await s.fullDump();
+    const cid = fullClipId(id);
+    const d = s.details(id);
+    const ranges: [number, number][] = [[0, 2500], [2600, 4000]];
+    const parts = splitParts(ranges).map((p, i) => ({ ranges: p, key: partKey(id, cid, i), done: 0 as const }));
+    s.db.raw.prepare("UPDATE clips SET youtube = ? WHERE id = ?").run(JSON.stringify({ ...d, edit: { ...d.edit!, ranges, parts, duration_s: total(ranges), status: "rendering" } }), cid);
+    s.db.raw.prepare("DELETE FROM jobs WHERE type = 'longedit'").run();
+    for (let i = 0; i < 3; i++) await dispatchJob(s.env, "longedit", `${id}/p${i}`);
+    return id;
+  }
+  const lane = (s: Awaited<ReturnType<typeof studio>>) => finishPendingCuts(s.env, new Date(Date.now() + 3_600_000));
+
+  it("cut off just before the join starts: the hourly lane starts it, once, and the edit finishes", async () => {
+    const s = await studio({ UPGRADES: ALL });
+    const id = await longOne(s);
+    await s.runPart(`${id}/p0`);
+    await s.runPart(`${id}/p1`);
+    const prep = s.env.DB.prepare.bind(s.env.DB);
+    s.env.DB.prepare = ((sql: string) => {
+      if (/SELECT id, kind, status, ready_at, follow_on_pending/.test(sql)) throw new Error("cut off");
+      return prep(sql);
+    }) as never;
+    await s.runPart(`${id}/p2`);
+    s.env.DB.prepare = prep as never;
+    const joins = () => s.jobsOf(id).filter((j) => j.ref_id === `${id}/join`);
+    expect(s.details(id).edit!.status).toBe("joining");
+    expect(joins()).toHaveLength(0);
+    await lane(s);
+    await lane(s);
+    expect(joins()).toHaveLength(1);
+    await s.runPart(`${id}/join`);
+    expect(s.details(id).edit).toMatchObject({ status: "ready", pick: "edited" });
+  });
+
+  it("a part that failed while its note could not be saved: the lane ends the edit, never 'making it' for good", async () => {
+    const s = await studio({ UPGRADES: ALL });
+    const id = await longOne(s);
+    s.db.raw.prepare("UPDATE jobs SET status = 'failed' WHERE ref_id = ?").run(`${id}/p1`);
+    s.db.raw.prepare("UPDATE dumps SET follow_on_pending = 2 WHERE id = ?").run(id);
+    await lane(s);
+    expect(s.details(id).edit).toMatchObject({ status: "failed", pick: "whole", note: "The edited version didn't finish, so your whole video is the one in Review." });
+  });
+
+  it("old videos that can never finish do not hold up a new one", async () => {
+    const s = await studio({ UPGRADES: ALL });
+    const old = [await s.fullDump(), await s.fullDump(), await s.fullDump()];
+    const fresh = await s.fullDump();
+    for (const id of old) s.db.raw.prepare("UPDATE dumps SET follow_on_pending = 2, ready_at = '2026-12-01T00:00:00.000Z' WHERE id = ?").run(id);
+    s.db.raw.prepare("UPDATE dumps SET follow_on_pending = 2 WHERE id = ?").run(fresh);
+    const del = s.env.FILES.delete.bind(s.env.FILES);
+    s.env.FILES.delete = (async (k: string) => {
+      if (old.some((id) => k.includes(id))) throw new Error("storage 503");
+      return del(k);
+    }) as never;
+    await lane(s);
+    const owed = (id: string) => s.one<{ n: number }>("SELECT follow_on_pending AS n FROM dumps WHERE id = ?", id).n;
+    expect(owed(fresh)).toBe(0);
+    expect(old.map(owed)).toEqual([2, 2, 2]);
   });
 
   it("the render job reads and writes only this dump's full/ folder", () => {
