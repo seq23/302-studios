@@ -82,7 +82,7 @@ class SaveFailed(RuntimeError):
 
 
 # The biggest file the Worker takes in one piece (shared/constants.ts JOB_WHOLE_SAVE_MAX).
-WHOLE_SAVE_MAX = 64 * 1024 * 1024
+WHOLE_SAVE_MAX = 95 * 1024 * 1024
 
 
 class DiskFull(OSError):
