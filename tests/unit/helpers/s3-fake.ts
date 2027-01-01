@@ -1,7 +1,7 @@
 // A fake S3 endpoint for tests (worker/services/s3files.ts): tests/unit/s3-files.test.ts, tests/unit/host-storage.test.ts.
 
 /** A tiny S3 server over a Map: the request shapes R2's S3 endpoint answers, including its failure shapes. */
-export function fakeS3(opts: { failPut?: boolean } = {}) {
+export function fakeS3(opts: { failPut?: boolean; failJoin?: boolean } = {}) {
   const objects = new Map<string, { bytes: Uint8Array; type: string | null; etag: string }>();
   const uploads = new Map<string, { key: string; type: string | null; parts: Map<number, Uint8Array> }>();
   const seen: Request[] = [];
@@ -43,7 +43,7 @@ export function fakeS3(opts: { failPut?: boolean } = {}) {
         return new Response(null, { status: 204 });
       }
       const wanted = [...new TextDecoder().decode(body!).matchAll(/<PartNumber>(\d+)<\/PartNumber>/g)].map((m) => Number(m[1]));
-      if (wanted.some((p) => !up.parts.has(p))) return new Response("<Error><Code>InvalidPart</Code></Error>", { status: 200 });
+      if (opts.failJoin || wanted.some((p) => !up.parts.has(p))) return new Response("<Error><Code>InvalidPart</Code></Error>", { status: 200 });
       const all = wanted.map((p) => up.parts.get(p)!);
       const bytes = new Uint8Array(all.reduce((s, b) => s + b.length, 0));
       let o = 0;

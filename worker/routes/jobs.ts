@@ -21,9 +21,9 @@ import { isPlatformKey } from "../lib/hostKeys";
 import { getOwnAi, ownKeyFailed, ownKeyWorked } from "../services/ownAi";
 import { isOwnProvider } from "@shared/models";
 import { contentRange, jobStorageScope, mayRead, mayWrite, signedRequestLine } from "../lib/jobStorage";
-import { completeParts, partRefusal, putPart } from "./uploads";
+import { completeParts, partRefusal, putPart, putWhole } from "./uploads";
 import { countNewFile, jobOutputRefusal } from "../lib/storage";
-import { UPLOAD_PART_SIZE } from "@shared/constants";
+import { JOB_WHOLE_SAVE_MAX, UPLOAD_PART_SIZE } from "@shared/constants";
 import { fail, readJson } from "../lib/http";
 import { nowIso } from "../lib/ids";
 import { log, safeError } from "../lib/log";
@@ -170,6 +170,8 @@ jobs.get("/:id/input/*", async (c) => {
   return new Response(obj.body, { status: 200, headers });
 });
 
+const outputType = (v: unknown) => (typeof v === "string" && /^[\w.+-]+\/[\w.+-]+(;.*)?$/.test(v) ? v : "application/octet-stream");
+
 jobs.post("/:id/output/start", async (c) => {
   const text = await c.req.text();
   const job = await loadStorageJob(c, text);
@@ -180,7 +182,7 @@ jobs.post("/:id/output/start", async (c) => {
     log.warn("job.output.refused", { type: job.type });
     return fail(c, 403, "This job may not write there.");
   }
-  const contentType = typeof body.contentType === "string" && /^[\w.+-]+\/[\w.+-]+(;.*)?$/.test(body.contentType) ? body.contentType : "application/octet-stream";
+  const contentType = outputType(body.contentType);
   // The host's shared storage counts a job's output too (owner, 21 Nov 2026): none once the share is full.
   const full = await jobOutputRefusal(c.env);
   if (full) {
@@ -219,6 +221,28 @@ jobs.post("/:id/output/complete", async (c) => {
   if (size === null) return fail(c, 502, "The upload could not be finished.");
   await countNewFile(c.env, size);
   log.info("job.output", { type: job.type, bytes: size });
+  return c.json({ ok: true, size });
+});
+
+/**
+ * A finished file in one piece: what the job sends when storage took every piece and then would not
+ * join them (a studio's own Backblaze bucket, 1 Jan 2027). Same keys and same storage limit as the
+ * pieces; the size is capped because an S3 host's copy is held in memory while it is sent.
+ */
+jobs.put("/:id/output/whole", async (c) => {
+  const job = await loadStorageJob(c, signedRequestLine("PUT", pathAndQuery(c)));
+  if (job instanceof Response) return job;
+  const key = c.req.query("key") ?? "";
+  if (!mayWrite(jobStorageScope(job.type, job.id, job.ref_id), key)) return fail(c, 403, "This job may not write there.");
+  const full = await jobOutputRefusal(c.env);
+  if (full) return fail(c, 409, "Storage is full.", "own-storage");
+  const length = Number(c.req.header("content-length"));
+  if (!Number.isInteger(length) || length < 1 || length > JOB_WHOLE_SAVE_MAX) return fail(c, 413, "That file is too big to save in one piece.");
+  if (!c.req.raw.body) return fail(c, 400, "Empty file.");
+  const size = await putWhole(c.env.FILES, key, c.req.raw.body, outputType(c.req.query("contentType")));
+  if (size !== length) return fail(c, 502, "The file did not save.");
+  await countNewFile(c.env, size);
+  log.info("job.output", { type: job.type, bytes: size, whole: true });
   return c.json({ ok: true, size });
 });
 

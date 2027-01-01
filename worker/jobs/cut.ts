@@ -1042,6 +1042,8 @@ export function plainFailure(safeError: string): string {
   if (e.includes("toolong")) return "This video is too long to cut in one go. Split it into shorter parts, then dump them again.";
   // The runner's disk could not hold the upload and its working copies (jobs/common.py DiskFull): a retry fails the same way.
   if (e.includes("diskfull")) return "This upload is too big for the cutter's disk. Split the video into shorter parts, then dump them again.";
+  // Storage refused a finished file, in pieces and in one piece (jobs/common.py SaveFailed): another try now fails the same way.
+  if (e.includes("savefailed")) return "Your clips were cut, but storage would not accept the finished files, so they are not in your studio yet. Your videos are safe. Check Settings, then Storage, and tell your helper before you try again.";
   // Our server or storage did not answer in time, through every try (jobs/common.py): nothing was deleted, and waiting helps.
   if (e.includes("workerunreachable") || e.includes("uploadfailed")) return "Our server didn't answer in time while saving your clips. Nothing was deleted. Dump the videos again in a few minutes.";
   if (e.includes("downloadfailed")) return "Storage didn't answer in time, so we couldn't open your videos. Nothing was deleted. Dump them again in a few minutes.";
