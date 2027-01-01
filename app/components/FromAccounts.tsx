@@ -72,6 +72,7 @@ export function FromAccounts({ sections, locked, dirty, reload, initial = null }
       <button className="btn dark block" disabled={busy === "read"} onClick={readAccounts}>
         {busy === "read" ? "Reading your accounts…" : result ? "Read them again" : "Read my accounts"}
       </button>
+      <p className="meta">Uses free AI models, not your own Claude, OpenAI or Gemini key.</p>
 
       {result && result.connected === 0 ? (
         <Notice tone="warn">

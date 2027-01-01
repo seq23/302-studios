@@ -122,7 +122,7 @@ const KEY_SERVICES: {
     service: "anthropic",
     title: "Your own AI · Claude",
     name: "Claude (Anthropic)",
-    why: "Optional. An API key (not a sign-in) from your own Anthropic account. Your studio's AI work then runs on your account, on Anthropic's cheapest capable model, and you pay Anthropic for it.",
+    why: "Optional. An API key (not a sign-in) from your own Anthropic account. Most of your studio's AI work then runs on your account, on Anthropic's cheapest capable model, and you pay Anthropic for it.",
     steps: ["Open platform.claude.com → Settings → API keys", "Create a key and copy it", "Paste it here"],
     getKey: { label: "Get an Anthropic API key", href: "https://platform.claude.com/settings/keys" },
   },
@@ -130,7 +130,7 @@ const KEY_SERVICES: {
     service: "openai",
     title: "Your own AI · OpenAI",
     name: "OpenAI",
-    why: "Optional. An API key (not a sign-in, and not a ChatGPT login) from your own OpenAI account. Your studio's AI work then runs on your account, on OpenAI's cheapest capable model, and you pay OpenAI for it.",
+    why: "Optional. An API key (not a sign-in, and not a ChatGPT login) from your own OpenAI account. Most of your studio's AI work then runs on your account, on OpenAI's cheapest capable model, and you pay OpenAI for it.",
     steps: ["Open platform.openai.com → API keys", "Create a secret key and copy it", "Paste it here"],
     getKey: { label: "Get an OpenAI API key", href: "https://platform.openai.com/api-keys" },
   },
@@ -138,7 +138,7 @@ const KEY_SERVICES: {
     service: "gemini",
     title: "Your own AI · Gemini",
     name: "Google Gemini",
-    why: "Optional. An API key (not a sign-in) from your own Google AI Studio account. Your studio's AI work then runs on your account, on Gemini's cheapest capable model.",
+    why: "Optional. An API key (not a sign-in) from your own Google AI Studio account. Most of your studio's AI work then runs on your account, on Gemini's cheapest capable model.",
     steps: ["Open aistudio.google.com → Get API key", "Create a key and copy it", "Paste it here"],
     getKey: { label: "Get a Gemini API key", href: "https://aistudio.google.com/apikey" },
   },
@@ -310,8 +310,9 @@ export function Connect() {
             <p className="soft">
               By default your studio&rsquo;s AI work runs on the cheapest capable model through the studio&rsquo;s own
               account. If you would rather it ran on your own Claude, OpenAI or Gemini account, paste an API key
-              below. It is a key, not a sign-in. If your key stops working, the studio goes back to its own AI
-              and says so here.
+              below. It is a key, not a sign-in. Profile drafts from your accounts or large documents, research and
+              brand finding don&rsquo;t use your key. If your key stops working, the studio goes back to its own AI and
+              says so here.
             </p>
             <div className="grid cols-2">
               {KEY_SERVICES.filter((d) => d.getKey).map((d) => (

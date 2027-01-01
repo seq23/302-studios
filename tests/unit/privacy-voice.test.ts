@@ -98,3 +98,12 @@ describe("full videos for YouTube are kept for the time the code says, on every 
     expect(readFileSync("app/components/CreatorSettings.tsx", "utf8")).toContain("A full video for YouTube is different either way: the upload is deleted once its finished copy is made.");
   });
 });
+
+describe("the privacy page says which AI drafts a profile", () => {
+  it("names what is read from her accounts and that those drafts use free models, and the route asks for them", () => {
+    expect(page).toMatch(/reads the posts you sent through Buffer[\s\S]{0,200}public YouTube[\s\S]{0,120}public Instagram/);
+    expect(page).toMatch(/from your connected accounts, or from large or still-processing documents, always uses free AI models/);
+    expect(readFileSync("worker/routes/brain.ts", "utf8")).toMatch(/suggestFromAccounts\(await getLlm\(c\.env, undefined, \{ freeOnly: true \}\)/);
+    expect(readFileSync("worker/jobs/extract.ts", "utf8")).toContain("FREE_MODEL");
+  });
+});

@@ -146,7 +146,7 @@ export function ClientBrain() {
 
   return (
     <div className="page">
-      <PageHead title="Client Brain" lede="Everything the AI knows about you. Start from your accounts or add docs.">
+      <PageHead title="Client Brain" lede={next === "draft" ? "Everything the AI knows about you. Large documents are drafted by free AI models." : "Everything the AI knows about you. Start from your accounts or add docs."}>
         {next === "lock" ? (
           <button className="btn" data-primary disabled={dirty || busy === "lock"} title={dirty ? "Save your changes first" : undefined} onClick={() => act("lock", lockProfile)}>
             Lock profile
@@ -233,6 +233,7 @@ export function ClientBrain() {
                 {busy === "draft" ? "Drafting…" : profile ? "Redraft profile from all docs" : "Draft my profile"}
               </button>
             ) : null}
+            {data.docs.length && next !== "draft" ? <p className="meta">Large documents are drafted by free AI models.</p> : null}
             {data.job?.status === "failed" ? (
               <Notice tone="bad">
                 <span>
