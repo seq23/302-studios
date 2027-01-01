@@ -108,13 +108,30 @@ async function draft(env: Env, segments: Segment[], fileName: string): Promise<{
   }
 }
 
+/** The video is already saved: finish what a cut-off delivery left (the upload, the edited version, the email). Each step is safe to repeat. */
+async function finishSaved(env: Env, dumpId: string, result: unknown): Promise<boolean> {
+  const saved = await env.DB.prepare("SELECT c.status, c.youtube, a.r2_key FROM dumps d JOIN clips c ON c.dump_id = d.id JOIN assets a ON a.id = c.asset_id WHERE d.id = ? AND d.status = 'ready' AND c.id = ?")
+    .bind(dumpId, fullClipId(dumpId))
+    .first<{ status: string; youtube: string | null; r2_key: string }>();
+  if (!saved) return false;
+  await env.FILES.delete(saved.r2_key);
+  const details = JSON.parse(saved.youtube ?? "{}") as { edit?: unknown };
+  // Only while it waits in Review: a video she already approved is never changed under her.
+  if (saved.status === "draft" && !details.edit) await editFrom(env, dumpId, result);
+  await cutFollowOn(env, dumpId);
+  return true;
+}
+
+/** A plan worth doing becomes the edited version, made in parts; otherwise the whole video is the only version. */
+async function editFrom(env: Env, dumpId: string, result: unknown): Promise<void> {
+  const p = parseFullResult(result, dumpId);
+  const plan = upgradesFor(env).longEdit ? parsePlan((result as { edit_plan?: unknown } | null)?.edit_plan, p.duration) : null;
+  if (plan) await startEdit(env, dumpId, plan, !!plan.hook, p.segments);
+}
+
 export async function applyFullResult(env: Env, jobId: string, dumpId: string, result: unknown): Promise<void> {
   // Delivered again after a dropped answer: the video is saved and its upload gone, so only finish what is owed.
-  const saved = await env.DB.prepare("SELECT 1 AS x FROM dumps d JOIN clips c ON c.dump_id = d.id WHERE d.id = ? AND d.status = 'ready' AND c.id = ?").bind(dumpId, fullClipId(dumpId)).first();
-  if (saved) {
-    await cutFollowOn(env, dumpId);
-    return;
-  }
+  if (await finishSaved(env, dumpId, result)) return;
   const a = await source(env, dumpId);
   const p = parseFullResult(result, dumpId);
   const clipId = fullClipId(dumpId);
@@ -138,20 +155,20 @@ export async function applyFullResult(env: Env, jobId: string, dumpId: string, r
     handoff: !bufferCanTake({ width: p.width, height: p.height, duration_s: p.duration }),
   };
   const at = nowIso();
-  await env.DB.batch([
+  const wrote = await env.DB.batch([
+    // Two deliveries at once: only the first one saves; the second finds the video ready and writes nothing.
     env.DB.prepare(
       `INSERT OR REPLACE INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, hook_text, caption, hashtags, platforms, score, r2_key, cover_r2_key, media_token, status, full_video, youtube)
-       VALUES (?, ?, ?, 0, ?, 'story', ?, ?, '', '["youtube"]', 100, ?, ?, ?, 'draft', 1, ?)`,
-    ).bind(clipId, a.id, dumpId, p.duration, d.title, composeDescription(d.body, chapters, d.tags), fullVideoKey(dumpId, clipId), p.thumbs[0].key, mediaToken(), JSON.stringify(details)),
+       SELECT ?, ?, ?, 0, ?, 'story', ?, ?, '', '["youtube"]', 100, ?, ?, ?, 'draft', 1, ?
+        WHERE NOT EXISTS (SELECT 1 FROM dumps d JOIN clips c ON c.dump_id = d.id WHERE d.id = ? AND d.status = 'ready' AND c.id = ?)`,
+    ).bind(clipId, a.id, dumpId, p.duration, d.title, composeDescription(d.body, chapters, d.tags), fullVideoKey(dumpId, clipId), p.thumbs[0].key, mediaToken(), JSON.stringify(details), dumpId, clipId),
     env.DB.prepare("UPDATE dumps SET status = 'ready', clips_made = 1, ready_at = ?, error_summary = NULL, follow_on_pending = ? WHERE id = ? AND status != 'ready'").bind(at, FOLLOW_ON_IMPORT, dumpId),
     // The copy is the video now: the upload goes at once, so it is stored once.
     env.DB.prepare("UPDATE assets SET raw_deleted_at = ?, duration_s = ? WHERE id = ?").bind(at, p.duration, a.id),
   ]);
+  if (!wrote[0].meta.changes) return;
   await env.FILES.delete(a.r2_key);
-  // Long-form editing: a plan worth doing becomes the edited version, made in parts. A plan that
-  // is missing, too small or doesn't check out leaves the whole video as the only version.
-  const plan = upgradesFor(env).longEdit ? parsePlan((result as { edit_plan?: unknown } | null)?.edit_plan, p.duration) : null;
-  if (plan) await startEdit(env, dumpId, plan, !!plan.hook, p.segments);
+  await editFrom(env, dumpId, result);
   await recordEvent(env.DB, "fullvideo.ready", dumpId, { job: jobId, seconds: Math.round(p.duration), chapters: chapters.length, words: p.segments.length });
   log.info("fullvideo.apply", { seconds: Math.round(p.duration), chapters: chapters.length });
   // The light and the "ready" email; a refused email is tried again by the hourly lane (worker/jobs/cut.ts).
