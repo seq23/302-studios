@@ -1,4 +1,4 @@
-// Client Brain (BUILD_PLAN.md section 5): upload brand docs (many at once, any time), see each
+// Client Brain (BUILD_PLAN.md section 5): draft from her connected accounts, or upload brand docs (many at once, any time), see each
 // doc's reading status (unreadable files are flagged, never skipped), draft the Brand Profile,
 // edit its nine sections, lock it, roll back to an earlier version.
 import { useEffect, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { uploadFile } from "../lib/upload";
 import { fmtBytes, fmtDate, plural } from "../lib/format";
 import { Card, Empty, HelpButton, Modal, Notice, PageHead, Skeleton, useLoad, useToast } from "../components/ui";
 import { Icon } from "../components/Icon";
+import { FromAccounts } from "../components/FromAccounts";
 import { NicheCard } from "../components/NicheCard";
 import { PastVideos, type PastVideosData } from "../components/PastVideos";
 import "../styles/brain.css";
@@ -145,7 +146,7 @@ export function ClientBrain() {
 
   return (
     <div className="page">
-      <PageHead title="Client Brain" lede="Everything the AI knows about you. Add docs any time.">
+      <PageHead title="Client Brain" lede="Everything the AI knows about you. Start from your accounts or add docs.">
         {next === "lock" ? (
           <button className="btn" data-primary disabled={dirty || busy === "lock"} title={dirty ? "Save your changes first" : undefined} onClick={() => act("lock", lockProfile)}>
             Lock profile
@@ -166,6 +167,8 @@ export function ClientBrain() {
       {data ? (
         <div className="brain-split">
           <NicheCard />
+
+          <FromAccounts sections={profile?.sections ?? null} locked={locked} dirty={dirty} reload={reload} />
 
           <section className="section" aria-labelledby="docs-h">
             <h2 id="docs-h">Your brand docs</h2>

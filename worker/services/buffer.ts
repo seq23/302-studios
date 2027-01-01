@@ -57,6 +57,8 @@ export interface SentPostRead {
   dueAt: string | null;
   metrics: BufferMetric[] | null;
   metricsUpdatedAt: string | null;
+  /** The post's words, when Buffer gives them (Client Brain's "draft from my accounts" reads them). */
+  text?: string | null;
 }
 /** Why a read of numbers did not happen. Every kind means "could not check": never a zero. */
 export type BufferFailKind = "no_access" | "rate_limited" | "bad_key" | "unavailable";
@@ -204,11 +206,12 @@ interface FakeSent {
   dueAt: string | null;
   metrics: BufferMetric[] | null;
   metricsUpdatedAt: string | null;
+  text?: string | null;
 }
 const FAKE_SENT = new Map<string, FakeSent>();
 export const fakeSentReads = { n: 0, pageSize: SENT_PAGE_SIZE, limits: { r15m: 140, r24h: 590, r30d: 900 } as BufferLimits };
 export function setFakeSent(id: string, s: Partial<FakeSent> & { channelId?: string }): void {
-  FAKE_SENT.set(id, { channelId: s.channelId ?? "ch_tiktok", dueAt: s.dueAt ?? null, metrics: s.metrics ?? null, metricsUpdatedAt: s.metricsUpdatedAt ?? null });
+  FAKE_SENT.set(id, { channelId: s.channelId ?? "ch_tiktok", dueAt: s.dueAt ?? null, metrics: s.metrics ?? null, metricsUpdatedAt: s.metricsUpdatedAt ?? null, text: s.text ?? null });
 }
 
 /** The pretend creator the fake channels belong to: the sample studio's Nova, else the generic stand-in. */
@@ -485,7 +488,7 @@ class RealBuffer implements BufferClient {
           method: "POST",
           headers: { Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" },
           body: JSON.stringify({
-            query: `query($after: String) { posts(first: ${SENT_PAGE_SIZE}, after: $after, input: { organizationId: ${JSON.stringify(args.organizationId)}, filter: { status: [sent], channelIds: ${JSON.stringify(args.channelIds)}, startDate: ${JSON.stringify(args.startDate)} }, sort: [{ field: dueAt, direction: desc }] }) { edges { node { id dueAt channelId metrics { type name value unit } metricsUpdatedAt } } pageInfo { endCursor hasNextPage } } }`,
+            query: `query($after: String) { posts(first: ${SENT_PAGE_SIZE}, after: $after, input: { organizationId: ${JSON.stringify(args.organizationId)}, filter: { status: [sent], channelIds: ${JSON.stringify(args.channelIds)}, startDate: ${JSON.stringify(args.startDate)} }, sort: [{ field: dueAt, direction: desc }] }) { edges { node { id dueAt channelId text metrics { type name value unit } metricsUpdatedAt } } pageInfo { endCursor hasNextPage } } }`,
             variables: { after },
           }),
         });
@@ -503,6 +506,7 @@ class RealBuffer implements BufferClient {
           const n = e.node;
           if (!n || typeof n.id !== "string") continue;
           posts.push({
+            text: typeof n.text === "string" ? n.text : null,
             id: n.id,
             channelId: typeof n.channelId === "string" ? n.channelId : null,
             dueAt: typeof n.dueAt === "string" ? n.dueAt : null,

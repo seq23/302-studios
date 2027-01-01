@@ -11,6 +11,8 @@
 //   POST   /api/brain/profile/draft           draft from all read docs (Worker model call when the
 //                                             text is small, else the extract job drafts)
 //   PATCH  /api/brain/profile                 her edits → new version (source "edited")
+//   POST   /api/brain/profile/suggest         read her connected accounts, suggest sections (nothing stored)
+//   POST   /api/brain/profile/accept          add one suggestion; her own words always stay
 //   POST   /api/brain/profile/lock | unlock
 //   POST   /api/brain/profile/rollback/:v     copy version v → new version (source "rollback")
 // Rule: the profile only changes while unlocked, and only the newest version can be locked.
@@ -33,6 +35,7 @@ import { getLlm } from "../services/openrouter";
 import type { BrandDocRow, BrandProfileView } from "@shared/types";
 import { cleanSections, FAKE_PROFILE, keepVideoFeel, filledCount, parseProfileAnswer, PROFILE_SYSTEM, profileUserPrompt, WORKER_DRAFT_MAX_CHARS } from "../domain/profile";
 import { markExtracting, textKey } from "../jobs/extract";
+import { mergeAccepted, readMyAccounts, suggestFromAccounts, SUGGEST_KEYS, type Suggestions } from "../lib/accountRead";
 
 export const brain = new Hono<{ Bindings: Env; Variables: Vars }>();
 brain.use("*", requireUser);
@@ -178,6 +181,43 @@ brain.patch("/profile", async (c) => {
   const merged = cleanSections({ ...(cur ? parseJson<Record<string, unknown>>(cur.sections, {}) : {}), ...body.sections });
   const res = await c.env.DB.prepare("INSERT INTO brand_profile (sections, locked, source) VALUES (?, 0, 'edited')").bind(JSON.stringify(merged)).run();
   await recordEvent(c.env.DB, "profile.edited", String(res.meta.last_row_id), {}, c.get("user").email);
+  return c.json({ ok: true, version: res.meta.last_row_id });
+});
+
+// ---- Draft from my connected accounts (worker/lib/accountRead.ts) ----
+// Reading is allowed on a locked profile (nothing is written); adding a suggestion is not.
+
+brain.post("/profile/suggest", async (c) => {
+  const accounts = await readMyAccounts(c.env);
+  if (!accounts.ok) return fail(c, 502, accounts.error, "connect-buffer");
+  const result = { connected: accounts.connected, read: accounts.read.map(({ platform, handle, items }) => ({ platform, handle, items })), notRead: accounts.notRead, suggestions: null as Suggestions | null };
+  if (!accounts.read.length) return c.json(result);
+  if (c.get("fake")) {
+    result.suggestions = { voice: FAKE_PROFILE.voice, themes: FAKE_PROFILE.themes };
+  } else {
+    if (!(await getConnectionSecret(c.env, "openrouter"))) return fail(c, 409, "Connect the AI (OpenRouter) first; it writes the suggestions.", "connect-openrouter");
+    const r = await suggestFromAccounts(await getLlm(c.env, undefined, { freeOnly: true }), accounts.read);
+    if (!r.ok) return fail(c, 502, r.error, "reconnect-openrouter");
+    result.suggestions = r.suggestions;
+  }
+  await recordEvent(c.env.DB, "profile.suggested", "accounts", { read: accounts.read.length, not_read: accounts.notRead.length }, c.get("user").email);
+  log.info("profile.suggested", { read: accounts.read.length, not_read: accounts.notRead.length });
+  return c.json(result);
+});
+
+brain.post("/profile/accept", async (c) => {
+  const locked = await refuseIfLocked(c.env);
+  if (locked) return fail(c, 409, locked, "upload-brand-docs");
+  const body = await readJson<{ key?: string; text?: string }>(c);
+  const key = SUGGEST_KEYS.find((k) => k === body?.key);
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!key || !text) return fail(c, 400, "Nothing to add.");
+  const cur = await latest(c.env);
+  const sections = cleanSections(cur ? parseJson(cur.sections, {}) : {});
+  const merged = mergeAccepted(sections[key], text);
+  if (merged === null) return fail(c, 409, "That part is already full. Shorten it first, then add this.", "upload-brand-docs");
+  const res = await c.env.DB.prepare("INSERT INTO brand_profile (sections, locked, source) VALUES (?, 0, 'edited')").bind(JSON.stringify({ ...sections, [key]: merged })).run();
+  await recordEvent(c.env.DB, "profile.edited", String(res.meta.last_row_id), { from: "accounts" }, c.get("user").email);
   return c.json({ ok: true, version: res.meta.last_row_id });
 });
 
