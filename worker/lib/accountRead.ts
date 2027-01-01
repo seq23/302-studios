@@ -35,7 +35,7 @@ const POSTS_BACK_MS = 365 * 24 * 3_600_000;
 export async function readMyAccounts(env: Env): Promise<AccountsRead> {
   const key = await getConnectionSecret(env, "buffer");
   if (!key) return { ok: true, connected: 0, read: [], notRead: [] };
-  const client = getBuffer(env, key);
+  const client = await getBuffer(env, key);
   const check = await client.checkKey({ plan: false });
   if (!check.ok) return { ok: false, error: "We couldn't read your accounts just now. Buffer did not answer. Try again in a minute." };
   const channels = check.channels.filter((ch) => ch.connected);
