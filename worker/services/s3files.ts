@@ -12,8 +12,8 @@
 //     on the host's account.
 //
 // Payloads are never hashed in the Worker (UNSIGNED-PAYLOAD over TLS): a 10 MB part would cost the
-// CPU budget. A stream body is read into memory before sending (S3 needs its length); every caller
-// sends at most one upload part (10 MB) or one finished file this way.
+// CPU budget. A stream body given to put() is read into memory before sending (S3 needs its length);
+// a finished file saved in one piece goes through putSized instead, which streams it.
 import { AwsClient } from "aws4fetch";
 import type { Env } from "../env";
 
@@ -110,11 +110,13 @@ function rangeHeader(r: R2GetOptions["range"]): string | null {
 
 export class S3Files {
   private aws: AwsClient;
+  private fetcher: typeof fetch;
   constructor(
     private cfg: S3FilesConfig,
     fetcher: typeof fetch = fetch,
   ) {
     this.aws = new AwsClient({ accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey, service: "s3", region: cfg.region || "auto" });
+    this.fetcher = fetcher;
     if (fetcher !== fetch) (this.aws as unknown as { fetch: (u: string, i?: RequestInit) => Promise<Response> }).fetch = async (u, i) => fetcher(await this.aws.sign(u, i));
   }
 
@@ -185,6 +187,22 @@ export class S3Files {
     return (truncated && next ? { objects, truncated: true, cursor: unxml(next), delimitedPrefixes: [] } : { objects, truncated: false, delimitedPrefixes: [] }) as R2Objects;
   }
 
+  /**
+   * One PUT of a body whose length is known, passed through as it arrives: the Worker never holds the
+   * file. Sent once (a stream cannot be read twice, so the signing library's retries are not used).
+   */
+  async putStream(key: string, body: ReadableStream, length: number, contentType: string): Promise<R2Object> {
+    const signed = await this.aws.sign(this.url(key), { method: "PUT", headers: { ...UNSIGNED, "content-type": contentType } });
+    // A FixedLengthStream makes the Worker send Content-Length, which S3 storage requires.
+    const sized = typeof FixedLengthStream === "function" ? body.pipeThrough(new FixedLengthStream(length)) : body;
+    const send = this.fetcher;
+    const r = await send(signed.url, { method: "PUT", headers: signed.headers, body: sized, redirect: "manual", duplex: "half" } as RequestInit);
+    if (!r.ok) throw new S3Error("put", r.status, errorCode(await r.text()));
+    const after = await this.head(key);
+    if (!after) throw new S3Error("put-head", 404);
+    return after;
+  }
+
   async createMultipartUpload(key: string, options?: R2MultipartOptions): Promise<R2MultipartUpload> {
     const ct = options?.httpMetadata && !(options.httpMetadata instanceof Headers) ? options.httpMetadata.contentType : undefined;
     const r = await this.send(this.url(key, "uploads"), { method: "POST", headers: ct ? { "content-type": ct } : {} });
@@ -242,6 +260,15 @@ const canSign = (f: unknown): f is Signer => typeof (f as Signer | null)?.signed
 /** A signed download link when the file is in an S3 bucket; null when a binding serves it (the Worker streams instead). */
 export async function signedDownload(files: R2Bucket, key: string, seconds: number, fileName?: string): Promise<string | null> {
   return canSign(files) ? files.signedUrl(key, seconds, fileName) : null;
+}
+
+/** Write a body of known length where new files go, streamed: never held whole in the Worker. */
+export async function putSized(files: R2Bucket, key: string, body: ReadableStream, length: number, contentType: string): Promise<R2Object> {
+  const layered = files as unknown;
+  const at = layered instanceof StudioFiles ? layered.o.write : files;
+  if (!at) throw new OwnStorageNeeded();
+  const s3 = at as unknown;
+  return s3 instanceof S3Files ? s3.putStream(key, body, length, contentType) : at.put(key, body, { httpMetadata: { contentType } });
 }
 
 // ---------------------------------------------------------------- her own storage

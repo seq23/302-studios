@@ -8,7 +8,7 @@ import { hmacHex } from "@worker/lib/crypto";
 import { signedRequestLine } from "@worker/lib/jobStorage";
 import { plainFailure } from "@worker/jobs/cut";
 import { photoPackJob } from "@worker/jobs/photopack";
-import { S3Files } from "@worker/services/s3files";
+import { S3Files, StudioFiles } from "@worker/services/s3files";
 import { JOB_WHOLE_SAVE_MAX } from "@shared/constants";
 import type { Env } from "@worker/env";
 import { sqliteD1 } from "./helpers/sqlite-d1";
@@ -81,6 +81,44 @@ describe("storage that takes the pieces and will not join them", () => {
     expect((await whole("raw/dmp_a/ast_1")).status).toBe(403);
     expect((await whole(KEY, FILE, JOB_WHOLE_SAVE_MAX + 1)).status).toBe(413);
     expect(s3.objects.size).toBe(0);
+  });
+});
+
+describe("a big finished file saved in one piece", () => {
+  // How each write reached storage: as a stream passed through, or held whole in the Worker first.
+  function ownBucket() {
+    const s3 = fakeS3();
+    const writes: string[] = [];
+    const spy = (async (u: RequestInfo | URL, i?: RequestInit) => {
+      if (i?.method === "PUT" && i.body instanceof ReadableStream) writes.push("stream");
+      else if (u instanceof Request && u.method === "PUT") writes.push("held");
+      return s3.fetcher(u, i);
+    }) as typeof fetch;
+    // The shape a studio on its own bucket has (worker/lib/practice.ts).
+    const files = new StudioFiles({ write: new S3Files(cfg, spy) as unknown as R2Bucket, own: true, host: {} as R2Bucket, readOnly: [] });
+    env = { DB: db.DB, FILES: files, JOB_SHARED_SECRET: SECRET } as unknown as Env;
+    return { s3, writes };
+  }
+
+  it.each([60, 65])("streams a %i MB file into the studio's own bucket, byte for byte", async (mb) => {
+    const { s3, writes } = ownBucket();
+    const big = new Uint8Array(mb * 1024 * 1024).fill(7);
+    big[big.length - 1] = 9;
+    const saved = await whole(KEY, big);
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ ok: true, size: big.byteLength });
+    const stored = s3.objects.get(KEY)!;
+    expect(stored.bytes.length).toBe(big.length);
+    expect(Buffer.from(stored.bytes).equals(Buffer.from(big))).toBe(true);
+    expect(stored.type).toBe("video/mp4");
+    expect(writes).toEqual(["stream"]);
+  }, 30_000);
+
+  it("hands a built-in storage binding the stream itself", async () => {
+    const got: unknown[] = [];
+    env = { DB: db.DB, FILES: { put: async (_k: string, body: unknown) => (got.push(body), { size: FILE.byteLength }) }, JOB_SHARED_SECRET: SECRET } as unknown as Env;
+    expect((await whole(KEY)).status).toBe(200);
+    expect(got[0]).toBeInstanceOf(ReadableStream);
   });
 });
 

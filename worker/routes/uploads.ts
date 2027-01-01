@@ -11,7 +11,7 @@ import { requireUser } from "../lib/auth";
 import { fail, readJson } from "../lib/http";
 import { newId, nowIso } from "../lib/ids";
 import { log } from "../lib/log";
-import { S3Error } from "../services/s3files";
+import { S3Error, putSized } from "../services/s3files";
 import { ACCEPTED_DOC_TYPES, ACCEPTED_VIDEO_TYPES, PAST_VIDEOS_MAX, UPLOAD_PART_SIZE } from "@shared/constants";
 import { MAX_EDIT_BYTES } from "../domain/editors";
 import { packPhotoKey } from "../lib/photoPosts";
@@ -204,9 +204,9 @@ uploads.put("/:id/parts/:n", async (c) => {
 const storageWhy = (e: unknown) => (e instanceof S3Error ? e.message : undefined);
 
 /** A finished file in one piece. Returns the object size, or null when storage refused. */
-export async function putWhole(files: R2Bucket, key: string, body: ReadableStream, contentType: string): Promise<number | null> {
+export async function putWhole(files: R2Bucket, key: string, body: ReadableStream, length: number, contentType: string): Promise<number | null> {
   try {
-    return (await files.put(key, body, { httpMetadata: { contentType } })).size;
+    return (await putSized(files, key, body, length, contentType)).size;
   } catch (e) {
     log.warn("upload.whole", { err: e instanceof Error ? e.name : "error", why: storageWhy(e) });
     return null;

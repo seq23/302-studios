@@ -97,6 +97,15 @@ class ClipSave(unittest.TestCase):
         with self.assertRaises(C.WorkerUnreachable):
             self.save(Worker(join=503, whole=503))
 
+    def test_a_clip_over_64_mb_is_still_sent_in_one_piece(self) -> None:
+        big = bytes(65 * 1024 * 1024)
+        self.src.write_bytes(big)
+        w = Worker(join=502)
+        with mock.patch.object(w.job, "_upload_parts", side_effect=C.UploadFailed("x")):
+            self.save(w)
+        self.assertEqual(w.calls, ["whole"])
+        self.assertEqual(len(w.whole_body), len(big))
+
     def test_too_big_for_one_piece_is_not_sent(self) -> None:
         w = Worker(join=502)
         with mock.patch.object(C, "WHOLE_SAVE_MAX", len(FILE) - 1), self.assertRaises(C.SaveFailed):

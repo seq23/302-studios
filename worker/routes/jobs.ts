@@ -227,7 +227,8 @@ jobs.post("/:id/output/complete", async (c) => {
 /**
  * A finished file in one piece: what the job sends when storage took every piece and then would not
  * join them (a studio's own Backblaze bucket, 1 Jan 2027). Same keys and same storage limit as the
- * pieces; the size is capped because an S3 host's copy is held in memory while it is sent.
+ * pieces. The body is streamed to storage as it arrives, so its size is not bounded by the Worker's
+ * memory, only by the largest request Cloudflare accepts.
  */
 jobs.put("/:id/output/whole", async (c) => {
   const job = await loadStorageJob(c, signedRequestLine("PUT", pathAndQuery(c)));
@@ -239,7 +240,7 @@ jobs.put("/:id/output/whole", async (c) => {
   const length = Number(c.req.header("content-length"));
   if (!Number.isInteger(length) || length < 1 || length > JOB_WHOLE_SAVE_MAX) return fail(c, 413, "That file is too big to save in one piece.");
   if (!c.req.raw.body) return fail(c, 400, "Empty file.");
-  const size = await putWhole(c.env.FILES, key, c.req.raw.body, outputType(c.req.query("contentType")));
+  const size = await putWhole(c.env.FILES, key, c.req.raw.body, length, outputType(c.req.query("contentType")));
   if (size !== length) return fail(c, 502, "The file did not save.");
   await countNewFile(c.env, size);
   log.info("job.output", { type: job.type, bytes: size, whole: true });
