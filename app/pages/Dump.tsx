@@ -420,7 +420,7 @@ export function Dump() {
                 ) : dump.status === "queued" || dump.status === "cutting" ? (
                   <>
                     <strong>Your upload is in and your posts are being made.</strong> {dump.progress ? `Now: ${dump.progress.step} (${dump.progress.done}/${dump.progress.total}). ` : ""}{COME_BACK} You can leave this page.
-                    {workView ? <> <Link to={`/work/${dump.id}`} className="btn small" data-work-link>Watch it on Work</Link></> : null}
+                    {workView ? <><br /><Link to={`/work/${dump.id}`} className="btn small" data-work-link>Watch it on Work</Link></> : null}
                   </>
                 ) : dump.status === "ready" ? (
                   <>

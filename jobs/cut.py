@@ -2205,7 +2205,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
         heard[a["id"]] = (tr, speech_runs(wav, info["duration"]), camera_mode(spec, a))
     # 3b. SEE: the saved sheet, else up to 3 videos per free vision call, else the local model (jobs/see.py)
     progress("Looking at your videos", 0, len(prepared))
-    sheets.update(V.see_videos(key, [{"asset_id": a["id"], "video": norm, "duration": info["duration"], "notes": " ".join(x for x in (spec.get("notes", ""), a.get("file_note") or "") if x)} for a, norm, info, _w in prepared], services, work, cached, service_looks))
+    sheets.update(V.see_videos(key, [{"asset_id": a["id"], "video": norm, "duration": info["duration"], "notes": " ".join(x for x in (spec.get("notes", ""), a.get("file_note") or "") if x), "picture": meta[a["id"]]["photo"]} for a, norm, info, _w in prepared], services, work, cached, service_looks))
     progress("Looking at your videos", len(prepared), len(prepared))
     # A flyer keeps every word (has_words); a photo a model said has none fills the frame as before.
     for a, norm, _info, _w in prepared:

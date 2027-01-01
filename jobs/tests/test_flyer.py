@@ -82,6 +82,36 @@ class Words(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
+class SavedSheet(unittest.TestCase):
+    """A picture looked at before anyone was asked about its words is asked once, and only that."""
+
+    def setUp(self) -> None:
+        self.work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.work, ignore_errors=True)
+        self.video = self.work / "still.mp4"
+        cut.photo_video(flyer(self.work / "flyer.png"), self.video)
+
+    def see(self, saved: dict, answer: object, picture: bool = True) -> tuple["V.ShotSheet", int]:
+        item = {"asset_id": "ast_f", "video": self.video, "duration": 5.5, "picture": picture}
+        shot = {"start": 0, "end": 5.5, "what": "a picture", "state": "n/a", **saved}
+        with mock.patch.object(V, "ask_vision", return_value=(answer, "free")) as ask:
+            out = V.see_videos("k", [item], [], self.work, {"ast_f": {"source": "vision:test", "shots": [shot]}})
+        return out["ast_f"], ask.call_count
+
+    def test_an_older_wordless_picture_is_asked_once_and_the_answer_is_kept(self) -> None:
+        sheet, asked = self.see({}, {"words": False})
+        self.assertEqual((asked, [s.words for s in sheet.shots], sheet.to_json()["shots"][0]["words"]), (1, [False], False))
+        self.assertEqual(sheet.shots[0].what, "a picture")  # nothing else about the saved look changes
+
+    def test_no_answer_leaves_the_sheet_as_it_was(self) -> None:
+        sheet, asked = self.see({}, None)
+        self.assertEqual((asked, sheet.shots[0].words, V.has_words(sheet)), (1, None, True))
+
+    def test_an_answered_sheet_and_a_video_are_not_asked(self) -> None:
+        self.assertEqual(self.see({"words": True}, {"words": False})[1], 0)
+        self.assertEqual(self.see({}, {"words": False}, picture=False)[1], 0)
+
+
 class Flyer(unittest.TestCase):
     def setUp(self) -> None:
         self.work = Path(tempfile.mkdtemp())
@@ -121,7 +151,7 @@ class Flyer(unittest.TestCase):
         out, norm = self.render(words=False)  # the same look does draw on a wordless photo
         self.assertGreater(drawn_over(out, norm, 4.6), 0.02)
 
-    def dump(self, words: bool) -> tuple[dict, list[str]]:
+    def dump(self, words: bool | None) -> tuple[dict, list[str]]:
         def download(_key: str, dest: Path) -> Path:
             shutil.copy(self.picture, dest)
             return dest
@@ -135,14 +165,21 @@ class Flyer(unittest.TestCase):
         spec = {
             "dump_id": "dmp_test", "door": "new", "notes": "", "camera": "off", "output_prefix": "clips/dmp_test/", "llm_key": "TEST-not-a-key",
             "assets": [{"id": "ast_f", "r2_key": "raw/f", "allowed_platforms": ["tiktok"], "mime_type": "image/png"}],
-            "shot_sheets": {"ast_f": {"source": "gemini", "shots": [{"start": 0, "end": 5.5, "what": "a picture", "state": "n/a", "words": words}]}},
+            "shot_sheets": {"ast_f": {"source": "vision:test", "shots": [{"start": 0, "end": 5.5, "what": "a picture", "state": "n/a", **({} if words is None else {"words": words})}]}},
             "studio_rules": {"cta_phrases": [CTA], "cta_link": f"https://{LINK}", "bar": 0},
             "target_clips": {"min": 1, "max": 1}, "rotation": ["clean"], "looks": {"clean": {"captions": "clean", "hook": "top_bold"}},
             "music": [], "steer": {},
         }
         with mock.patch.object(cut, "ask_text", ask), mock.patch.dict("os.environ", {"OPENROUTER_API_KEY": ""}):
-            out = cut.cut_dump(spec, self.work / f"w{int(words)}", download, lambda *_: None, lambda *_: None, {"whisper": False, "mediapipe": False})
+            out = cut.cut_dump(spec, self.work / f"w{words}", download, lambda *_: None, lambda *_: None, {"whisper": False, "mediapipe": False})
         return out, asked
+
+    def test_an_upload_seen_before_the_question_is_asked_it_now(self) -> None:
+        with mock.patch.object(cut.V, "ask_vision", return_value=({"words": False}, "free")):
+            out, _asked = self.dump(words=None)
+        self.assertTrue(out["clips"])
+        self.assertTrue(all(LINK in c["caption"] for c in out["clips"]))  # a photo again, not a flyer
+        self.assertIs(out["shot_sheets"]["ast_f"]["shots"][0]["words"], False)  # kept for next time
 
     def test_a_flyer_clip_carries_no_studio_call_to_action(self) -> None:
         out, asked = self.dump(words=True)

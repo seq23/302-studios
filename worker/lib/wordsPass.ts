@@ -252,7 +252,7 @@ async function askModel(env: Env, system: string, user: string, state: { dailyUn
 }
 
 /** A flyer clip's draft with every line read by the no-ask check; null when no model could read it. */
-async function noAskDraft(env: Env, d: DraftWords): Promise<DraftWords | null> {
+async function noAskDraft(env: Env, d: Partial<DraftWords>): Promise<Partial<DraftWords> | null> {
   const got = await noAsk(env, [d.hook ?? "", d.caption ?? "", d.voice ?? "", ...(d.beats ?? [])]);
   if (!got) return null;
   const [hook, caption, voice, ...beats] = got;

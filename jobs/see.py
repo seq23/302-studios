@@ -275,7 +275,13 @@ assert FRAMES_SYSTEM != SHEET_SYSTEM
 
 def picture_has_words(key: str | None, image: Path) -> bool:
     """True unless a model plainly says the picture carries no words to read: a flyer must be kept
-    whole, so no answer counts as words. Free models only: never the studio's own or a paid pick."""
+    whole, so no answer counts as words."""
+    return picture_words(key, image) is not False
+
+
+def picture_words(key: str | None, image: Path) -> bool | None:
+    """What a model says about one picture's words; None = no model said. Free models only: never
+    the studio's own or a paid pick."""
     before = A.AI_MODELS.get("paid"), A.AI_MODELS.get("own")
     A.AI_MODELS.update(paid=False, own=None)
     try:
@@ -285,7 +291,20 @@ def picture_has_words(key: str | None, image: Path) -> bool:
         answer = None
     finally:
         A.AI_MODELS.update(paid=before[0], own=before[1])
-    return not (isinstance(answer, dict) and answer.get("words") is False)
+    words = answer.get("words") if isinstance(answer, dict) else None
+    return words if isinstance(words, bool) else None
+
+
+def look_for_words(key: str | None, sheet: ShotSheet, video: Path, duration: float, out_dir: Path) -> None:
+    """A still picture saved before anyone was asked about its words: ask once and keep only that
+    answer. No answer leaves the sheet as it was (has_words then keeps the picture whole)."""
+    if not any(s.words is None for s in sheet.shots):
+        return
+    frames, _times = extract_frames(video, duration, out_dir, max_cells=1)
+    said = picture_words(key, frames[0]) if frames else None
+    if said is not None:
+        for s in sheet.shots:
+            s.words = said if s.words is None else s.words
 
 
 def sheet_prompt(services: list[str], times: list[float], notes: str) -> str:
@@ -649,8 +668,8 @@ def parse_batch(answer: Any, batch: list[dict[str, Any]], services: list[str], s
 
 
 def see_videos(key: str | None, items: list[dict[str, Any]], services: list[str], work: Path, cached: dict[str, Any] | None = None, looks: dict[str, str] | None = None) -> dict[str, ShotSheet]:
-    """Shot sheets for a dump. items: {asset_id, video, duration, notes}. The saved sheet when there
-    is one (never looked at again); else up to BATCH_VIDEOS videos per free-model call; a video the
+    """Shot sheets for a dump. items: {asset_id, video, duration, notes, picture}. The saved sheet when
+    there is one (never looked at again, but a still picture with no answer about its words is asked that once); else up to BATCH_VIDEOS videos per free-model call; a video the
     batch did not cover gets its own picture down the ladder (OpenRouter if budget is left, else the
     local open model), then the CLIP backup, then "unsure". Never raises."""
     cached = cached or {}
@@ -659,6 +678,8 @@ def see_videos(key: str | None, items: list[dict[str, Any]], services: list[str]
     for it in items:
         sh = ShotSheet.from_json(cached.get(it["asset_id"]), it["asset_id"], it["duration"], services) if cached.get(it["asset_id"]) else None
         if sh:
+            if it.get("picture"):
+                look_for_words(key, sh, it["video"], it["duration"], work / f"words_{it['asset_id']}")
             out[it["asset_id"]] = sh
             log("see.sheet", source="cached", shots=len(sh.shots))
             continue
