@@ -92,14 +92,18 @@ export function accountUserPrompt(read: readonly AccountRead[]): string {
 
 export type Suggestions = Partial<Record<BrandProfileKey, string>>;
 
+/** The suggested parts in a model's answer. {} when it answered with nothing to suggest (the accounts
+ * said too little); null only when the answer is not the object that was asked for. */
 export function parseSuggestions(text: string): Suggestions | null {
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) return null;
   try {
-    const all = cleanSections(JSON.parse(m[0]));
+    const raw = JSON.parse(m[0]) as Record<string, unknown>;
+    if (!SUGGEST_KEYS.some((k) => typeof raw[k] === "string")) return null;
+    const all = cleanSections(raw);
     const out: Suggestions = {};
     for (const k of SUGGEST_KEYS) if (all[k]) out[k] = all[k];
-    return Object.keys(out).length ? out : null;
+    return out;
   } catch {
     return null;
   }

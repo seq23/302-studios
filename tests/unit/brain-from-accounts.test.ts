@@ -160,6 +160,9 @@ describe("what comes back from outside", () => {
   it("keeps only parts it may suggest", () => {
     expect(parseSuggestions('{"video_feel":"fast","who":"Lawyers","other":"x"}')).toEqual({ who: "Lawyers" });
     expect(parseSuggestions("no json")).toBeNull();
+    // Accounts that say too little: every part comes back empty, which is an answer, not a failure.
+    expect(parseSuggestions('{"who":"","voice":""}')).toEqual({});
+    expect(parseSuggestions('{"other":"x"}')).toBeNull();
     expect(accountUserPrompt([{ platform: "youtube", handle: "h", items: 1, text: "ACCOUNT TEXT" }])).toContain("\naccount text\n");
   });
 });
