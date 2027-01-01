@@ -44,7 +44,7 @@ photos.patch("/packs/:id", async (c) => {
 photos.post("/packs/:id/make", async (c) => {
   // A new user's first photo posts wait for her niche brief (researched once); a failed one is a named stop.
   const niche = await firstUploadGate(c.env, c.get("user")?.email ?? null);
-  if (niche) return fail(c, 409, niche.message, niche.fix_guide ?? "niche-brief");
+  if (niche) return fail(c, 409, niche.failed ? niche.message : "Learning your niche first. Tap Make my posts again when that is done.", niche.fix_guide ?? "niche-brief");
   const r = await makePack(c.env, c.req.param("id"), async (env, packId) => {
     const d = await dispatchJob(env, "photopack", packId);
     return { dispatched: d.dispatched, error: d.error };

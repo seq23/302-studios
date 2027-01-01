@@ -18,3 +18,15 @@ describe("the Work list and uploads with no files", () => {
     expect(h.one<{ n: number }>("SELECT COUNT(*) AS n FROM dumps").n).toBe(4);
   });
 });
+
+describe("what the upload screen may promise", () => {
+  it("says an unsent upload will not start by itself while the niche research has failed", async () => {
+    const h = await harness();
+    h.db.raw.exec("INSERT INTO dumps (id, door, status) VALUES ('dmp_one', 'new', 'uploading')");
+    const starts = async () => ((await h.call("GET", "/api/dumps/dmp_one")).json.dump as { starts_by_itself: boolean }).starts_by_itself;
+    h.db.raw.exec("DELETE FROM niche_briefs");
+    expect(await starts()).toBe(true);
+    h.db.raw.exec("INSERT INTO niche_briefs (id, status, origin, error, created_at, updated_at) VALUES ('nbr_x', 'failed', 'research', 'no accounts found', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z')");
+    expect(await starts()).toBe(false);
+  });
+});

@@ -142,6 +142,8 @@ export interface DumpSummary {
   archived_at?: string | null;
   /** Saved and waiting for the one-time look at her niche (a brand-new studio); it goes by itself. The plain line to show. */
   waiting_line?: string | null;
+  /** False while the niche research has failed: an unsent upload would not start by itself. */
+  starts_by_itself?: boolean;
   /** What the studio thinks the footage shows (the plain line, shared/looksLike.ts); null before a cut. */
   looks_like?: LooksLike | null;
   /** What she picked on "Change" (the next cut follows it). */
