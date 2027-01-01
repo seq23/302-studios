@@ -10,7 +10,7 @@ import { Link, useParams } from "react-router-dom";
 import { get, post } from "../lib/api";
 import { plural } from "../lib/format";
 import { Empty, HelpButton, Modal, Notice, PageHead, Skeleton, useLoad, useToast } from "../components/ui";
-import type { WorkHold, WorkStage } from "@shared/work";
+import { comingLine, type WorkHold, type WorkStage } from "@shared/work";
 import { MAX_REASON_CHARS } from "@shared/feedback";
 import "../styles/lanes.css";
 
@@ -19,6 +19,7 @@ interface WorkDump {
   created_at: string;
   notes: string;
   status: string;
+  waiting_note: string | null;
   clips_made: number;
   fraction: number;
   stages: WorkStage[];
@@ -64,6 +65,17 @@ interface WorkDetail {
 }
 
 const busyStage = (stages: WorkStage[]) => stages.some((s) => s.state === "working");
+
+const beingMade = (d: Pick<WorkDump, "status" | "stages">) => d.status === "queued" || d.status === "cutting" || busyStage(d.stages);
+
+/** The open page keeps refreshing while anything can change by itself: being made, or held (the studio retries and sends alone). */
+export const stillMoving = (d: Pick<WorkDump, "status" | "stages" | "hold">) => beingMade(d) || !!d.hold;
+
+/** An upload being made: the step it is on and when to come back. */
+function Coming({ dump }: { dump: WorkDump }) {
+  const line = comingLine(dump.stages, dump.status, dump.waiting_note);
+  return line ? <p className="work-coming" data-coming>{line}</p> : null;
+}
 const ENGINE_LABEL: Record<string, string> = { transcript: "Listening", picker: "Picked the moments", crop: "Framing", subtitles: "Captions on screen" };
 
 /** Refresh every few seconds while something is still being made. */
@@ -130,7 +142,7 @@ function Hold({ dumpId, hold, onDone }: { dumpId: string; hold: WorkHold | null;
 
 function WorkList() {
   const list = useLoad(() => get<{ dumps: WorkDump[] }>("/api/work"));
-  usePoll(!!list.data?.dumps.some((d) => busyStage(d.stages) || d.hold?.kind === "waiting"), list.reload);
+  usePoll(!!list.data?.dumps.some(stillMoving), list.reload);
   return (
     <div className="page work">
       <PageHead eyebrow="Work" title="What the studio is making" lede="Every upload, each step as it happens, and every clip with the reasons behind it.">
@@ -154,6 +166,7 @@ function WorkList() {
                 </span>
               </Link>
               <Hold dumpId={d.id} hold={d.hold} onDone={list.reload} />
+              <Coming dump={d} />
               <StageMeters stages={d.stages} />
             </li>
           ))}
@@ -171,7 +184,7 @@ function WorkOne({ id }: { id: string }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [trimming, setTrimming] = useState<WorkClip | null>(null);
   const [busy, setBusy] = useState(false);
-  usePoll(!!one.data && (busyStage(one.data.dump.stages) || one.data.dump.hold?.kind === "waiting" || one.data.clips.some((c) => c.working)), one.reload);
+  usePoll(!!one.data && (stillMoving(one.data.dump) || one.data.clips.some((c) => c.working)), one.reload);
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -234,6 +247,7 @@ function WorkOne({ id }: { id: string }) {
         <HelpButton guide="review-and-approve-clips" />
       </PageHead>
       <Hold dumpId={d.dump.id} hold={d.dump.hold} onDone={one.reload} />
+      <Coming dump={d.dump} />
       <StageMeters stages={d.dump.stages} />
       {decided.length ? (
         <p className="work-decided" data-decided-by>

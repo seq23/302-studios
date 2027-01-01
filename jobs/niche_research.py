@@ -396,6 +396,9 @@ def research_brief(spec: dict[str, Any], web: Any, ask: Any) -> dict[str, Any]:
             videos.extend(web.youtube(q, PER_VIDEO_QUERY))
         except Exception:  # noqa: BLE001
             log("brief.search_failed")
+        # Not reached once (each try can take 2 minutes): stop, never spend the job on the rest.
+        if "youtube" in getattr(web, "blocked", ()):
+            break
     log("brief.searched", results=len(results), videos=len(videos))
     results = interleave(results, videos, BRIEF_ROWS)
     if not results:

@@ -57,6 +57,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** What a failed call says. A saved-and-waiting reply (nothing went wrong) is a normal note, not a red one. */
+export const failureToast = (e: unknown, fallback: string): { text: string; bad: boolean; fix?: string } =>
+  e instanceof ApiFailure ? { text: e.body.error, bad: !e.body.waiting, fix: e.body.fix_guide } : { text: e instanceof Error && e.message ? e.message : fallback, bad: true };
+
 export function useToast() {
   const { push } = useContext(ToastCtx);
   // One object per provider, not per render: screens put `toast` in useCallback/useEffect deps
@@ -68,8 +72,7 @@ export function useToast() {
       /** "Archived. [Undo]": the toast carries the one tap that takes it back. */
       undo: (text: string, run: () => void) => push({ text, action: { label: "Undo", run } }),
       bad: (e: unknown, fallback = "Something went wrong.") => {
-        if (e instanceof ApiFailure) push({ text: e.body.error, bad: true, fix: e.body.fix_guide });
-        else push({ text: e instanceof Error && e.message ? e.message : fallback, bad: true });
+        push(failureToast(e, fallback));
       },
     }),
     [push],

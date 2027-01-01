@@ -76,6 +76,8 @@ list and setup are in `README.md`.
   never deleted). A failed digest is tried twice that day (`email_digests.attempts`), the next day carries it.
   Exempt: login codes, sends she asked for with a button, and a photo post's "Going out soon" (sent on its own
   before the post goes; a refused send is tried again on the next tick). `worker/lib/digest.ts`, `digestQueue.ts`.
+  Also exempt: "your posts are ready" and "your YouTube video is ready" after an upload (`clips_ready`, `sendNow`
+  at the two call sites): she asked for those posts and the upload screen promises that email.
 - A refused send says why: the Email (Resend) light and `email_digests.error` carry Resend's error name and a
   scrubbed message. "key belongs to a domain that is not verified" (HTTP 400) = replace that studio's
   `RESEND_API_KEY` with a key on a verified domain (found 21 Dec 2026 on two studios).

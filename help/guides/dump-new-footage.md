@@ -33,7 +33,7 @@ Say anything the studio should know, like "just one reel of the balloon arch, no
 ![Step 4](/help/screenshots/dump-new-footage-4.png)
 <!-- target: [data-dump-button] -->
 
-Tap **Make my posts**. The studio makes your posts and emails you when they are ready to look at, usually 10 to 30 minutes later.
+Tap **Make my posts**. The studio makes your posts and emails you as soon as they are ready to look at. Come back in about 10 to 30 minutes; a long video can take longer. **Work** shows your upload and the step it is on.
 
 ## More options (you never have to open this)
 

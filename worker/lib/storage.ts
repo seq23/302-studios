@@ -466,8 +466,8 @@ export async function tidyDaily(env: Env, now = new Date()): Promise<{ dumps: nu
   const at = nowIso();
   let dumps = 0;
   const { results: ds } = await env.DB.prepare(
-    "SELECT d.id, d.status, d.created_at, d.ready_at, (SELECT COUNT(*) FROM clips c WHERE c.dump_id = d.id AND c.status = 'draft' AND c.hidden = 0) AS visible_drafts FROM dumps d WHERE d.archived_at IS NULL AND d.status IN ('reviewed','failed','ready','uploading') LIMIT 2000",
-  ).all<{ id: string; status: string; created_at: string; ready_at: string | null; visible_drafts: number }>();
+    "SELECT d.id, d.status, d.created_at, d.ready_at, d.waiting_setup_at, (SELECT COUNT(*) FROM clips c WHERE c.dump_id = d.id AND c.status = 'draft' AND c.hidden = 0) AS visible_drafts FROM dumps d WHERE d.archived_at IS NULL AND d.status IN ('reviewed','failed','ready','uploading') LIMIT 2000",
+  ).all<{ id: string; status: string; created_at: string; ready_at: string | null; waiting_setup_at: string | null; visible_drafts: number }>();
   for (const d of ds) {
     if (!dumpArchiveDue(d, now)) continue;
     await env.DB.prepare("UPDATE dumps SET archived_at = ?, archived_by = 'tidy' WHERE id = ? AND archived_at IS NULL").bind(at, d.id).run();

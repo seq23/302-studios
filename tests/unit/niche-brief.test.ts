@@ -19,12 +19,15 @@ const briefJobs = (h: Awaited<ReturnType<typeof harness>>) => h.all<{ id: string
 
 describe("research runs once, at a new user's first upload, and never again", () => {
   it("the first dump waits with the calm line, the brief comes in, the dump goes by itself; a second dump starts nothing", async () => {
-    const h = await harness({}, { brief: false });
+    const h = await harness({ UPGRADES: JSON.stringify({ workView: true }) } as never, { brief: false });
     expect((await briefState(h.env)).state).toBe("none");
     await uploadingDump(h, "dmp_first");
     const first = await h.call("POST", "/api/dumps/dmp_first/dump");
     expect(first.status).toBe(409);
     expect(first.json.error).toBe(BRIEF_WAITING);
+    expect(first.json.waiting).toBe(true);
+    // A retry can be 45 minutes away: the waiting line never promises a moment.
+    expect(((await h.call("GET", "/api/work/dmp_first")).json as { dump: { hold: { message: string } } }).dump.hold.message).not.toContain("in a moment");
     expect(briefJobs(h)).toHaveLength(1);
     // Tapping Dump again while it researches starts nothing new.
     expect((await h.call("POST", "/api/dumps/dmp_first/dump")).json.error).toBe(BRIEF_WAITING);
@@ -73,7 +76,7 @@ describe("the cut's writers read the brief", () => {
 
 describe("a failed research run blocks the writers (never generic copy)", () => {
   it("no words, no photo captions, no dump; the named stop shows with Try again, which runs it once more", async () => {
-    const h = await harness({}, { brief: false });
+    const h = await harness({ UPGRADES: JSON.stringify({ workView: true }) } as never, { brief: false });
     h.db.raw.exec(`INSERT INTO niche_briefs (id, user_email, status, error, origin, created_at, updated_at) VALUES ('nbr_x', 'owner@example.com', 'failed', 'The free research found 2 real accounts in this niche (5 are needed). Nothing is written for your studio until it works. Tap Try again.', 'research', '2026-11-07T15:00:00.000Z', '2026-11-07T15:00:00.000Z')`);
     // A clip waiting for its words stays waiting: nothing written.
     h.db.raw.exec(`INSERT INTO dumps (id, door, notes, status, created_at) VALUES ('dmp_w', 'new', '', 'ready', '2026-11-07T15:00:00.000Z');
@@ -93,6 +96,14 @@ describe("a failed research run blocks the writers (never generic copy)", () => 
     const d = await h.call("POST", "/api/dumps/dmp_f/dump");
     expect(d.status).toBe(409);
     expect(d.json).toMatchObject({ error: expect.stringMatching(/Try again/), fix_guide: "niche-brief" });
+    // Work says it in plain words.
+    const held = ((await h.call("GET", "/api/work/dmp_f")).json as { dump: { hold: { message: string } } }).dump.hold;
+    expect(held.message).toBe("Your video is safe. We could not finish the research your posts need. We will keep trying, or tap Try again.");
+    // Saved and waiting: however old, the daily tidy leaves it to its retries.
+    h.db.raw.exec("UPDATE dumps SET created_at = '2020-01-01T00:00:00.000Z' WHERE id = 'dmp_f'");
+    const { tidyDaily } = await import("@worker/lib/storage");
+    expect(await tidyDaily(h.env as Env)).not.toBeNull();
+    expect(h.one<{ archived_at: string | null }>("SELECT archived_at FROM dumps WHERE id = 'dmp_f'").archived_at).toBeNull();
     // The studio says so, with Try again; Try again runs it once more.
     expect((await briefState(h.env)).state).toBe("failed");
     expect(briefJobs(h)).toHaveLength(0);

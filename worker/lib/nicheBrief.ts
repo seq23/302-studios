@@ -16,7 +16,7 @@ import { dispatchJob } from "../services/github";
 import { cleanBrief, type NicheBrief } from "@shared/nicheBrief";
 
 export const BRIEF_HEALTH = "Your niche brief";
-export const BRIEF_WAITING = "Learning your niche first, about a minute. Your dump goes by itself when it's done.";
+export const BRIEF_WAITING = "Learning your niche first. Your video goes by itself as soon as that is done.";
 export const BRIEF_FAILED = "We couldn't research your niche with the free tools. Nothing is written for your studio until it works. Tap Try again.";
 export const BRIEF_FIX_GUIDE = "niche-brief";
 /** A research run that has not answered after this long counts as failed (the named stop shows). */

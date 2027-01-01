@@ -153,7 +153,7 @@ export async function applyFullResult(env: Env, jobId: string, dumpId: string, r
   log.info("fullvideo.apply", { seconds: Math.round(p.duration), chapters: chapters.length });
   const s = await readSettings(env);
   const { html, text } = emailFrame("Your YouTube video is ready", ["We drafted the title, description, chapters, tags and three thumbnails. Nothing posts until you approve it.", "Pick a thumbnail, check the words, then Approve."], { label: "Review it", url: `${env.PUBLIC_BASE_URL}/review` });
-  await sendEmail(env, { kind: "clips_ready", to: s.notify_emails, subject: "Your YouTube video is ready to review", html, text, refId: dumpId });
+  await sendEmail(env, { kind: "clips_ready", to: s.notify_emails, subject: "Your YouTube video is ready to review", html, text, refId: dumpId, sendNow: true });
 }
 
 export const fullVideoJob: JobHandler = {

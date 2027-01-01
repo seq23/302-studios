@@ -84,7 +84,7 @@ function view(r: DumpDb): DumpSummary {
 }
 
 /** An upload that is saved and waiting says so, and that it needs nothing from her. */
-export const WAITING_LINE = "Your videos are saved. Your posts start by themselves in a moment. Nothing is needed from you.";
+export const WAITING_LINE = "Your videos are saved. Your posts start by themselves as soon as the research is done. Nothing is needed from you.";
 
 /** While Dump is open it asks the connected editors how they are doing (throttled per job). */
 async function pollWhileOpen(c: { env: Env; executionCtx: { waitUntil(p: Promise<unknown>): void } }) {
@@ -252,13 +252,13 @@ dumps.delete("/:id/assets/:assetId", async (c) => {
   return c.json({ ok: true });
 });
 
-type Sent = { ok: true; jobId: string | null; editor: string } | { ok: false; status: 404 | 409 | 422 | 502; error: string; fix_guide?: string };
+type Sent = { ok: true; jobId: string | null; editor: string } | { ok: false; status: 404 | 409 | 422 | 502; error: string; fix_guide?: string; waiting?: boolean };
 
 /** The Dump button. Requires at least one uploaded file; queues the cut job. */
 dumps.post("/:id/dump", async (c) => {
   const r = await sendDump(c.env, c.req.param("id"), c.get("user").email, true);
   if (!r.ok) {
-    const body: ApiError = { error: r.error, ...(r.fix_guide ? { fix_guide: r.fix_guide } : {}) };
+    const body: ApiError = { error: r.error, ...(r.fix_guide ? { fix_guide: r.fix_guide } : {}), ...(r.waiting ? { waiting: true } : {}) };
     return c.json(body, r.status);
   }
   return c.json({ ok: true, jobId: r.jobId, editor: r.editor });
@@ -291,7 +291,7 @@ export async function sendDump(env: Env, id: string, email: string | null, markW
   const niche = await firstUploadGate(env, email);
   if (niche) {
     if (markWaiting) await env.DB.prepare("UPDATE dumps SET waiting_setup_at = COALESCE(waiting_setup_at, ?) WHERE id = ? AND status = 'uploading'").bind(nowIso(), id).run();
-    return { ok: false, status: 409, error: niche.message, ...(niche.fix_guide ? { fix_guide: niche.fix_guide } : {}) };
+    return { ok: false, status: 409, error: niche.message, waiting: !niche.failed, ...(niche.fix_guide ? { fix_guide: niche.fix_guide } : {}) };
   }
 
   // The full-video door: one video, whole, through its own job; never the cutter (validator

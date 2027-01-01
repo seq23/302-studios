@@ -23,6 +23,7 @@ import { NotFollowedList, SteerPanel, UnderstoodNote, type SteerLook, type Steer
 import type { QuickFix, SaidBack, SteerControls, Understood } from "@shared/steer";
 import { isPhoto, PACK_MAX_PHOTOS } from "@shared/photoPosts";
 import { useApp } from "../state";
+import { COME_BACK } from "@shared/work";
 import "../styles/dump.css";
 
 type Door = "new" | "recycle" | "youtube";
@@ -306,6 +307,10 @@ export function Dump() {
   const totalBytes = assets.reduce((n, a) => n + a.size_bytes, 0);
   // The one next step: choose videos until something is uploaded, then press Dump.
   const hasVideos = uploadedCount > 0;
+  const sendLabel = door === "youtube" ? "Send 1 full video" : door === "recycle" ? `Reuse ${uploadedCount || ""} ${uploadedCount === 1 ? DOORS.recycle.noun[0] : DOORS.recycle.noun[1]}`.replace("  ", " ") : "Make my posts";
+  // Every file is in (none still going, none failed or cut off): the screen says so and what is next.
+  const doneHere = new Set(local.filter((l) => l.status === "uploaded").map((l) => l.assetId));
+  const allSaved = hasVideos && local.every((l) => l.status === "uploaded") && assets.every((a) => a.upload_status === "uploaded" || doneHere.has(a.id));
   // The line is said back from the start and again whenever what it depends on changes (files added or removed).
   const sayBackFor = editable && door !== "youtube" ? `${dumpId ?? ""}:${uploadedCount}` : null;
   useEffect(() => {
@@ -347,6 +352,14 @@ export function Dump() {
           {dump?.waiting_line && editable ? (
             <Notice tone="info">
               <span data-saved-waiting>{dump.waiting_line}</span>
+            </Notice>
+          ) : null}
+          {editable && !demo && allSaved && !dump?.waiting_line ? (
+            <Notice tone="ok">
+              <span data-upload-saved>
+                <strong>Upload complete and saved.</strong> One step left: tap “{sendLabel}” below. If you leave it, it starts by itself after about 6 hours.
+                {workView && dumpId ? <> <Link to={`/work/${dumpId}`} data-work-link>See it on Work</Link></> : null}
+              </span>
             </Notice>
           ) : null}
           {editable && demo ? (
@@ -405,8 +418,8 @@ export function Dump() {
                   <span data-waiting-line>{dump.error_summary}</span>
                 ) : dump.status === "queued" || dump.status === "cutting" ? (
                   <>
-                    <strong>Making your posts…</strong> {dump.progress ? `${dump.progress.step} (${dump.progress.done}/${dump.progress.total})` : "usually 10 to 30 minutes"}. We’ll email you when they’re ready. You can leave this page.
-                    {workView ? <> <Link to={`/work/${dump.id}`} data-work-link>Watch each step</Link></> : null}
+                    <strong>Your upload is in and your posts are being made.</strong> {dump.progress ? `Now: ${dump.progress.step} (${dump.progress.done}/${dump.progress.total}). ` : ""}{COME_BACK} You can leave this page.
+                    {workView ? <> <Link to={`/work/${dump.id}`} className="btn small" data-work-link>Watch it on Work</Link></> : null}
                   </>
                 ) : dump.status === "ready" ? (
                   <>
@@ -472,7 +485,7 @@ export function Dump() {
           {editable && door === "youtube" ? (
             <div className="row wrap">
               <button className="btn big" data-primary={hasVideos ? true : undefined} disabled={sending || uploading || uploadedCount !== 1 || space.data?.fits === false} onClick={send} data-dump-button>
-                {sending ? "Sending…" : "Send 1 full video"}
+                {sending ? "Sending…" : sendLabel}
               </button>
               <span className="hint">{uploadedCount > 1 ? "A full video is one video. Remove the others, or add them as new videos." : "No cutting, no vertical crop: we draft the title, description, chapters, tags and three thumbnails. We'll email you when it's ready to approve."}</span>
             </div>

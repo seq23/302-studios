@@ -76,7 +76,8 @@ describe("Work says why a finished upload has not started", () => {
     failedBrief(h, 2);
     const brief = await briefState(h.env as Env);
     expect(brief).toMatchObject({ state: "failed" });
-    expect(await holdOf(h, "dmp_held")).toEqual({ kind: "failed", message: `Your upload is saved but has not started. ${(brief as { error: string }).error} The studio also tries again by itself.` });
+    // The card says it in one short line; the job's longer reason stays on the niche brief line (review of #104).
+    expect(await holdOf(h, "dmp_held")).toEqual({ kind: "failed", message: "Your video is safe. We could not finish the research your posts need. We will keep trying, or tap Try again." });
     const d = (await h.call("GET", "/api/work/dmp_held")).json.dump as { stages: { key: string; state: string; note: string }[] };
     expect(d.stages[0]).toMatchObject({ key: "upload", state: "done", note: "1 file saved" });
   });
