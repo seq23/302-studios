@@ -27,7 +27,7 @@ Tap **Add the before photo**, then **Add the after photo**. The studio makes a b
 ![Step 3](/help/screenshots/photo-posts-3.png)
 <!-- target: .photos-add [data-primary]:last-of-type -->
 
-Write what the photo shows if you like (it helps the captions), then tap **Make my posts**. Faces and house numbers are blurred before anything posts.
+Write what the photo shows if you like (it helps the captions), then tap **Make my posts**. Faces and house numbers are blurred before anything posts. A flyer is kept whole. When we can tell a photo is a flyer, its date, time and price stay readable, unless your studio hides addresses.
 
 ## See what goes out, and when
 

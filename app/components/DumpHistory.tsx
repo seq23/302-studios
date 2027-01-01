@@ -120,7 +120,7 @@ export function DumpHistory({ refreshKey }: { refreshKey: unknown }) {
                 <Link key={d.id} to={d.status === "ready" ? "/review" : `/dump/${d.id}`} className="list-row" data-dump-row={d.id}>
                   <div className="grow">
                     <div className="title">
-                      {fmtDate(d.created_at)} · {d.door === "new" ? "New videos" : d.door === "youtube" ? "Full video for YouTube" : "Old posts"} · {plural(d.files, "video")}
+                      {fmtDate(d.created_at)} · {d.door === "new" ? "New videos" : d.door === "youtube" ? "Full video for YouTube" : "Old posts"} · {plural(d.files, d.door === "youtube" ? "video" : "file")}
                     </div>
                     <div className="meta">
                       {d.held_note ? <span className="pill warn">Held</span> : null} <span className={`pill ${s.tone}`}>{s.text}</span> {d.clips_made ? `${plural(d.clips_made, "clip")} made` : d.status === "cutting" && d.progress ? `${d.progress.step}…` : ""}

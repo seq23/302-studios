@@ -33,11 +33,11 @@ Read `~/Brains/spry.md` before any work (business facts, priorities, voice, sett
   own accounts, plus studio email, OpenRouter, Firecrawl and Hunter on the host's personal accounts
   by owner decision 7 Oct 2026 (`worker/lib/hostKeys.ts`, validator `host-keys-host-only`); README
   "A host-run studio: whose account runs what") and **client**
-  (Sample 2/3: none of the host's software, keys, data, emails or links; every service is the
-  client's own, pasted on Setup). Porch & Party Studio (slug `sample1`) became host-accounts on the
-  owner's word 22 Oct 2026 for studio email, AI writing and the job runner only: a host-accounts
-  studio reads only the host keys its registry `hostKeys` names, and the exact list per studio is
-  pinned in `scripts/validators/host-keys-host-only.mjs` (ALLOWED).
+  (none of the host's software, keys, data, emails or links; every service is the client's own,
+  pasted on Setup). A host-accounts studio reads only the host keys its registry `hostKeys` names,
+  and the exact list per studio is pinned in `scripts/validators/host-keys-host-only.mjs`
+  (ALLOWED). The committed `studios/` holds `demo` and `studio1`; client studios handed over on
+  the 302 site are read from the private registry at deploy (`scripts/lib/private-registry.mjs`).
 
 ## Locked decisions you do not reopen
 

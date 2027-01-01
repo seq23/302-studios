@@ -50,6 +50,13 @@ beforeEach(async () => {
   await db.DB.prepare("INSERT INTO jobs (id, type, status, ref_id, nonce) VALUES ('job_cut1', 'cut', 'running', 'dmp_a', 'n_1')").run();
 });
 
+/** Start and send one piece the way a job or her browser does; returns what completing needs. */
+async function onePiece() {
+  const started = (await (await call("POST", "/api/jobs/job_cut1/output/start", { key: KEY, contentType: "video/mp4" })).json()) as { uploadId: string };
+  const part = (await (await call("PUT", `/api/jobs/job_cut1/output/parts/1?key=${encodeURIComponent(KEY)}&uploadId=${started.uploadId}`, FILE)).json()) as { partNumber: number; etag: string };
+  return { uploadId: started.uploadId, parts: [part] };
+}
+
 describe("storage that takes the pieces and will not join them", () => {
   it("logs what the storage answered, and the same file saves in one piece", async () => {
     const s3 = setup({ failJoin: true });
@@ -124,13 +131,6 @@ describe("a big finished file saved in one piece", () => {
 });
 
 describe("storage that takes the file and refuses the size check", () => {
-  /** Start and send one piece the way a job or her browser does; returns what completing needs. */
-  async function onePiece() {
-    const started = (await (await call("POST", "/api/jobs/job_cut1/output/start", { key: KEY, contentType: "video/mp4" })).json()) as { uploadId: string };
-    const part = (await (await call("PUT", `/api/jobs/job_cut1/output/parts/1?key=${encodeURIComponent(KEY)}&uploadId=${started.uploadId}`, FILE)).json()) as { partNumber: number; etag: string };
-    return { uploadId: started.uploadId, parts: [part] };
-  }
-
   it("a job's joined file counts as saved, at its true size", async () => {
     const s3 = setup({ refuseHead: true });
     const { uploadId, parts } = await onePiece();
@@ -164,6 +164,26 @@ describe("storage that takes the file and refuses the size check", () => {
   it("a file that is not there is still not there", async () => {
     setup({ refuseHead: true });
     expect(await env.FILES.head(KEY)).toBeNull();
+  });
+});
+
+describe("storage that says the pieces joined and holds no file", () => {
+  it.each([
+    ["it answers the size check", {}],
+    ["it refuses the size check", { refuseHead: true }],
+  ])("is never counted as saved (%s)", async (_name, opts) => {
+    const s3 = setup({ ...opts, loseJoin: true });
+    // A job's finished clip.
+    const job = await onePiece();
+    const joined = await call("POST", "/api/jobs/job_cut1/output/complete", { key: KEY, ...job });
+    expect(joined.status).toBe(502);
+    expect(s3.objects.has(KEY)).toBe(false);
+    // Her own browser upload (the route answers 502 on null).
+    const browser = await onePiece();
+    expect(await completeParts(env.FILES, KEY, browser.uploadId, browser.parts)).toBeNull();
+    // Refused for this reason, not by tripping over the missing file later.
+    const last = await onePiece();
+    await expect(env.FILES.resumeMultipartUpload(KEY, last.uploadId).complete(last.parts)).rejects.toThrow("s3 complete-head 404");
   });
 });
 

@@ -2205,7 +2205,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
         heard[a["id"]] = (tr, speech_runs(wav, info["duration"]), camera_mode(spec, a))
     # 3b. SEE: the saved sheet, else up to 3 videos per free vision call, else the local model (jobs/see.py)
     progress("Looking at your videos", 0, len(prepared))
-    sheets.update(V.see_videos(key, [{"asset_id": a["id"], "video": norm, "duration": info["duration"], "notes": " ".join(x for x in (spec.get("notes", ""), a.get("file_note") or "") if x)} for a, norm, info, _w in prepared], services, work, cached, service_looks))
+    sheets.update(V.see_videos(key, [{"asset_id": a["id"], "video": norm, "duration": info["duration"], "notes": " ".join(x for x in (spec.get("notes", ""), a.get("file_note") or "") if x), "picture": meta[a["id"]]["photo"]} for a, norm, info, _w in prepared], services, work, cached, service_looks))
     progress("Looking at your videos", len(prepared), len(prepared))
     # A flyer keeps every word (has_words); a photo a model said has none fills the frame as before.
     for a, norm, _info, _w in prepared:
@@ -2416,6 +2416,10 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
     ctx: list[dict[str, Any]] = []
     skipped_looks: set[str] = set()
     for k, (m, src) in enumerate(moments):
+        if is_flyer(part_owners(m), srcs):
+            # A flyer's words come from the studio's words pass only: one writer, with the model's
+            # check that nothing pushes anyone to book.
+            m.words_pending = True
         if m.words_pending:
             m.hook = ""  # no AI words came: nothing stock is burned in (the clip waits for its words)
         asset = next((x for x in assets if x["id"] == m.asset_id), None)
@@ -2525,8 +2529,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
         allowed = next((a.get("allowed_platforms") for a in assets if a["id"] == m.asset_id), None) or ["tiktok", "instagram", "youtube"]
         used = list(dict.fromkeys(part_owners(m)))
         ai_imgs = any(meta.get(x, {}).get("ai_image") for x in used)
-        flyer = is_flyer(used, srcs)
-        words = CM.final_words(m, rules_s, pb, k, ai_imgs, cta=not flyer)
+        words = CM.final_words(m, rules_s, pb, k, ai_imgs)
         clips.append(
             {
                 "id": clip_id,
@@ -2562,7 +2565,7 @@ def cut_dump(spec: dict[str, Any], work: Path, download: Downloader, upload: Upl
                 "files_used": used,
                 "uses_ai_images": ai_imgs,
                 "event_group": m.event_group or "e1",
-                "voice_script": (SCL.clean_script(CM.strip_cta(m.voice, rules_s) if flyer else m.voice, words["caption"], rules_of(m)["cta_phrases"]) or None) if not words["words_pending"] else None,
+                "voice_script": (SCL.clean_script(m.voice, words["caption"], rules_of(m)["cta_phrases"]) or None) if not words["words_pending"] else None,
                 "shot_list": shot_list(m, sheets),
                 "words_pending": words["words_pending"],
                 "_files": (r.mp4, r.cover),

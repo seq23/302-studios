@@ -1,7 +1,7 @@
 // A fake S3 endpoint for tests (worker/services/s3files.ts): tests/unit/s3-files.test.ts, tests/unit/host-storage.test.ts.
 
 /** A tiny S3 server over a Map: the request shapes R2's S3 endpoint answers, including its failure shapes. */
-export function fakeS3(opts: { failPut?: boolean; failJoin?: boolean; refuseHead?: boolean; refuseRead?: boolean; noTotal?: boolean; ignoreRange?: boolean } = {}) {
+export function fakeS3(opts: { failPut?: boolean; failJoin?: boolean; refuseHead?: boolean; refuseRead?: boolean; noTotal?: boolean; ignoreRange?: boolean; loseJoin?: boolean } = {}) {
   const objects = new Map<string, { bytes: Uint8Array; type: string | null; etag: string }>();
   const uploads = new Map<string, { key: string; type: string | null; parts: Map<number, Uint8Array> }>();
   const seen: Request[] = [];
@@ -48,7 +48,8 @@ export function fakeS3(opts: { failPut?: boolean; failJoin?: boolean; refuseHead
       const bytes = new Uint8Array(all.reduce((s, b) => s + b.length, 0));
       let o = 0;
       for (const b of all) bytes.set(b, (o += b.length) - b.length);
-      objects.set(up.key, { bytes, type: up.type, etag: etagOf() });
+      // loseJoin: the host answers that the pieces joined, and holds no file.
+      if (!opts.loseJoin) objects.set(up.key, { bytes, type: up.type, etag: etagOf() });
       uploads.delete(uploadId);
       return new Response("<CompleteMultipartUploadResult/>");
     }

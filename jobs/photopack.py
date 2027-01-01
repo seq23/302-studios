@@ -111,8 +111,9 @@ def find_numbers(img) -> list[tuple[int, int, int, int]]:
     return boxes
 
 
-def check_photo(img, strict: bool) -> tuple[Any, int, int, bool]:
-    """(photo with faces and numbers blurred, faces, numbers, ok). ok=False: the check could not run."""
+def check_photo(img, strict: bool, hide_numbers: bool = True) -> tuple[Any, int, int, bool]:
+    """(photo with faces and numbers blurred, faces, numbers, ok). ok=False: the check could not run.
+    hide_numbers=False is for a flyer only: its date, time and price are the message."""
     faces: list = []
     numbers: list = []
     ok = True
@@ -121,7 +122,7 @@ def check_photo(img, strict: bool) -> tuple[Any, int, int, bool]:
     except Exception:  # noqa: BLE001
         ok = False
     try:
-        numbers = find_numbers(img)
+        numbers = find_numbers(img) if hide_numbers else []
     except Exception:  # noqa: BLE001
         ok = False
     for b in faces:
@@ -135,6 +136,16 @@ def cover_crop(img, w: int, h: int):
     from PIL import ImageOps
 
     return ImageOps.fit(img, (w, h), centering=(0.5, 0.45))
+
+
+def whole_picture(img, w: int, h: int, fg_w: float | None = None, fg_h: float | None = None):
+    """The whole picture, nothing cut off, over a blurred copy of itself that fills the frame."""
+    from PIL import ImageFilter, ImageOps
+
+    back = cover_crop(img, w, h).filter(ImageFilter.GaussianBlur(40)).point(lambda v: int(v * 0.6))
+    front = ImageOps.contain(img, (int(fg_w or w), int(fg_h or h)))
+    back.paste(front, ((w - front.width) // 2, (h - front.height) // 2))
+    return back
 
 
 def silent(seconds: float) -> list[str]:
@@ -332,29 +343,55 @@ def probe_duration(p: Path) -> float:
     return float(out.stdout.strip() or 0)
 
 
-def make_pack(photos: list[tuple[Path, str]], work: Path, strict: bool, before_after: bool, hf_token: str | None = None) -> dict[str, Any]:
-    """photos: (local file, role). Returns local files by piece and the photo check."""
+def make_pack(photos: list[tuple[Path, str]], work: Path, strict: bool, before_after: bool, hf_token: str | None = None, read=None, show_numbers: bool = False) -> dict[str, Any]:
+    """photos: (local file, role). Returns local files by piece and the photo check. read(file) is
+    what a model says, (words, flyer) as see.picture_read: words anything but False = shown whole in
+    every piece (never cropped, never animated by a model). With show_numbers (the studio does not
+    hide addresses) a plain flyer answer also leaves its numbers readable; a screenshot, a document
+    or no answer keeps them blurred. Faces are always blurred."""
     checked: list[tuple[Path, str]] = []
     faces = numbers = 0
     blocked = False
+    flyers: set[Path] = set()
     for i, (src, role) in enumerate(photos):
-        img = open_photo(src)
-        img, f, n, ok = check_photo(img, strict)
+        img, f, n, ok = check_photo(open_photo(src), strict)
+        out = work / f"checked-{i}.jpg"
+        img.save(out, "JPEG", quality=92)
+        # Asked about the blurred copy: the model never sees what the check hides.
+        words, flyer = read(out) if read and ok else (False, False)
+        if flyer is True and show_numbers and n:
+            img, f, n, ok = check_photo(open_photo(src), strict, hide_numbers=False)
+            img.save(out, "JPEG", quality=92)
+        if words is not False:
+            flyers.add(out)
         faces += f
         numbers += n
         if not ok:
             blocked = True
-        out = work / f"checked-{i}.jpg"
-        img.save(out, "JPEG", quality=92)
         checked.append((out, role))
     status = "blocked" if blocked else ("fixed" if faces or numbers else "clean")
     log("photopack.checked", photos=len(checked), faces=faces, numbers=numbers, status=status)
 
+    if blocked:
+        flyers = set()
+
+    def still(p: Path, w: int, h: int, out: Path) -> Path:
+        img = open_photo(p)
+        (whole_picture(img, w, h) if p in flyers else cover_crop(img, w, h)).save(out, "JPEG", quality=88)
+        return out
+
+    def moving(p: Path, name: str, label: str | None = None) -> Path:
+        """What the slow zoom plays. A flyer is set inside the frame with room for the zoom, and
+        below the Before/After word, so no edge of it ever leaves the screen."""
+        if p not in flyers:
+            return p
+        out = work / f"whole-{name}.jpg"
+        whole_picture(open_photo(p), W, H, W / 1.14, H * (0.66 if label else 0.87)).save(out, "JPEG", quality=92)
+        return out
+
     carousel: list[Path] = []
     for i, (p, _role) in enumerate(checked):
-        out = work / f"photo-{i + 1}.jpg"
-        cover_crop(open_photo(p), CW, CH).save(out, "JPEG", quality=88)
-        carousel.append(out)
+        carousel.append(still(p, CW, CH, work / f"photo-{i + 1}.jpg"))
 
     mains = [p for p, r in checked if r == "main"] or [p for p, _ in checked]
     reel_parts = []
@@ -363,28 +400,26 @@ def make_pack(photos: list[tuple[Path, str]], work: Path, strict: bool, before_a
     for i, p in enumerate(mains[:3]):
         part = work / f"reel-{i}.mp4"
         # The first photo moves realistically when a token is set; the slow zoom otherwise (and on any failure).
-        if i == 0 and realistic_clip(p, part, each, hf_token, strict=strict):
+        if i == 0 and p not in flyers and realistic_clip(p, part, each, hf_token, strict=strict):
             motion = "realistic"
         else:
-            zoom_clip(p, part, each)
+            zoom_clip(moving(p, f"reel-{i}"), part, each)
         reel_parts.append(part)
     reel = work / "reel.mp4"
     concat(reel_parts, reel)
-    reel_cover = work / "reel.jpg"
-    cover_crop(open_photo(mains[0]), W, H).save(reel_cover, "JPEG", quality=88)
+    reel_cover = still(mains[0], W, H, work / "reel.jpg")
     log("photopack.reel", parts=len(reel_parts), motion=motion)
 
-    out: dict[str, Any] = {"motion": motion, "status": status, "faces": faces, "numbers": numbers, "carousel": carousel, "reel": reel, "reel_cover": reel_cover}
+    out: dict[str, Any] = {"motion": motion, "status": status, "faces": faces, "numbers": numbers, "carousel": carousel, "reel": reel, "reel_cover": reel_cover, "flyer": bool(flyers)}
     if before_after:
         before = next(p for p, r in checked if r == "before")
         after = next(p for p, r in checked if r == "after")
         b, a = work / "ba-before.mp4", work / "ba-after.mp4"
-        zoom_clip(before, b, 3.5, "Before")
-        zoom_clip(after, a, 4.5, "After")
+        zoom_clip(moving(before, "before", "Before"), b, 3.5, "Before")
+        zoom_clip(moving(after, "after", "After"), a, 4.5, "After")
         ba = work / "before-after.mp4"
         concat([b, a], ba, fade=1.0)
-        ba_cover = work / "before-after.jpg"
-        cover_crop(open_photo(after), W, H).save(ba_cover, "JPEG", quality=88)
+        ba_cover = still(after, W, H, work / "before-after.jpg")
         out["before_after"], out["before_after_cover"] = ba, ba_cover
         log("photopack.before_after")
     return out
@@ -402,7 +437,10 @@ def main(job, spec: dict[str, Any]) -> dict[str, Any]:
         photos.append((dest, p.get("role") or "main"))
     job.progress("Checking your photos", 1, 4)
     hf_token = (spec.get("motion") or {}).get("hf_token") or None
-    made = make_pack(photos, work, bool(spec.get("strict")), bool(spec.get("before_after")), hf_token)
+    from see import picture_read
+
+    key = spec.get("llm_key") or os.environ.get("OPENROUTER_API_KEY")
+    made = make_pack(photos, work, bool(spec.get("strict")), bool(spec.get("before_after")), hf_token, lambda p: picture_read(key, p), spec.get("hide_addresses") is False)
     if made["status"] == "blocked":
         # Nothing is uploaded for a pack that could not be checked: it never posts.
         return {"privacy": {"status": "blocked", "faces": made["faces"], "numbers": made["numbers"]}, "items": [{"kind": "carousel", "key": None, "cover_key": None, "images": []}]}
@@ -420,7 +458,7 @@ def main(job, spec: dict[str, Any]) -> dict[str, Any]:
         job.upload_output(made["before_after"], out["before_after"], "video/mp4")
         job.upload_output(made["before_after_cover"], out["before_after_cover"], "image/jpeg")
         items.append({"kind": "before_after", "key": out["before_after"], "cover_key": out["before_after_cover"]})
-    return {"privacy": {"status": made["status"], "faces": made["faces"], "numbers": made["numbers"]}, "motion": made["motion"], "items": items}
+    return {"privacy": {"status": made["status"], "faces": made["faces"], "numbers": made["numbers"]}, "motion": made["motion"], "flyer": made["flyer"], "items": items}
 
 
 def log(step: str, **fields: Any) -> None:

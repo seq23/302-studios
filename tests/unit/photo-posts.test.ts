@@ -10,7 +10,7 @@ import { sqliteD1 } from "./helpers/sqlite-d1";
 import { memoryR2 } from "./helpers/r2-memory";
 import { ownerCookie } from "./helpers/owner-session";
 import { planPack, readSkipToken, skipToken } from "@worker/domain/photoPosts";
-import { finishPack, packFromDump, photoPostsTick, photosHome, sendHeadsUp } from "@worker/lib/photoPosts";
+import { finishPack, FLYER_LINES, packFromDump, photoPostsTick, photosHome, sendHeadsUp } from "@worker/lib/photoPosts";
 import { photoPackJob } from "@worker/jobs/photopack";
 import { FakeFacebook } from "@worker/services/facebook";
 import { FakePinterest } from "@worker/services/pinterest";
@@ -677,5 +677,50 @@ describe("review mode: photo posts not switched on for this studio", () => {
     env = makeEnv({ PHOTO_POSTS: "{not json" });
     await readyPack(["main"]);
     expect(posts().every((p) => p.status === "waiting" && p.error === "review")).toBe(true);
+  });
+});
+
+describe("captions on a flyer photo post", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const says = (content: unknown) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) }, finish_reason: "stop" }] }));
+  const drafted = ["Fall sale, Saturday at ten.", "Message us to reserve your date today.", "All set for fall."];
+  const captionsOf = (id: string) => JSON.parse((raw.prepare("SELECT captions FROM photo_packs WHERE id = ?").get(id) as { captions: string }).captions) as string[];
+
+  /** A pack already made, then finished again on a live model: `check` is the second model's answer. */
+  async function finishedAgain(flyer: boolean, check: ((items: string[]) => unknown) | null): Promise<{ captions: string[]; prompts: string[] }> {
+    const id = await readyPack();
+    await saveConnection(env, "openrouter", "sk-test", "ok", {});
+    const prompts: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { messages: { content: string }[] };
+      const system = body.messages[0]!.content;
+      prompts.push(system);
+      if (!system.startsWith("You check the words")) return says({ captions: drafted });
+      return check ? says(check((JSON.parse(body.messages.at(-1)!.content) as { items: string[] }).items)) : new Response("down", { status: 500 });
+    }));
+    const live = await hydrate({ ...env, FAKE_SERVICES: "0" } as Env);
+    // The job is handed the model key to ask "is this a flyer?", and its answer comes back with the result.
+    const spec = (await photoPackJob.buildSpec(live, "job_y", id)) as { llm_key: string; hide_addresses: boolean };
+    expect(spec.llm_key).toBe("sk-test");
+    // This studio's rules hide addresses, so a flyer's numbers stay blurred too.
+    expect(spec.hide_addresses).toBe(true);
+    await photoPackJob.applyResult(live, "job_y", id, { flyer, privacy: { status: "blocked" }, items: [{ kind: "carousel", key: null, cover_key: null, images: [] }] });
+    return { captions: captionsOf(id), prompts };
+  }
+
+  it("are written again under the no-ask rule, and an ask the model made up is rewritten", async () => {
+    const got = await finishedAgain(true, (items) => ({ items: items.map((t) => (t.startsWith("Message us") ? { asks: true, text: "Saturday dates are open." } : { asks: false, text: t })) }));
+    expect(got.captions).toEqual(["Fall sale, Saturday at ten.", "Saturday dates are open.", "All set for fall."]);
+    expect(got.prompts[0]).toContain("Never add a call to action");
+  });
+
+  it("are plain lines when no model could check them", async () => {
+    expect((await finishedAgain(true, null)).captions).toEqual(FLYER_LINES);
+  });
+
+  it("are left alone on a pack with no flyer", async () => {
+    const got = await finishedAgain(false, null);
+    expect(got.captions).toEqual(["Fall front steps, ready.", "Swipe for details.", "Made with care."]);
+    expect(got.prompts).toEqual([]);
   });
 });

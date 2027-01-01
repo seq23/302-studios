@@ -21,6 +21,7 @@ import { readStudioRules } from "./studioRules";
 import { getConnectionSecret } from "./connections";
 import { getLlm } from "../services/openrouter";
 import { freeAi } from "./freeAi";
+import { NO_ASK_RULE, noAsk } from "./noAsk";
 import { DAILY_LIMIT_KEY } from "./freeAiState";
 import { lockedProfile } from "../routes/mediakit";
 import { contentRules } from "./photoPosts";
@@ -138,6 +139,11 @@ export interface DraftWords {
   beats?: string[] | string;
 }
 
+/** The writer may give its on-screen lines as a list or as one string. */
+function beatLines(v: DraftWords["beats"]): string[] {
+  return Array.isArray(v) ? v.map(String) : typeof v === "string" ? v.split(/\n|\|/) : [];
+}
+
 /** On-screen beats (owner, 7 Nov 2026): 2 to 4 short lines after the hook, each at most this many words. */
 export const BEAT_MAX_WORDS = 6;
 export const BEATS_MAX = 4;
@@ -169,7 +175,7 @@ export function draftWords(
   if (!hook || !body) return no("The hook or the caption was empty.");
   // Short enough to read on screen (jobs/clipmaker.py _readable_hook: 8 words, 56 characters).
   if (hook.split(/\s+/).length > HOOK_MAX_WORDS || hook.length > HOOK_MAX_CHARS) return no(`The hook “${hook}” is too long: at most ${HOOK_MAX_WORDS} words and ${HOOK_MAX_CHARS} characters.`);
-  const beats = (Array.isArray(draft.beats) ? draft.beats : typeof draft.beats === "string" ? draft.beats.split(/\n|\|/) : [])
+  const beats = beatLines(draft.beats)
     .map((b) => cleanLine(String(b ?? ""), 80).replace(/[.]+$/, ""))
     .filter(Boolean)
     .slice(0, BEATS_MAX);
@@ -177,7 +183,8 @@ export function draftWords(
   if (long) return no(`The on-screen line “${long}” is too long: at most ${BEAT_MAX_WORDS} words each.`);
   // Never narrate the picture (owner, 7 Nov 2026): the viewer can see it; every line adds what it can't.
   for (const line of [hook, ...beats, body]) {
-    const said = narratesPicture(line, clip.on_screen, rules.place_words);
+    // A flyer is the message: its caption says what it announces, which is what it shows.
+    const said = clip.flyer ? [] : narratesPicture(line, clip.on_screen, rules.place_words);
     if (said.length) return no(`“${line}” describes what is already on screen (${said.join(", ")}). Say who it is for, the moment, how easy it is or why now instead.`);
   }
   const k = Math.max(0, (clip.number ?? 1) - 1);
@@ -248,6 +255,27 @@ async function askModel(env: Env, system: string, user: string, state: { dailyUn
   if (f.ok) return { text: f.content, miss: null };
   // No OpenRouter key: the Cloudflare share's own daily budget being used up is a daily limit too.
   return { text: null, miss: miss ?? (f.why === "budget_out" ? "daily_limit" : "no_answer") };
+}
+
+/** A flyer clip's draft with every line and hashtag read by the no-ask check; null when no model
+ *  could read it. A hashtag that asks is dropped, never reworded. */
+async function noAskDraft(env: Env, d: Partial<DraftWords>): Promise<Partial<DraftWords> | null> {
+  const lines = beatLines(d.beats);
+  const tags = normalizeHashtags(d.hashtags).split(" ").filter(Boolean);
+  const got = await noAsk(env, [d.hook ?? "", d.caption ?? "", d.voice ?? "", ...lines, ...tags]);
+  if (!got) return null;
+  const [hook, caption, voice] = got;
+  const beats = got.slice(3, 3 + lines.length).filter(Boolean);
+  const hashtags = got.slice(3 + lines.length).filter((t, i) => t === tags[i]);
+  return { ...d, hook, caption, voice, beats, hashtags };
+}
+
+/** What the writer is told about a flyer. The picture's one-line description alone made a free model
+ *  invent an occasion, so the owner's own note on the upload goes with it. */
+async function flyerBrief(env: Env, c: Pick<PendingClip, "dump_id" | "asset_id">, cr: ReturnType<typeof contentRules>): Promise<string> {
+  const row = await env.DB.prepare("SELECT d.notes AS notes, a.file_note AS file_note FROM dumps d LEFT JOIN assets a ON a.id = ? WHERE d.id = ?").bind(c.asset_id, c.dump_id).first<{ notes: string | null; file_note: string | null }>();
+  const note = [row?.notes, row?.file_note].filter((n): n is string => !!n?.trim() && !textProblems(n, cr).length).join(" ").slice(0, 400);
+  return `This clip is the studio's flyer, so RULE ONE and its example hooks do not apply: the hook and the caption say what the flyer announces, using only ${note ? `what its owner wrote about it ("${note}") and ` : ""}what is on screen. Never invent an occasion, a recipient, a date or an offer they do not say. If they do not say what it is, write only that the details are on the flyer.`;
 }
 
 /** Practice mode: plain words that say what kind of clip it is (never a stock line from the engine). */
@@ -338,6 +366,7 @@ export async function wordsPass(env: Env, now = new Date(), opts: { deadline?: n
         (crowd.words.length ? `\nCrowded words, never in the hook: ${crowd.words.join(", ")}.` : "") +
         (pattern ? `\nHook pattern for this clip: ${pattern}` : "") +
         laneLine(c, laneRules) +
+        (flyer ? `\n${await flyerBrief(env, c, cr)}\n${NO_ASK_RULE} This also rules out "a true reason to book now".` : "") +
         (keepHook ? `\nThe hook stays as it is (it is in the video): ${kept!.hook_text}. Write the rest to go with it.` : "") +
         (await steeringLines(env, c.dump_id, steerCache));
       let words: FinishedWords | null = null;
@@ -351,7 +380,16 @@ export async function wordsPass(env: Env, now = new Date(), opts: { deadline?: n
           miss = asked.miss; // no answer at all (a limit, a busy model): another ask now would not help
           break;
         }
-        const d = draftWords(parseDraft(asked.text), rules, { number: c.number, uses_ai_images: !!c.uses_ai_images, on_screen: c.on_screen, seconds: c.end_s - c.start_s, voiced, flyer }, (t) => textProblems(t, cr));
+        let draft = parseDraft(asked.text);
+        if (flyer && draft && !fakeServices(env)) {
+          draft = await noAskDraft(env, draft);
+          // Nobody could check it: nothing unchecked ships on a flyer; the clip waits for the next pass.
+          if (!draft) {
+            miss = "no_answer";
+            break;
+          }
+        }
+        const d = draftWords(draft, rules, { number: c.number, uses_ai_images: !!c.uses_ai_images, on_screen: c.on_screen, seconds: c.end_s - c.start_s, voiced, flyer }, (t) => textProblems(t, cr));
         // Practice mode's labelled stand-in names the clip type, so it is exempt from the variety check.
         why = d.why ?? (fakeServices(env) || keepHook ? null : hookVarietyProblem(d.words.hook_text, used, rules.place_words));
         const copied = !why && !fakeServices(env) && !keepHook ? copiesPattern(d.words!.hook_text, patterns) : null;

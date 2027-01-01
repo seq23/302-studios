@@ -17,6 +17,7 @@
 //               "unchecked" (a studio with face/address rules holds every post until it runs).
 import type { JobHandler } from "./registry";
 import type { Env } from "../env";
+import { getConnectionSecret } from "../lib/connections";
 import { fakeServices } from "../env";
 import { mayConnect } from "@shared/connectOnly";
 import { unb64 } from "../lib/crypto";
@@ -64,7 +65,11 @@ export async function buildPackSpec(env: Env, jobId: string, packId: string) {
     blur_faces: true,
     blur_numbers: true,
     strict: rules.blockFaces || rules.blockAddresses,
+    // Off: a flyer's date, time and price stay readable (jobs/photopack.py show_numbers).
+    hide_addresses: rules.blockAddresses,
     out: outKeys(packId, ps.length),
+    // Asks one thing per photo (jobs/see.py picture_has_words), on free models: a flyer is kept whole.
+    llm_key: await getConnectionSecret(env, "openrouter"),
     before_after: hasBeforeAfter(ps),
     ...motionSpec(env),
   };
@@ -86,11 +91,13 @@ interface PackResult {
   privacy?: { status?: string; faces?: number; numbers?: number };
   /** How the reel moved: "realistic" (the open-source model) or "slow-zoom" (ffmpeg; also the fallback). */
   motion?: string;
+  /** A photo in the set is a flyer: its captions push nobody (worker/lib/photoPosts.ts). */
+  flyer?: boolean;
   items?: { kind?: string; key?: string | null; cover_key?: string | null; images?: string[] }[];
 }
 
 /** The job's answer, checked: only this pack's out folder, known kinds, a known photo check. Pure. */
-export function parsePackResult(result: unknown, packId: string): { items: MadeItem[]; privacy: "unchecked" | "clean" | "fixed" | "blocked"; detail: Record<string, number>; motion: "realistic" | "slow-zoom" } {
+export function parsePackResult(result: unknown, packId: string): { items: MadeItem[]; privacy: "unchecked" | "clean" | "fixed" | "blocked"; detail: Record<string, number>; motion: "realistic" | "slow-zoom"; flyer: boolean } {
   const r = (result ?? {}) as PackResult;
   const o = packOutPrefix(packId);
   const mine = (k: unknown): k is string => typeof k === "string" && k.startsWith(o) && !k.includes("..");
@@ -107,7 +114,7 @@ export function parsePackResult(result: unknown, packId: string): { items: MadeI
     items.push({ kind, r2_key: it.key ?? null, cover_r2_key: it.cover_key ?? null, images });
   }
   if (!items.length) throw new Error("photo pack result made nothing");
-  return { items, privacy, detail: { faces: Number(r.privacy?.faces) || 0, numbers: Number(r.privacy?.numbers) || 0 }, motion: r.motion === "realistic" ? "realistic" : "slow-zoom" };
+  return { items, privacy, detail: { faces: Number(r.privacy?.faces) || 0, numbers: Number(r.privacy?.numbers) || 0 }, motion: r.motion === "realistic" ? "realistic" : "slow-zoom", flyer: r.flyer === true };
 }
 
 export const photoPackJob: JobHandler = {
@@ -116,7 +123,7 @@ export const photoPackJob: JobHandler = {
     const packId = refId ?? "";
     const p = parsePackResult(result, packId);
     for (const it of p.items) for (const k of [it.r2_key, it.cover_r2_key, ...it.images]) if (k && !(await env.FILES.head(k))) throw new Error("a photo pack file is not in storage");
-    await finishPack(env, packId, p.items, p.privacy, p.detail);
+    await finishPack(env, packId, p.items, p.privacy, p.detail, Date.now(), p.flyer);
     log.info("photos.made", { pieces: p.items.length, privacy: p.privacy, motion: p.motion });
   },
   async onFailure(env, _jobId, refId, safeError) {
