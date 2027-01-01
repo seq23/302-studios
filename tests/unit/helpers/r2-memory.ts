@@ -75,8 +75,9 @@ export function memoryR2() {
       return s ? { key, size: s.bytes.byteLength, httpMetadata: { contentType: s.contentType } } : null;
     },
     async put(key: string, body: ReadableStream | ArrayBuffer | Uint8Array | string, opts?: { httpMetadata?: { contentType?: string } }) {
-      objects.set(key, { bytes: await readAll(body), contentType: opts?.httpMetadata?.contentType });
-      return { key };
+      const bytes = await readAll(body);
+      objects.set(key, { bytes, contentType: opts?.httpMetadata?.contentType });
+      return { key, size: bytes.byteLength };
     },
     async createMultipartUpload(key: string, opts?: { httpMetadata?: { contentType?: string } }) {
       const uploadId = `up-${++seq}`;

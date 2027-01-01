@@ -77,6 +77,14 @@ class UploadFailed(RuntimeError):
     """A finished clip could not be saved to storage after every try."""
 
 
+class SaveFailed(RuntimeError):
+    """The studio's storage would not take a finished file, in pieces or in one piece."""
+
+
+# The biggest file the Worker takes in one piece (shared/constants.ts JOB_WHOLE_SAVE_MAX).
+WHOLE_SAVE_MAX = 64 * 1024 * 1024
+
+
 class DiskFull(OSError):
     """The runner's disk cannot hold this upload and its working copies. Said by its class name, so the
     Worker's plainFailure() can tell her to split the video, not to "try again"."""
@@ -656,10 +664,14 @@ class Job:
                     log("worker.call.rejected", status=e.code)
                     raise
                 log("worker.call.retry", status=e.code, attempt=attempt)
+                last = e.code
             except (urllib.error.URLError, TimeoutError):
                 log("worker.call.retry", attempt=attempt)
+                last = None
             time.sleep(2 ** attempt)
-        raise WorkerUnreachable("worker unreachable")
+        err = WorkerUnreachable("worker unreachable")
+        err.status = last  # 502 = the Worker answered: storage refused
+        raise err
 
     # ---------- the second $0 AI source, through the Worker ----------
 
@@ -737,7 +749,42 @@ class Job:
             tmp.unlink(missing_ok=True)
 
     def upload_output(self, src: Path, key: str, content_type: str) -> None:
-        """Write src to key in pieces through the Worker (the same protocol the browser uses)."""
+        """Write src to key through the Worker. When the pieces cannot be saved, the same file (still on
+        this runner) is sent in one piece: a failed save never cuts the video again."""
+        try:
+            self._upload_parts(src, key, content_type)
+        except (WorkerUnreachable, UploadFailed) as e:
+            self._upload_whole(src, key, content_type, e)
+
+    def _upload_whole(self, src: Path, key: str, content_type: str, why: Exception) -> None:
+        size = src.stat().st_size
+        status = getattr(why, "status", None)
+        if size <= WHOLE_SAVE_MAX:
+            url = self._url("/output/whole?" + urllib.parse.urlencode({"key": key, "contentType": content_type}))
+            data = src.read_bytes()
+            for attempt in range(3):
+                req = urllib.request.Request(url, method="PUT", data=data, headers=self._headers(self._signed_line("PUT", url), "application/octet-stream"))
+                try:
+                    with urllib.request.urlopen(req, timeout=300):
+                        log("storage.upload", ok=True, whole=True, bytes=size)
+                        return
+                except urllib.error.HTTPError as e:
+                    status = e.code
+                    if e.code in (400, 401, 403, 404, 409, 413, 422):
+                        log("storage.whole.rejected", status=e.code)
+                        break
+                    log("storage.whole.retry", status=e.code, attempt=attempt)
+                except (urllib.error.URLError, TimeoutError, ConnectionError):
+                    status = None
+                    log("storage.whole.retry", attempt=attempt)
+                time.sleep(2 ** attempt)
+        log("storage.upload", ok=False, whole=True)
+        if status in (502, 409):
+            raise SaveFailed("save failed") from why
+        raise why
+
+    def _upload_parts(self, src: Path, key: str, content_type: str) -> None:
+        """Write src to key in pieces (the same protocol the browser uses)."""
         started = self._call("POST", "/output/start", json.dumps({"key": key, "contentType": content_type}))
         upload_id = started["uploadId"]
         part_size = int(started.get("partSize") or 10 * 1024 * 1024)
@@ -785,10 +832,14 @@ class Job:
                     log("storage.part.rejected", status=e.code)
                     raise
                 log("storage.part.retry", status=e.code, attempt=attempt)
+                last = e.code
             except (urllib.error.URLError, TimeoutError, ConnectionError):
                 log("storage.part.retry", attempt=attempt)
+                last = None
             time.sleep(2 ** attempt)
-        raise UploadFailed("upload failed")
+        err = UploadFailed("upload failed")
+        err.status = last
+        raise err
 
     def spec(self) -> dict[str, Any]:
         return self._call("GET", "/spec", None)

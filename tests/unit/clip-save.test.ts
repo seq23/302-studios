@@ -1,0 +1,104 @@
+// A studio on its own Backblaze bucket took every piece of a finished clip and then refused to join
+// them (four 502s, 1 Jan 2027). The job now sends the same file in one piece, the log says what the
+// storage answered, and the page says what happened instead of "our server didn't answer".
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Hono } from "hono";
+import { jobs } from "@worker/routes/jobs";
+import { hmacHex } from "@worker/lib/crypto";
+import { signedRequestLine } from "@worker/lib/jobStorage";
+import { plainFailure } from "@worker/jobs/cut";
+import { photoPackJob } from "@worker/jobs/photopack";
+import { S3Files } from "@worker/services/s3files";
+import { JOB_WHOLE_SAVE_MAX } from "@shared/constants";
+import type { Env } from "@worker/env";
+import { sqliteD1 } from "./helpers/sqlite-d1";
+import { fakeS3 } from "./helpers/s3-fake";
+
+const SECRET = "job-secret-for-tests";
+const app = new Hono<{ Bindings: Env }>();
+app.route("/api/jobs", jobs);
+
+const cfg = { endpoint: "https://acct.r2.cloudflarestorage.com", bucket: "her-bucket", accessKeyId: "AKID", secretAccessKey: "SECRET" };
+const KEY = "clips/dmp_a/1.mp4";
+const FILE = new TextEncoder().encode("a finished clip");
+
+let env: Env;
+let db: ReturnType<typeof sqliteD1>;
+
+function setup(opts: Parameters<typeof fakeS3>[0] = {}) {
+  const s3 = fakeS3(opts);
+  env = { DB: db.DB, FILES: new S3Files(cfg, s3.fetcher), JOB_SHARED_SECRET: SECRET } as unknown as Env;
+  return s3;
+}
+
+async function call(method: string, path: string, body: Uint8Array | object, length?: number) {
+  const ts = Math.floor(Date.now() / 1000);
+  const text = body instanceof Uint8Array ? null : JSON.stringify(body);
+  const headers: Record<string, string> = {
+    "x-job-timestamp": String(ts),
+    "x-job-signature": await hmacHex(SECRET, `${ts}.${text ?? signedRequestLine(method, path)}`),
+    "x-job-nonce": "n_1",
+    "content-length": String(length ?? (body as Uint8Array).byteLength ?? new TextEncoder().encode(text!).byteLength),
+  };
+  return app.request(`https://w.example${path}`, { method, headers, body: text ?? (body as Uint8Array) }, env);
+}
+const whole = (key: string, body: Uint8Array = FILE, length?: number) => call("PUT", `/api/jobs/job_cut1/output/whole?key=${encodeURIComponent(key)}&contentType=video%2Fmp4`, body, length);
+
+beforeEach(async () => {
+  db = sqliteD1();
+  await db.DB.prepare("INSERT INTO jobs (id, type, status, ref_id, nonce) VALUES ('job_cut1', 'cut', 'running', 'dmp_a', 'n_1')").run();
+});
+
+describe("storage that takes the pieces and will not join them", () => {
+  it("logs what the storage answered, and the same file saves in one piece", async () => {
+    const s3 = setup({ failJoin: true });
+    const warn = vi.spyOn(console, "log");
+    const warned = vi.spyOn(console, "warn");
+    const started = (await (await call("POST", "/api/jobs/job_cut1/output/start", { key: KEY, contentType: "video/mp4" })).json()) as { uploadId: string };
+    const part = await (await call("PUT", `/api/jobs/job_cut1/output/parts/1?key=${encodeURIComponent(KEY)}&uploadId=${started.uploadId}`, FILE)).json();
+    const joined = await call("POST", "/api/jobs/job_cut1/output/complete", { key: KEY, uploadId: started.uploadId, parts: [part] });
+    expect(joined.status).toBe(502);
+    expect([...warn.mock.calls, ...warned.mock.calls].flat().join(" ")).toContain("s3 complete 200 InvalidPart");
+    warn.mockRestore();
+    warned.mockRestore();
+
+    const saved = await whole(KEY);
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ ok: true, size: FILE.byteLength });
+    expect(s3.objects.get(KEY)?.bytes).toEqual(FILE);
+    expect(s3.objects.get(KEY)?.type).toBe("video/mp4");
+  });
+
+  it("answers 502 when the storage refuses the whole file too, never 'saved'", async () => {
+    const s3 = setup({ failPut: true });
+    expect((await whole(KEY)).status).toBe(502);
+    expect(s3.objects.has(KEY)).toBe(false);
+  });
+
+  it("writes only where this job may write, and only up to the one-piece limit", async () => {
+    const s3 = setup();
+    expect((await whole("clips/dmp_b/1.mp4")).status).toBe(403);
+    expect((await whole("raw/dmp_a/ast_1")).status).toBe(403);
+    expect((await whole(KEY, FILE, JOB_WHOLE_SAVE_MAX + 1)).status).toBe(413);
+    expect(s3.objects.size).toBe(0);
+  });
+});
+
+describe("what the owner reads when storage refuses", () => {
+  it("names storage, not our server, and does not tell her to dump again", () => {
+    const line = plainFailure("SaveFailed at common.py:700");
+    expect(line).toMatch(/storage would not accept/);
+    expect(line).toMatch(/Your videos are safe/);
+    expect(line).not.toMatch(/server|again in a few minutes/i);
+    expect(plainFailure("WorkerUnreachable at common.py:662")).toMatch(/server didn't answer/);
+  });
+
+  it("says the same for a photo pack", async () => {
+    env = { DB: db.DB } as unknown as Env;
+    await db.DB.prepare("INSERT INTO photo_packs (id, status, created_at) VALUES ('pck_1', 'making', '2027-01-01T00:00:00Z')").run();
+    await photoPackJob.onFailure(env, "job_p", "pck_1", "SaveFailed at common.py:700");
+    const row = await db.DB.prepare("SELECT status, error FROM photo_packs WHERE id = 'pck_1'").first<{ status: string; error: string }>();
+    expect(row?.status).toBe("failed");
+    expect(row?.error).toMatch(/Your photos were made, but storage would not accept/);
+  });
+});

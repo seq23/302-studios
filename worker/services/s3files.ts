@@ -50,11 +50,15 @@ export class S3Error extends Error {
   constructor(
     op: string,
     readonly status: number,
+    /** The storage host's own error name ("InvalidPart"), when it sent one. Never a key or content. */
+    code?: string,
   ) {
-    super(`s3 ${op} ${status}`);
+    super(`s3 ${op} ${status}${code ? ` ${code}` : ""}`);
     this.name = "S3Error";
   }
 }
+
+const errorCode = (body: string) => body.match(/<Code>([A-Za-z0-9_.]{1,60})<\/Code>/)?.[1];
 
 /** An R2Object-shaped view of an S3 response. */
 function objectFrom(key: string, res: Response, withBody: boolean): R2ObjectBody {
@@ -148,7 +152,7 @@ export class S3Files {
     }
     for (const [k, v] of Object.entries(options?.customMetadata ?? {})) headers[`x-amz-meta-${k}`] = v;
     const r = await this.send(this.url(key), { method: "PUT", body: (await bytesOf(value)) as BodyInit, headers });
-    if (!r.ok) throw new S3Error("put", r.status);
+    if (!r.ok) throw new S3Error("put", r.status, errorCode(await r.text()));
     const after = await this.head(key);
     if (!after) throw new S3Error("put-head", 404);
     return after;
@@ -197,7 +201,7 @@ export class S3Files {
       uploadId,
       uploadPart: async (partNumber: number, value: Body) => {
         const r = await this.send(this.url(key, `partNumber=${partNumber}&uploadId=${id}`), { method: "PUT", body: (await bytesOf(value)) as BodyInit });
-        if (!r.ok) throw new S3Error("upload-part", r.status);
+        if (!r.ok) throw new S3Error("upload-part", r.status, errorCode(await r.text()));
         return { partNumber, etag: unq(r.headers.get("etag")) };
       },
       complete: async (parts: R2UploadedPart[]) => {
@@ -205,7 +209,7 @@ export class S3Files {
         const r = await this.send(this.url(key, `uploadId=${id}`), { method: "POST", body, headers: { "content-type": "application/xml" } });
         const t = await r.text();
         // S3 may answer 200 with an <Error> body on complete.
-        if (!r.ok || /<Error>/.test(t)) throw new S3Error("complete", r.status);
+        if (!r.ok || /<Error>/.test(t)) throw new S3Error("complete", r.status, errorCode(t));
         const after = await this.head(key);
         if (!after) throw new S3Error("complete-head", 404);
         return after;

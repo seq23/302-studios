@@ -120,7 +120,7 @@ export const photoPackJob: JobHandler = {
     log.info("photos.made", { pieces: p.items.length, privacy: p.privacy, motion: p.motion });
   },
   async onFailure(env, _jobId, refId, safeError) {
-    await env.DB.prepare("UPDATE photo_packs SET status = 'failed', error = ? WHERE id = ?").bind(`The photo maker stopped: ${safeError}`.slice(0, 300), refId).run();
+    await env.DB.prepare("UPDATE photo_packs SET status = 'failed', error = ? WHERE id = ?").bind(/savefailed/i.test(safeError) ? "Your photos were made, but storage would not accept the finished files. Your photos are safe. Check Settings, then Storage, and tell your helper before you try again." : `The photo maker stopped: ${safeError}`.slice(0, 300), refId).run();
   },
   async fakeRun(env, _jobId, refId) {
     const packId = refId ?? "";

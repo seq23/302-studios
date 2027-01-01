@@ -66,6 +66,8 @@ export const BUFFER_MAX_RETRIES = 2;
 
 /** Upload chunking: 10 MB parts (R2 minimum is 5 MB except the last). */
 export const UPLOAD_PART_SIZE = 10 * 1024 * 1024;
+/** The biggest finished file a job may save in one piece (jobs/common.py WHOLE_SAVE_MAX), when the pieces cannot be joined. */
+export const JOB_WHOLE_SAVE_MAX = 64 * 1024 * 1024;
 
 /** Clip length bounds per recipe (section 8). */
 export const RECIPES = {
