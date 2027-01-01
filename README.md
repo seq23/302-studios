@@ -204,8 +204,8 @@ listed not sent, sign-ins are practice connections, YouTube numbers wait with a 
 ## Add a studio
 
 ```bash
-# 1. one registry entry (copy studios/sample1.json; kind "client" for a client)
-cp studios/sample1.json studios/<slug>.json   # edit slug, worker, hostname, appName, theme; drop d1.id
+# 1. one registry entry (copy studios/studio1.json; kind "client" for a client)
+cp studios/studio1.json studios/<slug>.json   # edit slug, worker, hostname, appName, theme; drop d1.id
 # 2. one command: creates its D1 + R2, migrates, deploys (attaching its hostname), sets its
 #    secrets, smokes it, and prints its URL and (for a client) its first-login link
 npm run studio:create <slug>

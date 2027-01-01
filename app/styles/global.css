@@ -1124,11 +1124,22 @@ a.list-row:hover .title {
   text-decoration: none;
   --focus-color: var(--rose);
 }
+/* Phones: "?" sits in the top corner of its screen and scrolls with it. Floating over the page it
+   covered the ends of lines and controls; the page head keeps its words clear of that corner. */
 @media (max-width: 900px) {
+  .page:has(.help-btn) {
+    position: relative;
+  }
   .help-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: auto;
     width: var(--touch);
     height: var(--touch);
-    bottom: calc(var(--tabbar-h) + var(--space-xs) + env(safe-area-inset-bottom));
+  }
+  .page:has(.help-btn) > .page-head :is(.eyebrow, .script, h1) {
+    padding-right: calc(var(--touch) + var(--space-2xs));
   }
 }
 .toast-host {
