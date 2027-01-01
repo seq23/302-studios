@@ -839,8 +839,8 @@ export function postView(r: PostRow, tz: string, cover: string | null): SocialPo
 
 const PRIVACY_LINE: Record<string, string> = {
   unchecked: "Not checked for faces and house numbers yet.",
-  clean: "Checked: no faces or house numbers showing.",
-  fixed: "Checked: faces and house numbers are blurred.",
+  clean: "Checked for faces and house numbers.",
+  fixed: "Checked, and blurred where needed.",
   blocked: "This photo could not be made safe, so it will not post.",
 };
 

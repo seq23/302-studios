@@ -111,8 +111,9 @@ def find_numbers(img) -> list[tuple[int, int, int, int]]:
     return boxes
 
 
-def check_photo(img, strict: bool) -> tuple[Any, int, int, bool]:
-    """(photo with faces and numbers blurred, faces, numbers, ok). ok=False: the check could not run."""
+def check_photo(img, strict: bool, hide_numbers: bool = True) -> tuple[Any, int, int, bool]:
+    """(photo with faces and numbers blurred, faces, numbers, ok). ok=False: the check could not run.
+    hide_numbers=False is for a flyer only: its date, time and price are the message."""
     faces: list = []
     numbers: list = []
     ok = True
@@ -121,7 +122,7 @@ def check_photo(img, strict: bool) -> tuple[Any, int, int, bool]:
     except Exception:  # noqa: BLE001
         ok = False
     try:
-        numbers = find_numbers(img)
+        numbers = find_numbers(img) if hide_numbers else []
     except Exception:  # noqa: BLE001
         ok = False
     for b in faces:
@@ -342,26 +343,36 @@ def probe_duration(p: Path) -> float:
     return float(out.stdout.strip() or 0)
 
 
-def make_pack(photos: list[tuple[Path, str]], work: Path, strict: bool, before_after: bool, hf_token: str | None = None, has_words=None) -> dict[str, Any]:
+def make_pack(photos: list[tuple[Path, str]], work: Path, strict: bool, before_after: bool, hf_token: str | None = None, has_words=None, show_numbers: bool = False) -> dict[str, Any]:
     """photos: (local file, role). Returns local files by piece and the photo check. has_words(file)
-    true = a flyer: it is shown whole in every piece (never cropped, never animated by a model)."""
+    is what a model says: anything but False = a flyer, shown whole in every piece (never cropped,
+    never animated by a model). With show_numbers (the studio does not hide addresses) a plain True
+    also leaves the flyer's numbers readable; no answer keeps them blurred. Faces are always blurred."""
     checked: list[tuple[Path, str]] = []
     faces = numbers = 0
     blocked = False
+    flyers: set[Path] = set()
     for i, (src, role) in enumerate(photos):
-        img = open_photo(src)
-        img, f, n, ok = check_photo(img, strict)
+        img, f, n, ok = check_photo(open_photo(src), strict)
+        out = work / f"checked-{i}.jpg"
+        img.save(out, "JPEG", quality=92)
+        # Asked about the blurred copy: the model never sees what the check hides.
+        words = has_words(out) if has_words and ok else False
+        if words is True and show_numbers and n:
+            img, f, n, ok = check_photo(open_photo(src), strict, hide_numbers=False)
+            img.save(out, "JPEG", quality=92)
+        if words is not False:
+            flyers.add(out)
         faces += f
         numbers += n
         if not ok:
             blocked = True
-        out = work / f"checked-{i}.jpg"
-        img.save(out, "JPEG", quality=92)
         checked.append((out, role))
     status = "blocked" if blocked else ("fixed" if faces or numbers else "clean")
     log("photopack.checked", photos=len(checked), faces=faces, numbers=numbers, status=status)
 
-    flyers = {p for p, _ in checked if has_words and not blocked and has_words(p)}
+    if blocked:
+        flyers = set()
 
     def still(p: Path, w: int, h: int, out: Path) -> Path:
         img = open_photo(p)
@@ -425,10 +436,10 @@ def main(job, spec: dict[str, Any]) -> dict[str, Any]:
         photos.append((dest, p.get("role") or "main"))
     job.progress("Checking your photos", 1, 4)
     hf_token = (spec.get("motion") or {}).get("hf_token") or None
-    from see import picture_has_words
+    from see import picture_words
 
     key = spec.get("llm_key") or os.environ.get("OPENROUTER_API_KEY")
-    made = make_pack(photos, work, bool(spec.get("strict")), bool(spec.get("before_after")), hf_token, lambda p: picture_has_words(key, p))
+    made = make_pack(photos, work, bool(spec.get("strict")), bool(spec.get("before_after")), hf_token, lambda p: picture_words(key, p), spec.get("hide_addresses") is False)
     if made["status"] == "blocked":
         # Nothing is uploaded for a pack that could not be checked: it never posts.
         return {"privacy": {"status": "blocked", "faces": made["faces"], "numbers": made["numbers"]}, "items": [{"kind": "carousel", "key": None, "cover_key": None, "images": []}]}

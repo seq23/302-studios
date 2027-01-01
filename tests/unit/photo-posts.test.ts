@@ -700,7 +700,10 @@ describe("captions on a flyer photo post", () => {
     }));
     const live = await hydrate({ ...env, FAKE_SERVICES: "0" } as Env);
     // The job is handed the model key to ask "is this a flyer?", and its answer comes back with the result.
-    expect(((await photoPackJob.buildSpec(live, "job_y", id)) as { llm_key: string }).llm_key).toBe("sk-test");
+    const spec = (await photoPackJob.buildSpec(live, "job_y", id)) as { llm_key: string; hide_addresses: boolean };
+    expect(spec.llm_key).toBe("sk-test");
+    // This studio's rules hide addresses, so a flyer's numbers stay blurred too.
+    expect(spec.hide_addresses).toBe(true);
     await photoPackJob.applyResult(live, "job_y", id, { flyer, privacy: { status: "blocked" }, items: [{ kind: "carousel", key: null, cover_key: null, images: [] }] });
     return { captions: captionsOf(id), prompts };
   }

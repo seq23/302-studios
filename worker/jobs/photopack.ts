@@ -65,6 +65,8 @@ export async function buildPackSpec(env: Env, jobId: string, packId: string) {
     blur_faces: true,
     blur_numbers: true,
     strict: rules.blockFaces || rules.blockAddresses,
+    // Off: a flyer's date, time and price stay readable (jobs/photopack.py show_numbers).
+    hide_addresses: rules.blockAddresses,
     out: outKeys(packId, ps.length),
     // Asks one thing per photo (jobs/see.py picture_has_words), on free models: a flyer is kept whole.
     llm_key: await getConnectionSecret(env, "openrouter"),
