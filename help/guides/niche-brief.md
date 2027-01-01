@@ -2,7 +2,7 @@
 title: "Your niche brief"
 group: getting_started
 screen: dump
-last_checked: 2026-11-07
+last_checked: 2027-01-01
 keywords: niche, brief, research, competitors, try again, learning your niche
 ---
 
@@ -20,7 +20,7 @@ The first time you send a dump or make photo posts, it says **Learning your nich
 ![Step 2](/help/screenshots/niche-brief-2.png)
 <!-- mock: studio-niche-stop -->
 
-The free tools did not find enough real accounts this time. Nothing is written for your studio until it works, so you never get generic copy. Tap **Try again**. If it fails again, check that your Brand Profile says what you sell and where.
+The free tools did not find enough real accounts this time. Nothing is written for your studio until it works, so you never get generic copy. Your upload is saved: **Work** shows why it has not started, with **Try again** right there. The studio also tries again by itself while an upload is waiting (after an hour, then less often, at least once a day). If it keeps failing, check that your Brand Profile says what you sell and where.
 
 ## See that it's ready
 

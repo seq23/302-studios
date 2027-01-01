@@ -49,6 +49,12 @@ export interface WorkInput {
   held_by_check: number;
 }
 
+/** Why a finished upload has not started: said on Work, with the one tap that moves it. */
+export interface WorkHold {
+  kind: "failed" | "waiting" | "unsent";
+  message: string;
+}
+
 const frac = (done: number, total: number) => (total > 0 ? Math.max(0, Math.min(1, done / total)) : 0);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -63,7 +69,7 @@ export function workStages(w: WorkInput): WorkStage[] {
   // Upload
   const upDone = w.files > 0 && w.files_uploaded >= w.files;
   out.push(
-    w.status === "uploading"
+    w.status === "uploading" && !upDone
       ? stage("upload", "working", frac(w.files_uploaded, w.files), `${w.files_uploaded} of ${plural(w.files, "file")} saved`)
       : stage("upload", upDone || w.status !== "failed" ? "done" : "failed", 1, `${plural(w.files, "file")} saved`),
   );

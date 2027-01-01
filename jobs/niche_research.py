@@ -317,6 +317,8 @@ def research(spec: dict[str, Any], web: Any, ask: Any) -> dict[str, Any]:
 # and call-to-action patterns, words to avoid, hashtags and norms per channel. No baseline here: a
 # brief the free routes cannot ground is a failure (a named stop in the studio), never generic copy.
 BRIEF_QUERIES = 6
+PER_VIDEO_QUERY = 8
+BRIEF_ROWS = 40
 BRIEF_SYSTEM = (
     "You research one small business's niche on social video, from the PUBLIC search results you are given only. "
     "Name 5 to 10 real accounts that appear in the results (their handle as written there and the link), and learn from "
@@ -339,6 +341,28 @@ def brief_queries(spec: dict[str, Any]) -> list[str]:
         if place:
             out.append(f"{s} {place} instagram")
     return list(dict.fromkeys(out))[:BRIEF_QUERIES]
+
+
+def video_queries(spec: dict[str, Any]) -> list[str]:
+    """What the buyer's niche looks like on YouTube: the services, then tips and the town."""
+    services = [s for s in (spec.get("services") or []) if isinstance(s, str) and s.strip()][:2] or niche_words(spec)[:2] or ["small business"]
+    place = first_or([p for p in (spec.get("place_words") or []) if isinstance(p, str)], "")
+    out: list[str] = []
+    for s in services:
+        out += [s, f"{s} tips"] + ([f"{s} {place}"] if place else [])
+    return list(dict.fromkeys(out))[:BRIEF_QUERIES]
+
+
+def interleave(a: list[dict[str, str]], b: list[dict[str, str]], cap: int) -> list[dict[str, str]]:
+    """Turn about from both lists, one row per link and title, so neither source crowds the other out."""
+    out: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for i in range(max(len(a), len(b))):
+        for rows in (a, b):
+            if i < len(rows) and (rows[i].get("url", ""), rows[i].get("title", "")) not in seen:
+                seen.add((rows[i].get("url", ""), rows[i].get("title", "")))
+                out.append(rows[i])
+    return out[:cap]
 
 
 def ground_competitors(v: Any, results: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -366,11 +390,18 @@ def research_brief(spec: dict[str, Any], web: Any, ask: Any) -> dict[str, Any]:
             results.extend(web.search(q, PER_QUERY))
         except Exception:  # noqa: BLE001
             log("brief.search_failed")
-    log("brief.searched", results=len(results))
+    videos: list[dict[str, str]] = []
+    for q in video_queries(spec):
+        try:
+            videos.extend(web.youtube(q, PER_VIDEO_QUERY))
+        except Exception:  # noqa: BLE001
+            log("brief.search_failed")
+    log("brief.searched", results=len(results), videos=len(videos))
+    results = interleave(results, videos, BRIEF_ROWS)
     if not results:
-        return {"brief": None, "error": "The free web search found nothing for this niche."}
+        return {"brief": None, "error": "The free web search brought back nothing, so your niche could not be researched yet."}
     profile = spec.get("profile") or {}
-    snippets = "\n".join(f"- {r.get('url', '')[:200]} | {r.get('title', '')[:120]}: {r.get('description', '')[:300]}" for r in results[:30])
+    snippets = "\n".join(f"- {r.get('url', '')[:200]} | {r.get('title', '')[:120]}: {r.get('description', '')[:300]}" for r in results)
     user = (
         f"The business, in its own words:\nWho: {str(profile.get('who', ''))[:800]}\nAudience: {str(profile.get('audience', ''))[:600]}\n"
         f"Services: {', '.join(spec.get('services') or [])}\nTowns: {', '.join(spec.get('place_words') or [])}\n\nSearch results:\n{snippets}"
@@ -445,6 +476,9 @@ def selftest() -> None:
     assert not any(CTA_WORDS.search(t) for t in cj["caption_tips"]), cj
     # The brief: only accounts the results show; too few real accounts is a failure, never filler.
     class BriefWeb:
+        def youtube(self, q: str, n: int) -> list[dict[str, str]]:
+            return []
+
         def search(self, q: str, n: int) -> list[dict[str, str]]:
             return [{"url": f"https://www.tiktok.com/@garden{i}", "title": f"@garden{i} on TikTok", "description": "Garden design reveals"} for i in range(6)]
 

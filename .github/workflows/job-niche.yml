@@ -35,6 +35,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The video search the niche brief reads (jobs/common.py youtube_search): no key, metadata only.
+      - run: pip install -q --disable-pip-version-check "yt-dlp>=2025.1"
       - name: Run
         run: python3 jobs/niche_research.py
         env:

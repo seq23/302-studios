@@ -138,6 +138,22 @@ export async function retryBrief(env: Env, email: string | null): Promise<{ ok: 
   return { ok: r.started, message: r.started ? BRIEF_WAITING : BRIEF_FAILED };
 }
 
+/**
+ * A failed brief that is holding a finished upload is tried again by itself: an hour after the first
+ * failure, then doubling, never more than a day apart (1 Jan 2027: a free search that stopped
+ * answering held two studios' videos for days, waiting for a tap nobody saw). Nothing is written
+ * meanwhile, and a brief that is ready never runs again.
+ */
+export async function retryHeldBrief(env: Env, now = Date.now()): Promise<boolean> {
+  if ((await briefState(env, now)).state !== "failed") return false;
+  if (!(await env.DB.prepare("SELECT 1 AS x FROM dumps WHERE status = 'uploading' AND waiting_setup_at IS NOT NULL AND archived_at IS NULL LIMIT 1").first())) return false;
+  const last = await env.DB.prepare("SELECT updated_at, (SELECT COUNT(*) FROM niche_briefs) AS runs FROM niche_briefs ORDER BY created_at DESC, rowid DESC LIMIT 1").first<{ updated_at: string; runs: number }>();
+  if (!last || now - Date.parse(last.updated_at) < Math.min(24, 2 ** (last.runs - 1)) * 3600_000) return false;
+  const r = await startBrief(env, null);
+  log.info("brief.retried_held", { runs: last.runs + 1, started: r.started });
+  return r.started;
+}
+
 /** The job's answer: ready with the brief, or failed with the plain reason (a named stop). */
 export async function storeBrief(env: Env, rowId: string, result: unknown): Promise<boolean> {
   const r = (result ?? {}) as { brief?: unknown; sources?: unknown; error?: unknown };
