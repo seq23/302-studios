@@ -1307,11 +1307,14 @@ async function sendReady(env: Env, dumpId: string, readyAt: string | null, subje
   if (!r.ok && readyAt && Date.now() - Date.parse(readyAt) < READY_EMAIL_RETRY_MS) throw new Error("the ready email was refused");
 }
 
-/** The hourly lane: cuts whose follow-on did not finish after the callback (a cut-off or a failed step). */
+/**
+ * The hourly lane: cuts whose follow-on did not finish after the callback (a cut-off or a failed step). The last
+ * two days go first, so a few that can never finish (storage keeps refusing one delete) never hold up a new one.
+ */
 export async function finishPendingCuts(env: Env, now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
-  const { results } = await env.DB.prepare("SELECT id FROM dumps WHERE follow_on_pending > 0 AND (status = 'ready' OR (status = 'reviewed' AND kind = 'full_video')) AND (ready_at IS NULL OR ready_at < ?) ORDER BY ready_at LIMIT 3")
-    .bind(before)
+  const { results } = await env.DB.prepare("SELECT id FROM dumps WHERE follow_on_pending > 0 AND (status = 'ready' OR (status = 'reviewed' AND kind = 'full_video')) AND (ready_at IS NULL OR ready_at < ?) ORDER BY (ready_at IS NULL OR ready_at < ?), ready_at LIMIT 3")
+    .bind(before, new Date(now.getTime() - READY_EMAIL_RETRY_MS).toISOString())
     .all<{ id: string }>();
   let finished = 0;
   for (const d of results) if ((await cutFollowOn(env, d.id, { reclaim: true })).done) finished++;
