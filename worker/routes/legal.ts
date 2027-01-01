@@ -33,7 +33,7 @@ export async function legalContact(env: Env): Promise<string> {
 /** Where anyone can remove the dashboard's access to their Google account at any time. */
 export const GOOGLE_PERMISSIONS_URL = "https://myaccount.google.com/permissions";
 /** The date both pages were last changed. Change it with the words. */
-export const LEGAL_UPDATED = "26 September 2026";
+export const LEGAL_UPDATED = "1 January 2027";
 /** Paths both deployments serve from the Worker first (wrangler.jsonc run_worker_first). */
 export const LEGAL_PATHS = ["/privacy", "/terms"] as const;
 
@@ -78,7 +78,8 @@ export const privacyHtml = (app: string, owner: string, contact: string): string
 <p class="updated">${app} · last updated ${LEGAL_UPDATED}</p>
 <p>${app} is a private dashboard that ${owner} uses to turn her own videos into posts and
 to put her full-length videos on her own YouTube channel. It has one user: ${owner}. It is not sold,
-it shows no ads, and it never sells or shares anyone's data.</p>
+it shows no ads, it never sells anyone's data, and it shares it only with the services it works with to run its
+features.</p>
 
 <h2>What it reads and does on YouTube</h2>
 <p>Only when ${owner} taps <strong>Connect YouTube</strong> and allows it on Google's own page, the
@@ -95,8 +96,8 @@ dashboard uses her Google account's permission for her YouTube channel to:</p>
 <p>Google's consent page words the second permission as "see, edit, and permanently delete your YouTube
 videos"; YouTube only offers the right to change a video's publish time together with that wording. The
 dashboard uses it only to read back, reschedule and make private the videos it uploaded.</p>
-<p>It does not read her email, contacts, comments, messages or anything outside her YouTube channel,
-and it does nothing on YouTube she did not ask for in the dashboard.</p>
+<p>With that permission it does not read her email, contacts, comments, messages or anything outside her
+YouTube channel, and it does nothing on YouTube she did not ask for in the dashboard.</p>
 
 <h2>How the permission is kept</h2>
 <ul>
@@ -119,6 +120,14 @@ model, and is not read by a person except to fix a problem she asks about.</p>
 <p>Short clips are posted through Buffer with the key ${owner} pastes in. Email notices go through
 Resend. Optional services she chooses to connect (for example ElevenLabs for voice overs) receive
 only what that feature needs. Each connection can be removed on the Connect screen.</p>
+<p><strong>Draft from her accounts.</strong> When ${owner} taps Read my accounts, the dashboard reads the
+posts she sent through Buffer, her newest public YouTube video titles and descriptions (from YouTube's public
+feed, not through her Google permission), and her public
+Instagram bio and captions, to suggest what goes in her profile. Nothing is added to her profile until
+she adds it.</p>
+<p>Drafting her profile from her connected accounts, or from large or still-processing documents, uses
+free AI models through OpenRouter. The company running that model may process the content under its own
+terms, and we can't promise that it won't use it to improve its models.</p>
 
 <h2>How to disconnect and remove access</h2>
 <ul>
