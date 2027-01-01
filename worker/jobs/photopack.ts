@@ -23,7 +23,7 @@ import { unb64 } from "../lib/crypto";
 import { log } from "../lib/log";
 import { contentRules, finishPack, packOutPrefix, type MadeItem } from "../lib/photoPosts";
 import { FAKE_JPG_B64, FAKE_MP4_B64 } from "./cut";
-import { REAPED_ERROR } from "../crons/reapJobs";
+import { REAPED_ERROR } from "../lib/reapedError";
 import type { ItemKind } from "@shared/photoPosts";
 
 interface PhotoRow {
@@ -116,7 +116,7 @@ export function packFailure(safeError: string): string {
   // Already written for her (worker/crons/reapJobs.ts).
   if (safeError === REAPED_ERROR) return safeError;
   const e = safeError.toLowerCase();
-  if (e.includes("savefailed")) return "Your photos were made, but storage would not accept the finished files. Your photos are safe. Check Settings, then Storage, and tell your helper before you try again.";
+  if (e.includes("savefailed")) return "Storage would not accept the finished files. Your photos are safe. Check Settings, then Storage, and tell your helper before you try again.";
   if (e.includes("workerunreachable") || e.includes("uploadfailed")) return "Our server didn't answer in time while saving your posts. Your photos are safe. Try again in a few minutes.";
   if (e.includes("downloadfailed")) return "Storage didn't answer in time, so we couldn't open your photos. Your photos are safe. Try again in a few minutes.";
   return "Making your posts stopped partway. Your photos are safe. Try again; if it happens twice, tell your helper.";

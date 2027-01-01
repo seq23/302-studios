@@ -109,6 +109,12 @@ async function draft(env: Env, segments: Segment[], fileName: string): Promise<{
 }
 
 export async function applyFullResult(env: Env, jobId: string, dumpId: string, result: unknown): Promise<void> {
+  // Delivered again after a dropped answer: the video is saved and its upload gone, so only finish what is owed.
+  const saved = await env.DB.prepare("SELECT 1 AS x FROM dumps d JOIN clips c ON c.dump_id = d.id WHERE d.id = ? AND d.status = 'ready' AND c.id = ?").bind(dumpId, fullClipId(dumpId)).first();
+  if (saved) {
+    await cutFollowOn(env, dumpId);
+    return;
+  }
   const a = await source(env, dumpId);
   const p = parseFullResult(result, dumpId);
   const clipId = fullClipId(dumpId);
@@ -137,7 +143,7 @@ export async function applyFullResult(env: Env, jobId: string, dumpId: string, r
       `INSERT OR REPLACE INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, hook_text, caption, hashtags, platforms, score, r2_key, cover_r2_key, media_token, status, full_video, youtube)
        VALUES (?, ?, ?, 0, ?, 'story', ?, ?, '', '["youtube"]', 100, ?, ?, ?, 'draft', 1, ?)`,
     ).bind(clipId, a.id, dumpId, p.duration, d.title, composeDescription(d.body, chapters, d.tags), fullVideoKey(dumpId, clipId), p.thumbs[0].key, mediaToken(), JSON.stringify(details)),
-    env.DB.prepare("UPDATE dumps SET status = 'ready', clips_made = 1, ready_at = ?, error_summary = NULL, follow_on_pending = ? WHERE id = ?").bind(at, FOLLOW_ON_IMPORT, dumpId),
+    env.DB.prepare("UPDATE dumps SET status = 'ready', clips_made = 1, ready_at = ?, error_summary = NULL, follow_on_pending = ? WHERE id = ? AND status != 'ready'").bind(at, FOLLOW_ON_IMPORT, dumpId),
     // The copy is the video now: the upload goes at once, so it is stored once.
     env.DB.prepare("UPDATE assets SET raw_deleted_at = ?, duration_s = ? WHERE id = ?").bind(at, p.duration, a.id),
   ]);

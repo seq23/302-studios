@@ -75,6 +75,9 @@ async function runPractice(env: Env, jobId: string, type: JobType, refId: string
  */
 export const FILE_JOBS: ReadonlySet<JobType> = new Set<JobType>(["cut", "extract", "voice", "fullvideo", "photopack", "longedit", "clip_cut"]);
 
+/** What a person reads when a job did not start. The real answer (a status or an error name) stays in the job's own record. */
+const NOT_STARTED = "The job computer did not start. Nothing was lost. Try again in a few minutes; if it happens twice, tell your helper.";
+
 /**
  * Create a jobs row and fire `repository_dispatch` with event_type = job type. The payload
  * carries only ids and a signature; nothing about her content travels to GitHub.
@@ -130,7 +133,7 @@ export async function dispatchJob(env: Env, type: JobType, refId: string | null)
       log.error("job.dispatch", { type, status: res.status });
       if (await startBackup(env, type, jobId, nonce)) return { jobId, dispatched: true, error: null };
       await env.DB.prepare("UPDATE jobs SET status = 'failed', safe_error = ? WHERE id = ?").bind(err, jobId).run();
-      return { jobId, dispatched: false, error: err };
+      return { jobId, dispatched: false, error: NOT_STARTED };
     }
     await env.DB.prepare("UPDATE jobs SET status = 'dispatched' WHERE id = ?").bind(jobId).run();
     log.info("job.dispatch", { type });
@@ -139,7 +142,7 @@ export async function dispatchJob(env: Env, type: JobType, refId: string | null)
     const err = safeError(e);
     if (await startBackup(env, type, jobId, nonce)) return { jobId, dispatched: true, error: null };
     await env.DB.prepare("UPDATE jobs SET status = 'failed', safe_error = ? WHERE id = ?").bind(err, jobId).run();
-    return { jobId, dispatched: false, error: err };
+    return { jobId, dispatched: false, error: NOT_STARTED };
   }
 }
 

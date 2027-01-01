@@ -41,6 +41,8 @@ export interface EmailResult {
   ok: boolean;
   providerId: string | null;
   error: string | null;
+  /** One message per address (Cloudflare): the addresses that were accepted. Unset = all or none, as `ok` says. */
+  accepted?: string[];
 }
 
 /** Resend's shared test sender: delivers only to the Resend account's own address. */
@@ -57,19 +59,25 @@ export const hasCloudflareMail = (env: Pick<Env, "EMAIL" | "STUDIO_EMAIL_ADDRESS
 
 async function sendCloudflare(env: Env, mail: OutgoingEmail): Promise<EmailResult> {
   const name = (env.APP_NAME || "Studio").replace(/[<>"]/g, "");
-  try {
-    const base = { from: { email: env.STUDIO_EMAIL_ADDRESS!, name }, subject: mail.subject, text: mail.text, html: mail.html };
-    const headers = mail.unsubscribeUrl ? { "List-Unsubscribe": `<${mail.unsubscribeUrl}>` } : null;
-    for (const to of mail.to) {
-      if (!headers) { await env.EMAIL!.send({ to, ...base }); continue; }
-      // The header only helps the email reach the inbox: if the sender refuses it, send without it.
-      try { await env.EMAIL!.send({ to, ...base, headers }); }
-      catch (e) { log.warn("email.header_refused", { kind: mail.kind, reason: String((e as Error)?.message ?? "").slice(0, 80) }); await env.EMAIL!.send({ to, ...base }); }
+  const base = { from: { email: env.STUDIO_EMAIL_ADDRESS!, name }, subject: mail.subject, text: mail.text, html: mail.html };
+  const headers = mail.unsubscribeUrl ? { "List-Unsubscribe": `<${mail.unsubscribeUrl}>` } : null;
+  const accepted: string[] = [];
+  let error: string | null = null;
+  // Every address is tried: one refused address never costs another its email.
+  for (const to of mail.to) {
+    try {
+      if (!headers) await env.EMAIL!.send({ to, ...base });
+      else {
+        // The header only helps the email reach the inbox: if the sender refuses it, send without it.
+        try { await env.EMAIL!.send({ to, ...base, headers }); }
+        catch (e) { log.warn("email.header_refused", { kind: mail.kind, reason: String((e as Error)?.message ?? "").slice(0, 80) }); await env.EMAIL!.send({ to, ...base }); }
+      }
+      accepted.push(to);
+    } catch (e) {
+      error ??= scrubRefusal(`Cloudflare Email did not send it: ${(e as Error)?.message ?? "no answer"}`);
     }
-    return { ok: true, providerId: `cf_${newId("em")}`, error: null };
-  } catch (e) {
-    return { ok: false, providerId: null, error: scrubRefusal(`Cloudflare Email did not send it: ${(e as Error)?.message ?? "no answer"}`) };
   }
+  return { ok: !error, providerId: accepted.length ? `cf_${newId("em")}` : null, error, accepted };
 }
 
 async function sendReal(env: Env, mail: OutgoingEmail): Promise<EmailResult> {
@@ -163,14 +171,14 @@ export async function sendEmail(env: Env, original: OutgoingEmail): Promise<Emai
     return { ok: true, providerId: `digest_${queued}`, error: null };
   }
   const practiceMail = mail.kind !== "login_code" && !fakeServices(env) && practice(env, "resend") && !hasCloudflareMail(env);
-  const result = fakeServices(env)
+  const result: EmailResult = fakeServices(env)
     ? { ok: true, providerId: `fake_${newId("em")}`, error: null }
     : practiceMail
       ? { ok: true, providerId: `practice_${newId("em")}`, error: null }
       : await sendReal(env, mail);
   for (const to of mail.to) {
     await env.DB.prepare("INSERT INTO emails_sent (id, kind, to_email, subject, ref_id, provider_id) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(newId("eml"), mail.kind, to, mail.subject, mail.refId ?? null, result.providerId)
+      .bind(newId("eml"), mail.kind, to, mail.subject, mail.refId ?? null, !result.accepted || result.accepted.includes(to) ? result.providerId : null)
       .run();
   }
   log.info("email.send", { kind: mail.kind, recipients: mail.to.length, ok: result.ok });

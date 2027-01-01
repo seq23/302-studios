@@ -8,11 +8,11 @@ import type { Env } from "../env";
 import { markJob } from "../services/github";
 import { JOB_HANDLERS } from "../jobs/registry";
 import { log } from "../lib/log";
+import { REAPED_ERROR } from "../lib/reapedError";
 import { BACKUP_RUN_ID, backupFor, startBackup } from "../services/cutBackup";
 
 export const NEVER_STARTED_MIN = 45;
 export const RAN_TOO_LONG_MIN = 200;
-export const REAPED_ERROR = "The job computer stopped before it finished (it may not have started). Try again.";
 
 export async function reapStuckJobs(env: Env, now = Date.now()): Promise<number> {
   const neverStarted = new Date(now - NEVER_STARTED_MIN * 60_000).toISOString();
