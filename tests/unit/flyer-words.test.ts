@@ -92,6 +92,25 @@ describe("words written later for a flyer", () => {
     expect(asked[0]).toContain("Never invent an occasion");
   });
 
+  const drafted = (more: Record<string, unknown>) =>
+    new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ hook: "Saturday has plans", caption: "Doors open at ten.", ...more }) }, finish_reason: "stop" }] }));
+
+  it("keeps on-screen lines whole when the writer gives them as one string", async () => {
+    const c = await flyerClip();
+    vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) =>
+      checked(init, (t) => ({ asks: false, text: t })) ?? drafted({ beats: "For your weekend|No planning needed" })));
+    expect((await wordsPass(c.h.env, new Date("2026-10-24T04:30:00Z"))).written).toBe(1);
+    expect(JSON.parse(c.h.one<{ text_beats: string }>("SELECT text_beats FROM clips WHERE id = 'clp_ffffffff01'").text_beats)).toEqual(["For your weekend", "No planning needed"]);
+  });
+
+  it("drops a hashtag that asks and keeps the others", async () => {
+    const c = await flyerClip();
+    vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) =>
+      checked(init, (t) => (t === "#booknow" ? { asks: true, text: "#saturday" } : { asks: false, text: t })) ?? drafted({ hashtags: ["#booknow", "#open"] })));
+    expect((await wordsPass(c.h.env, new Date("2026-10-24T04:30:00Z"))).written).toBe(1);
+    expect(c.h.one<{ hashtags: string }>("SELECT hashtags FROM clips WHERE id = 'clp_ffffffff01'").hashtags).toBe("#open");
+  });
+
   it("writes nothing on a flyer when the check cannot be read: the clip waits", async () => {
     const c = await flyerClip();
     vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) => (String(init?.body).includes("You check the words") ? new Response("down", { status: 500 }) : c.wrote(init))));

@@ -343,11 +343,12 @@ def probe_duration(p: Path) -> float:
     return float(out.stdout.strip() or 0)
 
 
-def make_pack(photos: list[tuple[Path, str]], work: Path, strict: bool, before_after: bool, hf_token: str | None = None, has_words=None, show_numbers: bool = False) -> dict[str, Any]:
-    """photos: (local file, role). Returns local files by piece and the photo check. has_words(file)
-    is what a model says: anything but False = a flyer, shown whole in every piece (never cropped,
-    never animated by a model). With show_numbers (the studio does not hide addresses) a plain True
-    also leaves the flyer's numbers readable; no answer keeps them blurred. Faces are always blurred."""
+def make_pack(photos: list[tuple[Path, str]], work: Path, strict: bool, before_after: bool, hf_token: str | None = None, read=None, show_numbers: bool = False) -> dict[str, Any]:
+    """photos: (local file, role). Returns local files by piece and the photo check. read(file) is
+    what a model says, (words, flyer) as see.picture_read: words anything but False = shown whole in
+    every piece (never cropped, never animated by a model). With show_numbers (the studio does not
+    hide addresses) a plain flyer answer also leaves its numbers readable; a screenshot, a document
+    or no answer keeps them blurred. Faces are always blurred."""
     checked: list[tuple[Path, str]] = []
     faces = numbers = 0
     blocked = False
@@ -357,8 +358,8 @@ def make_pack(photos: list[tuple[Path, str]], work: Path, strict: bool, before_a
         out = work / f"checked-{i}.jpg"
         img.save(out, "JPEG", quality=92)
         # Asked about the blurred copy: the model never sees what the check hides.
-        words = has_words(out) if has_words and ok else False
-        if words is True and show_numbers and n:
+        words, flyer = read(out) if read and ok else (False, False)
+        if flyer is True and show_numbers and n:
             img, f, n, ok = check_photo(open_photo(src), strict, hide_numbers=False)
             img.save(out, "JPEG", quality=92)
         if words is not False:
@@ -436,10 +437,10 @@ def main(job, spec: dict[str, Any]) -> dict[str, Any]:
         photos.append((dest, p.get("role") or "main"))
     job.progress("Checking your photos", 1, 4)
     hf_token = (spec.get("motion") or {}).get("hf_token") or None
-    from see import picture_words
+    from see import picture_read
 
     key = spec.get("llm_key") or os.environ.get("OPENROUTER_API_KEY")
-    made = make_pack(photos, work, bool(spec.get("strict")), bool(spec.get("before_after")), hf_token, lambda p: picture_words(key, p), spec.get("hide_addresses") is False)
+    made = make_pack(photos, work, bool(spec.get("strict")), bool(spec.get("before_after")), hf_token, lambda p: picture_read(key, p), spec.get("hide_addresses") is False)
     if made["status"] == "blocked":
         # Nothing is uploaded for a pack that could not be checked: it never posts.
         return {"privacy": {"status": "blocked", "faces": made["faces"], "numbers": made["numbers"]}, "items": [{"kind": "carousel", "key": None, "cover_key": None, "images": []}]}

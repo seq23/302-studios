@@ -139,6 +139,11 @@ export interface DraftWords {
   beats?: string[] | string;
 }
 
+/** The writer may give its on-screen lines as a list or as one string. */
+function beatLines(v: DraftWords["beats"]): string[] {
+  return Array.isArray(v) ? v.map(String) : typeof v === "string" ? v.split(/\n|\|/) : [];
+}
+
 /** On-screen beats (owner, 7 Nov 2026): 2 to 4 short lines after the hook, each at most this many words. */
 export const BEAT_MAX_WORDS = 6;
 export const BEATS_MAX = 4;
@@ -170,7 +175,7 @@ export function draftWords(
   if (!hook || !body) return no("The hook or the caption was empty.");
   // Short enough to read on screen (jobs/clipmaker.py _readable_hook: 8 words, 56 characters).
   if (hook.split(/\s+/).length > HOOK_MAX_WORDS || hook.length > HOOK_MAX_CHARS) return no(`The hook “${hook}” is too long: at most ${HOOK_MAX_WORDS} words and ${HOOK_MAX_CHARS} characters.`);
-  const beats = (Array.isArray(draft.beats) ? draft.beats : typeof draft.beats === "string" ? draft.beats.split(/\n|\|/) : [])
+  const beats = beatLines(draft.beats)
     .map((b) => cleanLine(String(b ?? ""), 80).replace(/[.]+$/, ""))
     .filter(Boolean)
     .slice(0, BEATS_MAX);
@@ -252,12 +257,17 @@ async function askModel(env: Env, system: string, user: string, state: { dailyUn
   return { text: null, miss: miss ?? (f.why === "budget_out" ? "daily_limit" : "no_answer") };
 }
 
-/** A flyer clip's draft with every line read by the no-ask check; null when no model could read it. */
+/** A flyer clip's draft with every line and hashtag read by the no-ask check; null when no model
+ *  could read it. A hashtag that asks is dropped, never reworded. */
 async function noAskDraft(env: Env, d: Partial<DraftWords>): Promise<Partial<DraftWords> | null> {
-  const got = await noAsk(env, [d.hook ?? "", d.caption ?? "", d.voice ?? "", ...(d.beats ?? [])]);
+  const lines = beatLines(d.beats);
+  const tags = normalizeHashtags(d.hashtags).split(" ").filter(Boolean);
+  const got = await noAsk(env, [d.hook ?? "", d.caption ?? "", d.voice ?? "", ...lines, ...tags]);
   if (!got) return null;
-  const [hook, caption, voice, ...beats] = got;
-  return { ...d, hook, caption, voice, beats: beats.filter(Boolean) };
+  const [hook, caption, voice] = got;
+  const beats = got.slice(3, 3 + lines.length).filter(Boolean);
+  const hashtags = got.slice(3 + lines.length).filter((t, i) => t === tags[i]);
+  return { ...d, hook, caption, voice, beats, hashtags };
 }
 
 /** What the writer is told about a flyer. The picture's one-line description alone made a free model

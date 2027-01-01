@@ -49,6 +49,15 @@ class IsItAFlyer(unittest.TestCase):
             self.assertTrue(self.ask(unsure)[0], unsure)
         self.assertTrue(self.ask(error=RuntimeError("down"))[0])
 
+    def test_only_a_plain_yes_is_a_flyer(self) -> None:
+        def flyer(answer) -> bool:
+            with mock.patch.object(see, "ask_vision", return_value=(answer, "m")):
+                return see.picture_read("k", Path("x.jpg"))[1]
+
+        self.assertTrue(flyer({"words": True, "flyer": True}))
+        for other in ({"words": True}, {"words": True, "flyer": False}, {"words": True, "flyer": "true"}, {"flyer": True}, None):
+            self.assertFalse(flyer(other), other)
+
     def test_asked_on_free_models_only(self) -> None:
         self.assertEqual(self.ask({"words": False})[1], [(False, None)])
 
@@ -89,12 +98,12 @@ class ShownWhole(unittest.TestCase):
     def test_a_flyer_is_whole_in_the_set_the_reel_and_the_before_after(self) -> None:
         photos = [(self.src, "before"), (self.src, "after")]
         with mock.patch.object(photopack, "realistic_clip", side_effect=AssertionError("a model would move the words")):
-            made = photopack.make_pack(photos, self.work, False, True, "hf-token", lambda p: True)
+            made = photopack.make_pack(photos, self.work, False, True, "hf-token", lambda p: (True, True))
         self.assertTrue(made["flyer"])
         for picture in [*made["carousel"], made["reel_cover"], made["before_after_cover"], self.last_frame(made["reel"]), self.last_frame(made["before_after"])]:
             self.assertEqual(self.bands(picture), (True, True), picture.name)
 
-    def numbered(self, answer: bool | None, show: bool) -> tuple[bool, bool]:
+    def numbered(self, answer: tuple, show: bool) -> tuple[bool, bool]:
         """The red band reads as a number and the blue one as a face; a blur paints it black."""
         paint = lambda img, box, radius: img.paste((0, 0, 0), box)
         with mock.patch.object(photopack, "find_numbers", return_value=[(0, 0, 600, 60)]), mock.patch.object(photopack, "find_faces", return_value=[(0, 1440, 600, 1500)]), mock.patch.object(photopack, "_blur_box", paint):
@@ -102,14 +111,18 @@ class ShownWhole(unittest.TestCase):
         return self.bands(made["carousel"][0])
 
     def test_a_flyer_keeps_its_numbers_and_still_loses_faces(self) -> None:
-        self.assertEqual(self.numbered(True, True), (True, False))
+        self.assertEqual(self.numbered((True, True), True), (True, False))
 
     def test_numbers_stay_blurred_when_unsure_or_the_studio_hides_addresses(self) -> None:
-        self.assertEqual(self.numbered(None, True), (False, False))
-        self.assertEqual(self.numbered(True, False), (False, False))
+        self.assertEqual(self.numbered((None, False), True), (False, False))
+        self.assertEqual(self.numbered((True, True), False), (False, False))
+
+    def test_a_screenshot_stays_blurred(self) -> None:
+        """Words to read, so kept whole, but not a flyer: someone's number in it stays hidden."""
+        self.assertEqual(self.numbered((True, False), True), (False, False))
 
     def test_a_plain_photo_still_fills_the_frame(self) -> None:
-        made = photopack.make_pack([(self.src, "main")], self.work, False, False, None, lambda p: False)
+        made = photopack.make_pack([(self.src, "main")], self.work, False, False, None, lambda p: (False, False))
         self.assertFalse(made["flyer"])
         self.assertEqual(self.bands(made["carousel"][0]), (False, False))
 
