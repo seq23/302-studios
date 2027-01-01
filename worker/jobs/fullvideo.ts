@@ -6,7 +6,7 @@
 //               chapters and tags from what she said (the free AI with her locked Brand Profile;
 //               a starter draft from her own words when the AI is busy), and makes ONE Review item
 //               (a clips row with full_video = 1, platforms ["youtube"]). The upload itself is
-//               removed right away: the copy is the file now, so the video is stored once.
+//               removed by the follow-on (worker/jobs/cut.ts cutFollowOn): the copy is the file now.
 //               With the upgrade "longEdit" (rebuild phase 4) the job also plans an edit (dead air,
 //               retakes, filler lines, an optional hook) and picks thumbnails by face and
 //               clarity; the edit is rendered in parts by worker/jobs/longedit.ts, and the whole
@@ -27,7 +27,7 @@ import { bufferCanTake, cleanTags, cleanTitle, composeDescription, draftChapters
 import { cutFollowOn, FAKE_JPG_B64, FAKE_MP4_B64, FOLLOW_ON_IMPORT } from "./cut";
 import { readLongEdit, upgradesFor } from "../lib/upgrades";
 import { parsePlan } from "@shared/longEdit";
-import { startEdit } from "./longedit";
+import { withEdit } from "./longedit";
 
 export const fullVideoKey = (dumpId: string, clipId: string) => `full/${dumpId}/${clipId}.mp4`;
 export const thumbKey = (dumpId: string, clipId: string, n: number) => `full/${dumpId}/${clipId}-t${n}.jpg`;
@@ -108,20 +108,47 @@ async function draft(env: Env, segments: Segment[], fileName: string): Promise<{
   }
 }
 
-export async function applyFullResult(env: Env, jobId: string, dumpId: string, result: unknown): Promise<void> {
-  // Delivered again after a dropped answer: the video is saved and its upload gone, so only finish what is owed.
-  const saved = await env.DB.prepare("SELECT 1 AS x FROM dumps d JOIN clips c ON c.dump_id = d.id WHERE d.id = ? AND d.status = 'ready' AND c.id = ?").bind(dumpId, fullClipId(dumpId)).first();
-  if (saved) {
+/** Saved means its Review item exists, whatever the dump says: approving moves the dump on to "reviewed". */
+async function isSaved(env: Env, dumpId: string): Promise<boolean> {
+  return !!(await env.DB.prepare("SELECT 1 FROM clips WHERE id = ? AND dump_id = ?").bind(fullClipId(dumpId), dumpId).first());
+}
+
+/**
+ * Everything owed after the save (the upload, the edit's parts, the light, the email) is the
+ * follow-on's: one runner at a time, each step safe to repeat, finished by the hourly lane after a
+ * cut-off. Nothing here may fail a video that is already saved.
+ */
+async function finishSaved(env: Env, dumpId: string): Promise<void> {
+  try {
     await cutFollowOn(env, dumpId);
+  } catch {
+    log.warn("fullvideo.follow_on_failed", {});
+  }
+}
+
+/** Follow-on step: the whole copy is the video now, so the upload goes, and only once that copy is seen in storage. */
+export async function removeUpload(env: Env, dumpId: string): Promise<void> {
+  const a = await env.DB.prepare("SELECT a.id, a.r2_key FROM clips c JOIN assets a ON a.id = c.asset_id WHERE c.id = ? AND c.dump_id = ?").bind(fullClipId(dumpId), dumpId).first<{ id: string; r2_key: string }>();
+  if (!a) return;
+  // A read that fails throws, and the upload waits for the hourly lane. A copy that is not there keeps the upload for good.
+  if (!(await env.FILES.head(fullVideoKey(dumpId, fullClipId(dumpId))))) {
+    log.warn("fullvideo.copy_missing_upload_kept", {});
     return;
   }
+  await env.FILES.delete(a.r2_key);
+  await env.DB.prepare("UPDATE assets SET raw_deleted_at = COALESCE(raw_deleted_at, ?) WHERE id = ?").bind(nowIso(), a.id).run();
+}
+
+export async function applyFullResult(env: Env, jobId: string, dumpId: string, result: unknown): Promise<void> {
+  // Delivered again after a dropped answer: the video is saved, so only finish what is owed.
+  if (await isSaved(env, dumpId)) return finishSaved(env, dumpId);
   const a = await source(env, dumpId);
   const p = parseFullResult(result, dumpId);
   const clipId = fullClipId(dumpId);
   for (const key of [fullVideoKey(dumpId, clipId), ...p.thumbs.map((t) => t.key)]) if (!(await env.FILES.head(key))) throw new Error("a full video file is not in storage");
   const d = await draft(env, p.segments, a.file_name);
   const chapters = draftChapters(p.segments, p.duration);
-  const details: FullVideoDetails = {
+  const whole: FullVideoDetails = {
     title: d.title,
     description: d.body,
     chapters,
@@ -137,25 +164,25 @@ export async function applyFullResult(env: Env, jobId: string, dumpId: string, r
     // Landscape or over 3 minutes: Buffer can't post it (YouTube Shorts only), so it is hers to upload.
     handoff: !bufferCanTake({ width: p.width, height: p.height, duration_s: p.duration }),
   };
-  const at = nowIso();
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT OR REPLACE INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, hook_text, caption, hashtags, platforms, score, r2_key, cover_r2_key, media_token, status, full_video, youtube)
-       VALUES (?, ?, ?, 0, ?, 'story', ?, ?, '', '["youtube"]', 100, ?, ?, ?, 'draft', 1, ?)`,
-    ).bind(clipId, a.id, dumpId, p.duration, d.title, composeDescription(d.body, chapters, d.tags), fullVideoKey(dumpId, clipId), p.thumbs[0].key, mediaToken(), JSON.stringify(details)),
-    env.DB.prepare("UPDATE dumps SET status = 'ready', clips_made = 1, ready_at = ?, error_summary = NULL, follow_on_pending = ? WHERE id = ? AND status != 'ready'").bind(at, FOLLOW_ON_IMPORT, dumpId),
-    // The copy is the video now: the upload goes at once, so it is stored once.
-    env.DB.prepare("UPDATE assets SET raw_deleted_at = ?, duration_s = ? WHERE id = ?").bind(at, p.duration, a.id),
-  ]);
-  await env.FILES.delete(a.r2_key);
-  // Long-form editing: a plan worth doing becomes the edited version, made in parts. A plan that
-  // is missing, too small or doesn't check out leaves the whole video as the only version.
+  // A plan worth doing is saved with the video, so a cut-off can never lose the edited version.
   const plan = upgradesFor(env).longEdit ? parsePlan((result as { edit_plan?: unknown } | null)?.edit_plan, p.duration) : null;
-  if (plan) await startEdit(env, dumpId, plan, !!plan.hook, p.segments);
-  await recordEvent(env.DB, "fullvideo.ready", dumpId, { job: jobId, seconds: Math.round(p.duration), chapters: chapters.length, words: p.segments.length });
+  const details = plan ? withEdit(dumpId, whole, plan, p.segments) : whole;
+  const at = nowIso();
+  const wrote = await env.DB.batch([
+    // Two deliveries at once: only the first one saves. The second writes nothing, even when she has approved it in between.
+    env.DB.prepare(
+      `INSERT INTO clips (id, asset_id, dump_id, start_s, end_s, recipe, hook_text, caption, hashtags, platforms, score, r2_key, cover_r2_key, media_token, status, full_video, youtube)
+       SELECT ?, ?, ?, 0, ?, 'story', ?, ?, '', '["youtube"]', 100, ?, ?, ?, 'draft', 1, ?
+        WHERE EXISTS (SELECT 1 FROM dumps WHERE id = ? AND status NOT IN ('ready', 'reviewed'))
+       ON CONFLICT(id) DO NOTHING`,
+    ).bind(clipId, a.id, dumpId, p.duration, d.title, composeDescription(d.body, chapters, d.tags), fullVideoKey(dumpId, clipId), p.thumbs[0].key, mediaToken(), JSON.stringify(details), dumpId),
+    env.DB.prepare("UPDATE dumps SET status = 'ready', clips_made = 1, ready_at = ?, error_summary = NULL, follow_on_pending = ? WHERE id = ? AND status NOT IN ('ready', 'reviewed')").bind(at, FOLLOW_ON_IMPORT, dumpId),
+    env.DB.prepare("UPDATE assets SET duration_s = ? WHERE id = ?").bind(p.duration, a.id),
+  ]);
+  await finishSaved(env, dumpId);
+  if (!wrote[0].meta.changes) return;
+  await recordEvent(env.DB, "fullvideo.ready", dumpId, { job: jobId, seconds: Math.round(p.duration), chapters: chapters.length, words: p.segments.length }).catch(() => log.warn("fullvideo.event_failed", {}));
   log.info("fullvideo.apply", { seconds: Math.round(p.duration), chapters: chapters.length });
-  // The light and the "ready" email; a refused email is tried again by the hourly lane (worker/jobs/cut.ts).
-  await cutFollowOn(env, dumpId);
 }
 
 export const fullVideoJob: JobHandler = {
@@ -167,7 +194,9 @@ export const fullVideoJob: JobHandler = {
   },
   async onFailure(env, jobId, refId, safeError) {
     const why = /no_video_stream/.test(safeError) ? "We couldn't read a video in that file. Try exporting it again as an MP4." : "Getting your video ready didn't finish. Dump it again; if it happens twice, your helper can look.";
-    await env.DB.prepare("UPDATE dumps SET status = 'failed', error_summary = ? WHERE id = ?").bind(why, refId).run();
+    // A saved video never turns into "dump it again", whatever went wrong after the save.
+    const failed = await env.DB.prepare("UPDATE dumps SET status = 'failed', error_summary = ? WHERE id = ? AND status NOT IN ('ready', 'reviewed') AND NOT EXISTS (SELECT 1 FROM clips WHERE dump_id = dumps.id)").bind(why, refId).run();
+    if (!failed.meta.changes) return log.warn("fullvideo.failed_after_save", {});
     await recordEvent(env.DB, "fullvideo.failed", refId, { job: jobId });
     await clipCuttingLight(env, { status: "failed", at: nowIso() });
     log.warn("fullvideo.failed", { len: safeError.length });

@@ -2,8 +2,8 @@
 // the per-studio upgrade "longEdit". NEVER the cutter, never 9:16 (validator `full-video-uncut`).
 //
 // The full-video job returns a plan (which stretches to keep, an optional hook). applyFullResult
-// keeps the whole copy as the Review item and calls startEdit, which splits the plan into parts of
-// at most PART_MAX_S of kept video and dispatches one `longedit` job per part (ref
+// saves the whole copy as the Review item with the edit's state (withEdit: the plan split into parts
+// of at most PART_MAX_S of kept video); the follow-on starts one `longedit` job per part (ref
 // "<dumpId>/p<n>"), so no single job holds a long video's whole render. With more than one part, a
 // last job joins them (ref "<dumpId>/join"). When the edited file is in storage, the Review item
 // plays and posts it, unless she picked the whole video; she can switch either way in Review.
@@ -39,15 +39,13 @@ async function row(env: Env, dumpId: string) {
 }
 
 /**
- * Called by applyFullResult with the checked plan: the edit's state on the Review item and one job
- * per part. Chapters for the edited timeline are made now, from what she said, moved to match the cuts.
+ * The checked plan as the edit's state, saved with the Review item by applyFullResult. Chapters for
+ * the edited timeline are made now, from what she said, moved to match the cuts. Pure.
  */
-export async function startEdit(env: Env, dumpId: string, plan: EditPlan, withHook: boolean, segments: Segment[]): Promise<{ parts: number }> {
-  const r = await row(env, dumpId);
-  if (!r?.details) return { parts: 0 };
-  const clipId = r.id;
-  const ranges = playOrder(plan, withHook);
-  const hook = withHook ? plan.hook : null;
+export function withEdit(dumpId: string, whole: FullVideoDetails, plan: EditPlan, segments: Segment[]): DetailsWithEdit {
+  const clipId = fullClipId(dumpId);
+  const hook = plan.hook;
+  const ranges = playOrder(plan, !!hook);
   const planned = total(ranges);
   const parts = splitParts(ranges);
   const final = editKey(dumpId, clipId);
@@ -65,12 +63,48 @@ export async function startEdit(env: Env, dumpId: string, plan: EditPlan, withHo
     chapters: draftChapters(retime(segments, ranges, hook), planned),
     note: null,
   };
-  const d: DetailsWithEdit = { ...r.details, edit, whole: { key: fullVideoKey(dumpId, clipId), duration_s: r.details.duration_s, size_bytes: r.details.size_bytes, chapters: r.details.chapters } };
-  await env.DB.prepare("UPDATE clips SET youtube = ? WHERE id = ?").bind(JSON.stringify(d), clipId).run();
-  for (let i = 0; i < parts.length; i++) await dispatchJob(env, "longedit", `${dumpId}/p${i}`);
-  await recordEvent(env.DB, "longedit.started", dumpId, { parts: parts.length, stretches: ranges.length, removed: Math.round(plan.removed_s), hook: !!hook });
-  log.info("longedit.start", { parts: parts.length, stretches: ranges.length });
-  return { parts: parts.length };
+  return { ...whole, edit, whole: { key: fullVideoKey(dumpId, clipId), duration_s: whole.duration_s, size_bytes: whole.size_bytes, chapters: whole.chapters } };
+}
+
+const NOT_FINISHED = "The edited version didn't finish, so your whole video is the one in Review.";
+
+/** The edit ends without a file: the whole video stays the one she has, and Review says why. */
+async function endEdit(env: Env, dumpId: string, note: string): Promise<boolean> {
+  const r = await env.DB.prepare(
+    `UPDATE clips SET youtube = json_set(youtube, '$.edit.status', 'failed', '$.edit.pick', 'whole', '$.edit.note', ?)
+      WHERE id = ? AND full_video = 1 AND json_extract(youtube, '$.edit.status') != 'ready'`,
+  )
+    .bind(note, fullClipId(dumpId))
+    .run();
+  return (r.meta?.changes ?? 0) > 0;
+}
+
+/**
+ * Follow-on step (worker/jobs/cut.ts cutFollowOn, one runner at a time): one job for each part that
+ * has none yet, so a repeat after a cut-off starts only what is missing. A video she approved before
+ * any part started is never edited under her.
+ */
+export async function startEditParts(env: Env, dumpId: string): Promise<void> {
+  const r = await row(env, dumpId);
+  const edit = r?.details?.edit;
+  if (!r || edit?.status !== "rendering") return;
+  const { results } = await env.DB.prepare("SELECT DISTINCT ref_id FROM jobs WHERE type = 'longedit' AND ref_id IN (SELECT ? || '/p' || key FROM json_each(?))").bind(dumpId, JSON.stringify(edit.parts)).all<{ ref_id: string }>();
+  const have = new Set(results.map((x) => x.ref_id));
+  if (!have.size && r.status !== "draft") {
+    await endEdit(env, dumpId, "You decided on this video before its edit started, so it stays whole.");
+    return;
+  }
+  const missing = edit.parts.map((_, i) => `${dumpId}/p${i}`).filter((ref) => !have.has(ref));
+  for (const ref of missing) {
+    const d = await dispatchJob(env, "longedit", ref);
+    if (d.dispatched) continue;
+    await endEdit(env, dumpId, NOT_FINISHED);
+    log.warn("longedit.not_started", {});
+    return;
+  }
+  if (!missing.length) return;
+  await recordEvent(env.DB, "longedit.started", dumpId, { parts: missing.length, stretches: edit.ranges.length, removed: Math.round(edit.removed_s), hook: edit.hook });
+  log.info("longedit.start", { parts: missing.length, stretches: edit.ranges.length });
 }
 
 export async function buildEditSpec(env: Env, jobId: string, ref: string | null) {
@@ -163,8 +197,9 @@ export async function applyEditResult(env: Env, jobId: string, ref: string | nul
     .bind(r.id)
     .run();
   if ((moved.meta?.changes ?? 0) === 1) {
-    await dispatchJob(env, "longedit", `${p.dumpId}/join`);
-    log.info("longedit.join", { parts: edit.parts.length });
+    const d = await dispatchJob(env, "longedit", `${p.dumpId}/join`);
+    if (!d.dispatched) await endEdit(env, p.dumpId, NOT_FINISHED);
+    log.info("longedit.join", { parts: edit.parts.length, started: d.dispatched });
   }
   await recordEvent(env.DB, "longedit.part", p.dumpId, { job: jobId, part: p.part });
 }
@@ -180,10 +215,7 @@ export const longEditJob: JobHandler = {
   async onFailure(env, jobId, refId) {
     const p = parseRef(refId);
     if (!p) return;
-    const r = await row(env, p.dumpId);
-    if (!r?.details?.edit || r.details.edit.status === "ready") return;
-    const next: DetailsWithEdit = { ...r.details, edit: { ...r.details.edit, status: "failed", pick: "whole", note: "The edited version didn't finish, so your whole video is the one in Review." } };
-    await env.DB.prepare("UPDATE clips SET youtube = ? WHERE id = ?").bind(JSON.stringify(next), r.id).run();
+    if (!(await endEdit(env, p.dumpId, NOT_FINISHED))) return;
     await recordEvent(env.DB, "longedit.failed", p.dumpId, { job: jobId });
     log.warn("longedit.failed", {});
   },

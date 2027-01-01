@@ -38,10 +38,16 @@ export function sqliteD1(migrationsDir = "../../../migrations"): { DB: D1Databas
   const raw = new DatabaseSync(":memory:");
   const dir = path.resolve(__dirname, migrationsDir);
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) raw.exec(readFileSync(path.join(dir, f), "utf8"));
+  let turn: Promise<void> = Promise.resolve();
   const DB = {
     prepare: (sql: string) => new Stmt(raw, sql),
     // D1 runs a batch as one transaction: a statement that fails rolls the whole batch back.
+    // Batches run one after another, as on D1: two at once never share a transaction.
     batch: async (stmts: Stmt[]) => {
+      const before = turn;
+      let done!: () => void;
+      turn = new Promise<void>((r) => (done = r));
+      await before;
       const out = [];
       raw.exec("BEGIN");
       try {
@@ -50,6 +56,8 @@ export function sqliteD1(migrationsDir = "../../../migrations"): { DB: D1Databas
       } catch (e) {
         raw.exec("ROLLBACK");
         throw e;
+      } finally {
+        done();
       }
       return out;
     },

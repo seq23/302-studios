@@ -24,6 +24,8 @@ import type { Env } from "../env";
 import { log } from "../lib/log";
 import { parseJson, recordEvent } from "../lib/db";
 import { clipCuttingLight } from "../crons/buffer-sync";
+import { removeUpload } from "./fullvideo";
+import { startEditParts } from "./longedit";
 import { heldSentence, sourceVerdict, type SourceMark, type SourceOwner } from "../domain/sourceCheck";
 import { mediaToken, newId, nowIso } from "../lib/ids";
 import { unb64 } from "../lib/crypto";
@@ -1185,7 +1187,7 @@ export async function applyDumpClips(env: Env, jobId: string, dumpId: string, re
 
 /** follow_on_pending: what is still owed after a cut's clips were saved (migration 0035). */
 export const FOLLOW_ON_BUILT_IN = 1;
-/** The light and the "ready" email only: clips from her own editor, and a full video. */
+/** The light and the "ready" email: clips from her own editor, and a full video (which also owes its upload's removal and its edit's parts). */
 export const FOLLOW_ON_IMPORT = 2;
 /** Added while a runner holds the follow-on (11 / 12). */
 export const FOLLOW_ON_RUNNING = 10;
@@ -1213,8 +1215,10 @@ async function runFollowOn(env: Env, dumpId: string, run?: ApplyRun): Promise<vo
  * Logs the time per step, never content.
  */
 export async function cutFollowOn(env: Env, dumpId: string, opts: { reclaim?: boolean } = {}): Promise<{ done: boolean; steps: Record<string, number> }> {
-  const dump = await env.DB.prepare("SELECT id, status, ready_at, follow_on_pending FROM dumps WHERE id = ?").bind(dumpId).first<{ id: string; status: string; ready_at: string | null; follow_on_pending: number }>();
-  if (!dump || dump.status !== "ready" || !dump.follow_on_pending) return { done: true, steps: {} };
+  const dump = await env.DB.prepare("SELECT id, kind, status, ready_at, follow_on_pending FROM dumps WHERE id = ?").bind(dumpId).first<{ id: string; kind: string; status: string; ready_at: string | null; follow_on_pending: number }>();
+  const fullVideo = dump?.kind === "full_video";
+  // A full video she already approved still owes its upload's removal; clips she has gone through owe nothing.
+  if (!dump || !(dump.status === "ready" || (fullVideo && dump.status === "reviewed")) || !dump.follow_on_pending) return { done: true, steps: {} };
   // One runner at a time: the claim adds FOLLOW_ON_RUNNING; a second delivery finds it taken and leaves it.
   // Only the hourly lane (reclaim) takes over a claim, from a run that was cut off.
   const owed = dump.follow_on_pending % FOLLOW_ON_RUNNING;
@@ -1236,6 +1240,10 @@ export async function cutFollowOn(env: Env, dumpId: string, opts: { reclaim?: bo
     }
     steps[name] = Date.now() - t;
   };
+  if (fullVideo) {
+    await step("upload", () => removeUpload(env, dumpId));
+    await step("edit", () => startEditParts(env, dumpId));
+  }
   // A later try reads the light from the jobs table, so an old cut never repaints over a newer one.
   await step("light", () => clipCuttingLight(env, opts.reclaim ? undefined : { status: "done", at: dump.ready_at ?? nowIso() }));
   await step("email", () => clipsReadyEmail(env, dumpId, dump.ready_at));
@@ -1302,7 +1310,7 @@ async function sendReady(env: Env, dumpId: string, readyAt: string | null, subje
 /** The hourly lane: cuts whose follow-on did not finish after the callback (a cut-off or a failed step). */
 export async function finishPendingCuts(env: Env, now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
-  const { results } = await env.DB.prepare("SELECT id FROM dumps WHERE follow_on_pending > 0 AND status = 'ready' AND (ready_at IS NULL OR ready_at < ?) ORDER BY ready_at LIMIT 3")
+  const { results } = await env.DB.prepare("SELECT id FROM dumps WHERE follow_on_pending > 0 AND (status = 'ready' OR (status = 'reviewed' AND kind = 'full_video')) AND (ready_at IS NULL OR ready_at < ?) ORDER BY ready_at LIMIT 3")
     .bind(before)
     .all<{ id: string }>();
   let finished = 0;
