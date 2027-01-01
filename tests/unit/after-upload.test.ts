@@ -110,7 +110,8 @@ describe("the send tap and the open page (review of #104)", () => {
 
   it("a saved-and-waiting reply is a normal note; a real problem stays red", async () => {
     const { failureToast } = await vi.importActual<{ failureToast: (e: unknown, f: string) => { bad: boolean; text: string } }>("../../app/components/ui");
-    const { ApiFailure } = await import("../../app/lib/api");
+    // importActual, not import(): a plain import would pull the browser file into the worker typecheck.
+    const { ApiFailure } = await vi.importActual<{ ApiFailure: new (status: number, body: { error: string; waiting?: boolean }) => Error }>("../../app/lib/api");
     expect(failureToast(new ApiFailure(409, { error: "Saved and waiting.", waiting: true }), "x")).toMatchObject({ text: "Saved and waiting.", bad: false });
     expect(failureToast(new ApiFailure(409, { error: "Add at least one video first." }), "x").bad).toBe(true);
     expect(failureToast(new Error(""), "That didn’t work.")).toMatchObject({ text: "That didn’t work.", bad: true });
