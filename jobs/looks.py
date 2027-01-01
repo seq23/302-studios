@@ -201,6 +201,8 @@ class Seg:
     # joins and comparisons are unchanged; only ffmpeg reads `file`, which begins `offset` s into it.
     file: Path | None = None
     offset: float = 0.0
+    # A picture with words to read (a flyer): shown whole, and no text, logo, inset or zoom over it.
+    words: bool = False
 
     @property
     def dur(self) -> float:
@@ -215,6 +217,8 @@ def crop_to(seg: Seg, out_w: int, out_h: int) -> str:
     """Crop the source to the target's aspect ratio around the face (or the centre), then scale.
     Never stretches. Upscaling uses lanczos plus a light sharpen (low-res phone footage);
     downscaling uses area."""
+    if seg.words:  # a flyer is fitted inside, never cropped
+        return f"scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad={out_w}:{out_h}:(ow-iw)/2:(oh-ih)/2,setsar=1"
     bx, by, bw, bh = 0, 0, seg.width, seg.height
     if seg.bars:
         w, h, x, y = seg.bars
@@ -297,7 +301,36 @@ def beat_cues(beats: list[str], start: float, until: float) -> list[tuple[float,
     return [(round(start + i * d, 3), round(start + (i + 1) * d, 3), t) for i, t in enumerate(kept)]
 
 
-def build_ass(words: list[Word], hook: str, opts: dict[str, Any], b: Branding, dur: float, card: bool, beats: list[str] | None = None, beats_until: float | None = None) -> str | None:
+def word_windows(opts: dict[str, Any], parts: list[Seg], cells: list[Seg] | None, tail: Seg | None, body_dur: float, dur: float) -> list[tuple[float, float]]:
+    """When, on the clip's own timeline, a picture with words is on screen."""
+    if cells:
+        out = [(0.0, body_dur)] if any(c.words for c in cells) else []
+    else:
+        overlap = FADE if opts["crossfade"] and len(parts) > 1 else 0.0
+        out, t = [], 0.0
+        for p in parts:
+            if p.words:
+                out.append((round(t, 3), round(t + p.dur, 3)))
+            t += p.dur - overlap
+    if tail is not None and tail.words:
+        out.append((body_dur, dur))
+    return out
+
+
+def outside(start: float, end: float, clear: list[tuple[float, float]], least: float) -> list[tuple[float, float]]:
+    """The stretches of start..end, at least `least` long, when none of the `clear` windows is on."""
+    left = [(start, end)]
+    for a, b in clear:
+        left = [x for lo, hi in left for x in ((lo, min(hi, a)), (max(lo, b), hi)) if x[1] > x[0]]
+    return [(lo, hi) for lo, hi in left if hi - lo >= least - 1e-6]
+
+
+def not_during(clear: list[tuple[float, float]], var: str = "t") -> str:
+    """An ffmpeg expression that is 0 while a `clear` window is on, else 1."""
+    return f"not({'+'.join(f'between({var},{a:.3f},{b:.3f})' for a, b in clear)})" if clear else "1"
+
+
+def build_ass(words: list[Word], hook: str, opts: dict[str, Any], b: Branding, dur: float, card: bool, beats: list[str] | None = None, beats_until: float | None = None, clear: list[tuple[float, float]] | None = None) -> str | None:
     """The burned text for one clip in one Look: word captions, the hook, the text beats, the end
     card's handle. None when there is nothing to burn."""
     style = opts["captions"]
@@ -322,19 +355,25 @@ def build_ass(words: list[Word], hook: str, opts: dict[str, Any], b: Branding, d
     lines.append(f"Style: Cta,{f},{LINK_SIZE},{paper},{paper},{ink},{ink},-1,0,0,0,100,100,0,0,3,16,0,5,{SAFE['x0']},{OUT_W - SAFE['x1']},0,1")
     lines += ["", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     n = 0
+
+    def say(layer: int, start: float, end: float, line: str, least: float = 0.8) -> None:
+        """One line of burned text, never while a picture with words is up (`clear`)."""
+        nonlocal n
+        for lo, hi in outside(start, end, clear, least) if clear else [(start, end)]:
+            lines.append(f"Dialogue: {layer},{ass_time(lo)},{ass_time(hi)},{line}")
+            n += 1
+
     # A clip with on-screen beats (no voice) always opens on its hook, whatever the Look (owner, 7 Nov
     # 2026: the hook in the first 2 seconds; "clean" and "cinematic" have no hook of their own).
     show_hook = bool(hook) and (opts["hook"] == "top_bold" or bool(beats))
     if show_hook:
-        lines.append(f"Dialogue: 2,{ass_time(0)},{ass_time(hook_end(beats, until))},Hook,,0,0,0,,{{\\pos(540,{HOOK_Y})}}{ass_text(hook)}")
-        n += 1
+        say(2, 0, hook_end(beats, until), f"Hook,,0,0,0,,{{\\pos(540,{HOOK_Y})}}{ass_text(hook)}")
     # Text beats (owner, 7 Nov 2026): a clip with no voice says it on screen. Each beat takes an equal
     # share of the time between the hook and the end card, in the hook's place and style.
     # A clip ending on her final photo keeps the photo clear: the beats end where the photo starts.
     bu = min(until, beats_until) if beats_until else until
     for s0, e0, text in beat_cues(beats or [], hook_end(beats, bu) if show_hook else 0.0, bu):
-        lines.append(f"Dialogue: 2,{ass_time(s0)},{ass_time(e0)},Hook,,0,0,0,,{{\\pos(540,{HOOK_Y})}}{ass_text(text)}")
-        n += 1
+        say(2, s0, e0, f"Hook,,0,0,0,,{{\\pos(540,{HOOK_Y})}}{ass_text(text)}")
     if style != "none":
         size = {"clean": 4, "karaoke": 3, "boxed": 3}.get(style, 3)
         spoken = [w for w in words if w.start < until]
@@ -344,8 +383,7 @@ def build_ass(words: list[Word], hook: str, opts: dict[str, Any], b: Branding, d
             if style == "clean":
                 s, e = chunk[0].start, min(until, max(chunk[-1].end, min(nxt, chunk[-1].end + 0.4)))
                 if e - s >= 0.05:
-                    lines.append(f"Dialogue: 0,{ass_time(s)},{ass_time(e)},Sub,,0,0,0,,{ass_text(' '.join(w.text for w in chunk))}")
-                    n += 1
+                    say(0, s, e, f"Sub,,0,0,0,,{ass_text(' '.join(w.text for w in chunk))}", 0.05)
                 continue
             for j, w in enumerate(chunk):
                 end = min(until, chunk[j + 1].start if j + 1 < len(chunk) else w.end)
@@ -361,18 +399,15 @@ def build_ass(words: list[Word], hook: str, opts: dict[str, Any], b: Branding, d
                         parts.append(f"{{\\c{prim}&\\fscx112\\fscy112}}{ass_text(x.text)}{{\\r}}")
                     else:
                         parts.append(f"{{\\c{paper}&}}{ass_text(x.text)}{{\\r}}")
-                lines.append(f"Dialogue: 0,{ass_time(w.start)},{ass_time(end)},Sub,,0,0,0,,{' '.join(parts)}")
-                n += 1
+                say(0, w.start, end, f"Sub,,0,0,0,,{' '.join(parts)}", 0.05)
     if card:
         s = max(0.0, dur - CARD_SECONDS)
         # Over the hero (never a blank card): the call to action big, the link (else the handle) under it.
         if b.cta:
-            lines.append(f"Dialogue: 3,{ass_time(s)},{ass_time(dur)},Card,,0,0,0,,{{\\pos(540,{card_y(b.cta)})\\fad(200,0)}}{ass_text(b.cta)}")
-            n += 1
+            say(3, s, dur, f"Card,,0,0,0,,{{\\pos(540,{card_y(b.cta)})\\fad(200,0)}}{ass_text(b.cta)}")
         under = b.link or b.handle
         if under:
-            lines.append(f"Dialogue: 3,{ass_time(s)},{ass_time(dur)},Cta,,0,0,0,,{{\\pos(540,{LINK_Y})\\fad(200,0)}}{ass_text(under)}")
-            n += 1
+            say(3, s, dur, f"Cta,,0,0,0,,{{\\pos(540,{LINK_Y})\\fad(200,0)}}{ass_text(under)}")
     return "\n".join(lines) + "\n" if n else None
 
 
@@ -505,6 +540,7 @@ def render_look(
     if tail is not None:
         dur = round(dur + tail.dur, 3)
     card = bool(opts["end_card"]) and dur >= 4.0
+    clear = word_windows(opts, parts, cells if grid else None, tail, body_dur, dur)  # a flyer is up: draw nothing
     args: list[str] = []
     chains: list[str] = []
     n_in = 0
@@ -546,7 +582,7 @@ def render_look(
     else:
         for k, seg in enumerate(parts):
             i = seg_input(seg)
-            if opts["layout"] == "blur_fill":
+            if opts["layout"] == "blur_fill" and not seg.words:
                 bars = seg.bars if seg.bars and seg.bars[0] >= seg.width * 0.5 and seg.bars[1] >= seg.height * 0.5 else None
                 pre = f"crop={bars[0]}:{bars[1]}:{bars[2]}:{bars[3]}," if bars else ""
                 chains.append(
@@ -580,6 +616,8 @@ def render_look(
             v = "vf"
         if opts["punch_in"]:
             z = punch_expr(sentence_starts(words, dur), dur)
+            if clear:
+                z = f"if({not_during(clear, 'in_time')},{z},1)"  # never zoom into a flyer's edges
             chains.append(f"[{v}]zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={OUT_W}x{OUT_H}:fps={FPS}[vz]")
             v = "vz"
         if opts["layout"] == "pip" and inset is not None:
@@ -590,7 +628,7 @@ def render_look(
                 f"trim=duration={dur:.3f},pad=w=iw+12:h=ih+12:x=6:y=6:color={ff_color(brand.primary)}[pip]"
             )
             hook_until = HOOK_SECONDS if opts["hook"] == "top_bold" and hook else 0.0
-            chains.append(f"[{v}][pip]overlay=x=W-w-36:y=330:enable='gte(t,{hook_until:.2f})'[vp]")
+            chains.append(f"[{v}][pip]overlay=x=W-w-36:y=330:enable='gte(t,{hook_until:.2f})*{not_during(clear)}'[vp]")
             v = "vp"
     if grid and opts["grade"] == "warm":
         chains.append(f"[{v}]eq=contrast=1.05:saturation=1.08,colorbalance=rs=0.05:gs=0.01:bs=-0.05[vg]")
@@ -599,7 +637,7 @@ def render_look(
         chains.append(f"color=c={ff_color(brand.primary)}:s={OUT_W}x12:r={FPS}:d={dur:.3f}[pb]")
         chains.append(f"[{v}][pb]overlay=x='-w+w*t/{dur:.3f}':y=H-h:eof_action=pass[vb]")
         v = "vb"
-    if card and brand.logo:
+    if card and brand.logo and outside(max(0.0, dur - CARD_SECONDS), dur, clear, CARD_SECONDS):
         # The studio's own logo, small, above the call to action, over the hero (never a blank card).
         st = max(0.0, dur - CARD_SECONDS)
         li = add(["-loop", "1", "-framerate", str(FPS), "-t", f"{dur:.3f}", "-i", str(brand.logo.resolve())])
@@ -609,7 +647,7 @@ def render_look(
     # Burned text last, so captions, the hook and the handle sit on top of everything.
     subs = "none"
     sub_map: list[str] = []
-    ass = build_ass(words, hook, opts, brand, dur, card, beats, beats_until)
+    ass = build_ass(words, hook, opts, brand, dur, card, beats, beats_until, clear)
     if ass is not None and has_filter("subtitles"):
         (work / f"{name}.ass").write_text(ass, encoding="utf-8")
         fonts = f":fontsdir={brand.fontsdir.resolve()}" if brand.fontsdir else ""

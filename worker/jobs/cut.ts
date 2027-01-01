@@ -231,6 +231,8 @@ export interface RerenderSpec {
   text_beats: string[];
   /** A still she added in Review, held last before the end card (clips.final_photo_key); null when none. */
   final_photo_key: string | null;
+  /** The photos among the sources that a model said carry no words (jobs/see.py): only these are cropped to fill the frame. */
+  plain_photos: string[];
   look_id: LookId;
   look: ResolvedLook;
   parts: RerenderStretch[];
@@ -619,6 +621,7 @@ async function buildRerenderSpec(env: Env, jobId: string, dumpId: string, clipId
   }
   const rules = await readStudioRules(env);
   const keys = rerenderKeys(dumpId, clipId, clip.media_version + 1);
+  const sources = await partSources(env, clip, parts);
   return {
     job_id: jobId,
     type: "cut",
@@ -632,7 +635,8 @@ async function buildRerenderSpec(env: Env, jobId: string, dumpId: string, clipId
     final_photo_key: clip.final_photo_key ?? null,
     look_id: clip.pending_look,
     look,
-    parts: await partSources(env, clip, parts),
+    parts: sources,
+    plain_photos: await plainPhotos(env, [...sources, ...(cells ?? []), ...(ending ? [ending] : [])].map((s) => s.src)),
     cells,
     voice,
     branding: ctx.branding,
@@ -644,6 +648,17 @@ async function buildRerenderSpec(env: Env, jobId: string, dumpId: string, clipId
     cta_turn: ctaTurnFor(clip.caption ?? "", rules),
     studio_rules: rules,
   };
+}
+
+/** The sources a model looked at and found no words on (assets.shot_sheet). Not looked at = not listed. */
+async function plainPhotos(env: Env, keys: string[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const key of new Set(keys)) {
+    const a = await env.DB.prepare("SELECT shot_sheet FROM assets WHERE r2_key = ?").bind(key).first<{ shot_sheet: string | null }>();
+    const shots = parseJson<{ shots?: { words?: unknown }[] } | null>(a?.shot_sheet ?? null, null)?.shots;
+    if (Array.isArray(shots) && shots.length && shots.every((s) => s?.words === false)) out.push(key);
+  }
+  return out;
 }
 
 /** clips.text_beats as the list the renderer burns: strings only, at most 4, [] for anything else. Pure. */
@@ -1220,7 +1235,8 @@ export async function cutFollowOn(env: Env, dumpId: string, opts: { reclaim?: bo
     }
     steps[name] = Date.now() - t;
   };
-  await step("light", () => clipCuttingLight(env, { status: "done", at: dump.ready_at ?? nowIso() }));
+  // A later try reads the light from the jobs table, so an old cut never repaints over a newer one.
+  await step("light", () => clipCuttingLight(env, opts.reclaim ? undefined : { status: "done", at: dump.ready_at ?? nowIso() }));
   await step("email", () => clipsReadyEmail(env, dumpId, dump.ready_at));
   if (builtIn) {
     await step("editors", async () => {
@@ -1238,10 +1254,13 @@ export async function cutFollowOn(env: Env, dumpId: string, opts: { reclaim?: bo
   return { done: ok, steps };
 }
 
+/** How long a refused "Clips ready" email is tried again; after that the red Email light stands. */
+const READY_EMAIL_RETRY_MS = 2 * 24 * 3_600_000;
+
 /** The "Clips ready" email for a dump's latest cut, from what is saved; never twice for one cut. */
 async function clipsReadyEmail(env: Env, dumpId: string, readyAt: string | null): Promise<void> {
   if (readyAt) {
-    const sent = await env.DB.prepare("SELECT 1 AS x FROM emails_sent WHERE kind = 'clips_ready' AND ref_id = ? AND sent_at >= ? LIMIT 1").bind(dumpId, readyAt).first();
+    const sent = await env.DB.prepare("SELECT 1 AS x FROM emails_sent WHERE kind = 'clips_ready' AND ref_id = ? AND sent_at >= ? AND provider_id IS NOT NULL LIMIT 1").bind(dumpId, readyAt).first();
     if (sent) return;
   }
   const { results } = await env.DB.prepare("SELECT number, hidden, style_of FROM clips WHERE dump_id = ? AND status = 'draft'").bind(dumpId).all<{ number: number | null; hidden: number; style_of: string | null }>();
@@ -1259,7 +1278,8 @@ async function clipsReadyEmail(env: Env, dumpId: string, readyAt: string | null)
     { label: "Review clips", url: `${env.PUBLIC_BASE_URL}/review` },
   );
   // sendNow: the upload screen promises this email the moment they are ready, never with the weekly digest.
-  await sendEmail(env, { kind: "clips_ready", to: s.notify_emails, subject: `${visible} clips ready to review`, html, text, refId: dumpId, sendNow: true });
+  const r = await sendEmail(env, { kind: "clips_ready", to: s.notify_emails, subject: `${visible} clips ready to review`, html, text, refId: dumpId, sendNow: true });
+  if (!r.ok && readyAt && Date.now() - Date.parse(readyAt) < READY_EMAIL_RETRY_MS) throw new Error("the clips ready email was refused");
 }
 
 /** The hourly lane: cuts whose follow-on did not finish after the callback (a cut-off or a failed step). */
