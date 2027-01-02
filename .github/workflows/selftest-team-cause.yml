@@ -1,0 +1,32 @@
+# Does a failed setup report with a cause still show "Cause:" on /team/studios? scripts/cause-proof.mjs starts the team
+# site on the runner (fresh local D1, made-up keys) and walks a TEST hand-over. Its result is written by this job, so the
+# nightly outcome check can read the run's conclusion. It proves the code on that commit, not my302studio.com. Reads no key.
+name: selftest-team-cause
+
+on:
+  pull_request:
+    paths: ["site/**", "shared/**", "docs/302/*.md", "scripts/cause-proof.mjs", ".github/workflows/selftest-team-cause.yml", "package-lock.json"]
+  push:
+    branches: [main]
+    paths: ["site/**", "shared/**", "docs/302/*.md", "scripts/cause-proof.mjs", ".github/workflows/selftest-team-cause.yml", "package-lock.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selftest-team-cause-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cause:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/cause-proof.mjs

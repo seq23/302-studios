@@ -104,6 +104,16 @@ or #73 creates one studio named "TEST Form Proof", owned by the TEST owner addre
 starts a redeploy of the TEST studio it edits. Nothing is deleted: a "delete" in #18 is scheduled 30 days out and
 cancelled in the same run.
 
+### A failed setup's cause on /team/studios (local, no key)
+
+A failed report needs the setup job's signature, so this is proven on a local team site, never the live one:
+
+    node scripts/cause-proof.mjs
+
+It starts the site with a fresh local database and keys made up for that run, signs in as the TEST owner, makes
+"TEST Form Proof", sends a signed failed report and prints the line the page renders (`CAUSE-ON-PAGE Cause: ...`).
+Exit 0 shown, 1 not shown, 2 the local site did not start. `selftest-team-cause.yml` runs it on pull requests and main.
+
 ### Walking the sign-up while it is closed
 
 `/start` shows the public the waitlist until sign-up opens. This prints a one-time link that opens the real sign-up

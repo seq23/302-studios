@@ -125,9 +125,13 @@ After every deploy from main, the deploy run asks `https://my302studio.com/api/c
 `TEAM_ADMIN_KEY`) whether a sign-up could start a trial. The site Worker checks that the key, price ids and webhook
 secret are set, both prices are active at $50 and $500, the coupon `302_TESTER_HALF` is valid at 50% off and promotion
 codes can be read, then opens two live Checkout Sessions (one with the coupon), expires each at once and reads it back.
+Each must ask for nothing today (`amount_total` 0), which is how a free trial shows on an open session
+(`trialSessions: 2`; a session that would charge today is `session: trial_not_applied` or
+`tester_session: trial_not_applied`). Stripe puts no trial end or length on a Checkout Session, so this does not prove
+the trial is 14 days: the date sent to Stripe is pinned by the unit tests.
 No card is entered and nothing is charged; a session nobody completes makes no customer and no subscription. It works
 with sign-up closed and does not open it. A red run lists what failed under `problems` in its log (`not_configured`,
-`price_amounts`, `monthlyActive: inactive`, `coupon: ...`, `promo_codes: ...`, `session: ...`, `tester_session: ...`, `not_livemode`): fix that in Stripe or
+`price_amounts`, `monthlyActive: inactive`, `coupon: ...`, `promo_codes: ...`, `session: ...`, `tester_session: ...` including `trial_not_applied`, `not_livemode`): fix that in Stripe or
 in the site's secrets, then run the deploy workflow again. `401` means the Worker's `TEAM_ADMIN_KEY` differs from the
 repo secret. By hand:
 `printf 'Authorization: Bearer %s' "$(cat ~/.config/302-studios/secrets/TEAM_ADMIN_KEY)" | curl -sS -H @- https://my302studio.com/api/checkout/health`
