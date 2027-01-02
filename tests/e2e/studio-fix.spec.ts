@@ -122,6 +122,11 @@ test("Settings > Your clips: the call to action and its link, Made with AI, clip
 });
 
 test("Dump: new footage takes videos and photos together, full quality", async ({ page }) => {
+  // Every dump this page makes: one pick from the phone must make exactly one.
+  let dumpsMade = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && new URL(r.url()).pathname === "/api/dumps") dumpsMade += 1;
+  });
   await page.goto("/dump");
   // new photos and videos is picked for her: nothing to choose first
   await expect(page.locator("[data-primary]")).toHaveText("Choose from my phone");
@@ -131,5 +136,11 @@ test("Dump: new footage takes videos and photos together, full quality", async (
     { name: "finished.jpg", mimeType: "image/jpeg", buffer: Buffer.concat([Buffer.from([0xff, 0xd8]), rand(5000)]) },
   ]);
   await expect(page.getByText("Uploaded")).toHaveCount(2, { timeout: 20_000 });
-  await expect(page.getByText(/2 files/)).toBeVisible();
+  // This pick's own total. Older rows under "What I dumped" read "2 files" too, so a page-wide match proves nothing.
+  await expect(page.locator("strong", { hasText: /^2 files · / })).toBeVisible();
+  // ...and both went into that one dump.
+  expect(dumpsMade).toBe(1);
+  const dumpId = new URL(page.url()).pathname.split("/").pop();
+  const { assets } = await (await page.request.get(`/api/dumps/${dumpId}`)).json();
+  expect(assets.map((a: { mime_type: string }) => a.mime_type).sort()).toEqual(["image/jpeg", "video/mp4"]);
 });
