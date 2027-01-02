@@ -6,6 +6,10 @@
 //
 // Docs read 23 Dec 2026: docs.stripe.com/api/checkout/sessions/create and /expire, /api/prices/object,
 // /api/coupons/object.
+//
+// THE TRIAL: the site promises TRIAL_DAYS free, so each opened Session must ask for nothing today (`amount_total` 0).
+// That is all an open Session says about a trial: Stripe's Checkout Session has no trial_end or trial length (API spec
+// 2026-09-30), so the LENGTH is not read back here. It is the trial_end sessionParams sends, pinned by the unit tests.
 import { timingSafeEqual } from "../../../shared/emailCode";
 import { pricesMatch, realDeps, sessionParams, signupsOpen, stripeCall, StripeError, type Deps, type TrialEnv } from "./stripe";
 
@@ -20,6 +24,8 @@ export interface Health {
   coupon: { valid: boolean };
   promoCodesReadable: boolean;
   sessions: { opened: number; expired: number };
+  /** Opened Sessions that ask for nothing today: Stripe took a free trial (its length is not on a Session). */
+  trialSessions: number;
   /** Short codes only (Stripe's status and error code), never a message, key or address. */
   problems: string[];
 }
@@ -43,7 +49,7 @@ async function expire(env: TrialEnv, deps: Deps, id: string): Promise<boolean> {
   }
 }
 
-async function openThenExpire(env: TrialEnv, deps: Deps, params: Record<string, string>): Promise<{ opened: boolean; expired: boolean; live: boolean; problem: string }> {
+async function openThenExpire(env: TrialEnv, deps: Deps, params: Record<string, string>): Promise<{ opened: boolean; expired: boolean; live: boolean; trial: boolean; problem: string }> {
   const idem = `checkout-health-${crypto.randomUUID()}`;
   let made: Record<string, any> | null = null;
   let problem = "";
@@ -57,12 +63,13 @@ async function openThenExpire(env: TrialEnv, deps: Deps, params: Record<string, 
     }
   }
   const id = typeof made?.id === "string" && /^cs_\w+$/.test(made.id) ? made.id : "";
-  if (!made || !id) return { opened: false, expired: false, live: false, problem: problem || "no_session_id" };
+  if (!made || !id) return { opened: false, expired: false, live: false, trial: false, problem: problem || "no_session_id" };
   const usable = typeof made.url === "string" && made.url.startsWith("https://checkout.stripe.com/");
   const expired = await expire(env, deps, id);
   // The id opens nothing by itself; it is what finds the Session in the dashboard. It expires by itself in 31 minutes.
   if (!expired) console.warn("checkout.health.unexpired", id);
-  return { opened: true, expired, live: made.livemode === true, problem: !usable ? "no_checkout_url" : expired ? "" : "not_expired" };
+  // Only a real 0 counts: a missing total is not proof of a trial.
+  return { opened: true, expired, live: made.livemode === true, trial: made.amount_total === 0, problem: !usable ? "no_checkout_url" : expired ? "" : "not_expired" };
 }
 
 export async function checkoutHealth(env: TrialEnv, deps: Deps, origin: string): Promise<Health> {
@@ -75,6 +82,7 @@ export async function checkoutHealth(env: TrialEnv, deps: Deps, origin: string):
     coupon: { valid: false },
     promoCodesReadable: false,
     sessions: { opened: 0, expired: 0 },
+    trialSessions: 0,
     problems: [],
   };
   if (!h.configured) {
@@ -120,6 +128,8 @@ export async function checkoutHealth(env: TrialEnv, deps: Deps, origin: string):
     if (s.opened) live.push(s.live);
     if (s.expired) h.sessions.expired++;
     if (s.problem) h.problems.push(`${name}: ${s.problem}`);
+    if (s.trial) h.trialSessions++;
+    else if (s.opened) h.problems.push(`${name}: trial_not_applied`);
   }
 
   h.livemode = live.length > 0 && live.every(Boolean);

@@ -71,7 +71,9 @@ function stripe(over: (c: Call) => Reply = () => undefined, live = true) {
       const id = (c.idem && byIdem.get(c.idem)) || `cs_live_${open.size + 1}`;
       if (c.idem) byIdem.set(c.idem, id);
       if (!open.has(id)) open.set(id, "open");
-      return reply({ id, url: `https://checkout.stripe.com/c/pay/${id}#secret`, livemode: live, status: "open" });
+      // A subscription Session asks for the month today unless a trial is on it.
+      const amount_total = c.params.get("subscription_data[trial_end]") ? 0 : 5000;
+      return reply({ id, url: `https://checkout.stripe.com/c/pay/${id}#secret`, livemode: live, status: "open", amount_total });
     }
     return missing();
   };
@@ -130,6 +132,7 @@ describe("a good setup", () => {
       coupon: { valid: true },
       promoCodesReadable: true,
       sessions: { opened: 2, expired: 2 },
+      trialSessions: 2,
       problems: [],
     });
     expect(r.status).toBe(200);
@@ -240,6 +243,31 @@ describe("what it catches", () => {
     expect(r.status).toBe(503);
     expect(r.body.ok).toBe(false);
     expect(r.body.sessions).toEqual({ opened: 0, expired: 0 });
+  });
+  // The site promises a free trial. Stripe's own answer is what is read, never what we sent.
+  it.each([
+    ["would charge the first month today", 5000],
+    ["says nothing about what is due today", undefined],
+    ["says null is due today", null],
+  ])("a session that %s is ok:false by name, and still expired", async (_what, amount_total) => {
+    let made = 0;
+    const s = stripe((c) => {
+      if (c.method !== "POST" || c.path !== "/v1/checkout/sessions") return undefined;
+      const id = `cs_live_t${++made}`;
+      return reply({ id, url: `https://checkout.stripe.com/c/pay/${id}`, livemode: true, status: "open", amount_total });
+    });
+    const r = await call();
+    expect(r.status).toBe(503);
+    expect(r.body.problems).toEqual(["session: trial_not_applied", "tester_session: trial_not_applied"]);
+    expect(r.body.trialSessions).toBe(0);
+    expect(r.body.sessions).toEqual({ opened: 2, expired: 2 });
+    expect(s.expires()).toHaveLength(2);
+  });
+  it("only the tester's session losing the trial is named alone", async () => {
+    stripe((c) => (c.method === "POST" && c.path === "/v1/checkout/sessions" && c.params.get("discounts[0][coupon]") ? reply({ id: "cs_live_tester", url: "https://checkout.stripe.com/c/pay/x", livemode: true, amount_total: 55000 }) : undefined));
+    const r = await call();
+    expect(r.body.problems).toEqual(["tester_session: trial_not_applied"]);
+    expect(r.body.trialSessions).toBe(1);
   });
   it("a session with no checkout address is ok:false and still expired", async () => {
     const s = stripe((c) => (c.method === "POST" && c.path === "/v1/checkout/sessions" ? reply({ id: "cs_live_bare", livemode: true }) : undefined));
